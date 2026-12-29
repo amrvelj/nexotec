@@ -91,6 +91,7 @@
       "partsAdmin",
       "business",
       "usersAdmin",
+      "workingTime",
       "readAccess",
       "integrationsList",
       "publishing",
@@ -101,6 +102,7 @@
       "dataExport",
       "aiPrompts",
       "staffChanges",
+      "valuationSettings",
       "allDealerships"
     ],
     "account": [

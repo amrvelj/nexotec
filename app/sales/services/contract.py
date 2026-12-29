@@ -8,7 +8,7 @@ import copy
 import datetime as dt
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -23,13 +23,12 @@ from app.core.pagination import SortPageParams, count_capped, paginate_query_sor
 from app.core.sorting import build_page_for_sort
 from app.core.updated_since import updated_since_clause
 from app.db import SessionLocal
-from app.inventory.public import release, reserve_for_contract
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract, TradeInReceivedSource
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
-from app.sales.services import contract_terms, ownership, trade_in_arrival
+from app.sales.services import contract_plate, contract_reservation, contract_terms, ownership, trade_in_arrival
 from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.configuration_reference import (
     publish_held_configurations,
@@ -48,18 +47,31 @@ from app.sales.services.contract_document import (
     write_document_at_creation,
     write_document_at_signing,
 )
-from app.sales.services.contract_events import confirmed_payload, contract_envelope, stock_item_named
+from app.sales.services.contract_events import (
+    confirmed_payload,
+    contract_envelope,
+    created_payload,
+    stock_item_named,
+    vehicle_changed_payload,
+)
 from app.sales.services.contract_handover import handover_of, write_handover
+from app.sales.services.contract_registration import mode_of, points_of, registration_of
+from app.sales.services.contract_registration_edit import enter_plate
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_margin import fix_margin, refresh_freed_offer
 from app.sales.services.deal_projection import upsert_deal_projection
-from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
+from app.sales.services.invoice_handover import HandoverPlate, handover_payload, now, swiss_day
 from app.sales.services.numbering import allocate_contract_number, take_offer_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import has_trade_in, refresh_offer_or_404, require_editable, require_pending
 from app.sales.services.pricing import apply_margin
 from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
-from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
+from app.sales.services.valuation_carry import (
+    commit_carrying,
+    own_session_factory,
+    record_signed_after_commit,
+    release_after_cancel,
+)
 from app.sales.services.vehicle_change import refuse_removed_vehicle
 from app.sales.services.versions import actor_label, record_contract_version
 from app.valuation.public import consume_valuation_for_contract
@@ -215,8 +227,6 @@ def create_contract(
         # KAN-553: the offer's frozen car comes with what Stock changed since.
         vehicle_changed_at=offer.vehicle_changed_at if offer is not None else None,
         vehicle_changed_fields=list(offer.vehicle_changed_fields or []) or None if offer is not None else None,
-        # KAN-926: and with the notice that Stock deleted it.
-        vehicle_removed_from_stock_at=offer.vehicle_removed_from_stock_at if offer is not None else None,
         vehicle_change_dismissed_at=offer.vehicle_change_dismissed_at if offer is not None else None,
         vehicle_change_dismissed_prices=(
             dict(offer.vehicle_change_dismissed_prices)
@@ -292,11 +302,7 @@ def create_contract(
             producer=_EVENT_PRODUCER,
             aggregate_type="sales_contract",
             aggregate_id=contract.id,
-            payload={
-                **contract_envelope(contract),
-                "offerId": str(offer.id) if offer is not None else None,
-                "contactId": str(contract.contact_id) if contract.contact_id is not None else None,
-            },
+            payload=created_payload(contract),
         ),
     )
     # KAN-270: a contract from an offer holds the offer's configurations too.
@@ -304,11 +310,20 @@ def create_contract(
     publish_trade_in_vehicle_linked(db, deal=contract)  # KAN-1339
     write_document_at_creation(db, contract=contract, actor_id=actor_id)  # KAN-955
     upsert_deal_projection(db, contract=contract)
-    # KAN-631: a contract from an offer carries the offer's trade-in
-    # valuation — valuation records it before this commit.
-    commit_carrying(
-        db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory
-    )
+    # KAN-1588 (ADR-420): the car is the contract's from now on. Last, when everything of the
+    # contract is written, so that a refusal leaves nothing: no contract, no number.
+    factory = own_session_factory(db, session_factory)
+    hold = contract_reservation.take(factory, contract=contract)
+    try:
+        # KAN-631: a contract from an offer carries the offer's trade-in
+        # valuation — valuation records it before this commit.
+        commit_carrying(
+            db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory
+        )
+    except Exception:
+        db.rollback()
+        contract_reservation.release_unless_named(factory, hold, action="compensate_creation")
+        raise
     db.refresh(contract)
     return contract
 
@@ -354,6 +369,7 @@ def update_contract(
     group_id: uuid.UUID,
     data: ContractUpdate,
     actor_id: uuid.UUID | None,
+    session_factory: Callable[[], Session] | None = None,
 ) -> SalesContract:
     """KAN-67 (ADR-083) — completes or adjusts a PENDING contract's vehicle
     and price, through the offer's own edit code (deal_editing), so the two
@@ -365,10 +381,15 @@ def update_contract(
     An edit publishes no event — nothing outside Sales acts on a pending
     contract's figures, and the frozen ones travel in
     `sales.contract.confirmed`'s pricingSnapshot (ADR-046), as with an
-    offer's autosave — except that a contract starting to hold a
+    offer's autosave — except two: a contract starting to hold a
     configuration id (Path B through deal_editing) publishes
     `sales.contract.configuration_attached` in this transaction, so Vehicle
-    keeps a configuration a host took (KAN-270, `.claude/rules/events-worker.md`).
+    keeps a configuration a host took (KAN-270, `.claude/rules/events-worker.md`),
+    and a contract whose stock car changes `sales.contract.vehicle_changed`.
+
+    KAN-1588 (ADR-420 (3)): the contract holds the car it names. Another car is
+    reserved before the change commits, so a car that is taken refuses the edit
+    and nothing changes; the car it named before is given back after the commit.
     The deal grid is re-projected in the same transaction.
 
     KAN-315 (Anto, 2026-10-12): a contract priced without inputs (KAN-67)
@@ -381,6 +402,7 @@ def update_contract(
     and one of the warranty and payment line alone (KAN-1329).
     """
 
+    car_before, hold_before = contract_reservation.held_car(contract), contract_reservation.current_hold(contract)
     changes = data.model_dump(exclude_unset=True)
     touches_no_price = is_priced_without_inputs(contract) and (
         # KAN-405 (Anto, 2026-10-28, option A): its price stands, but its
@@ -414,9 +436,46 @@ def update_contract(
     else:
         apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
     upsert_deal_projection(db, contract=contract)
-    db.commit()
+    if contract_reservation.held_car(contract) == car_before:
+        db.commit()
+    else:
+        _commit_other_car(
+            db, contract=contract, car_before=car_before, hold_before=hold_before,
+            factory=own_session_factory(db, session_factory),
+        )
     db.refresh(contract)
     return contract
+
+
+def _commit_other_car(
+    db: Session,
+    *,
+    contract: SalesContract,
+    car_before: uuid.UUID | None,
+    hold_before: contract_reservation.Hold | None,
+    factory: Callable[[], Session],
+) -> None:
+    publish(
+        db,
+        OutboxEvent(
+            event_type="sales.contract.vehicle_changed",
+            tenant_id=contract.tenant_id,
+            producer=_EVENT_PRODUCER,
+            aggregate_type="sales_contract",
+            aggregate_id=contract.id,
+            payload=vehicle_changed_payload(
+                contract, previous=car_before, current=contract_reservation.held_car(contract)
+            ),
+        ),
+    )
+    hold = contract_reservation.take(factory, contract=contract)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        contract_reservation.release_unless_named(factory, hold, action="compensate_other_car")
+        raise
+    contract_reservation.release_unless_named(factory, hold_before, action="release_other_car")
 
 
 def _gives_a_buyer_only(contract: SalesContract, changes: dict) -> bool:
@@ -440,14 +499,12 @@ def confirm_contract(
     delivery_date: dt.date | None = None,
 ) -> SalesContract:
     """The core of PR-6. Guards (ADR-065/S-D19), then — for a "stock"
-    vehicle source only — reserve_for_contract() on a DEDICATED SHORT-LIVED
-    SESSION (ADR-047 Pattern B): it ends in its own commit, and passing the
-    request session while holding this function's own uncommitted writes
-    would sweep them in on the ordinary path and silently violate the rule
-    on any other. If this function's own transaction then fails, the
-    reservation is released as a compensating action (never rolled back
-    together with it — that would be the shared-transaction anti-pattern
-    ADR-047 exists to forbid).
+    vehicle source only — Stock is asked for the car once more
+    (`contract_reservation.take`, on a session of its own, ADR-047 Pattern B).
+    A pending contract holds its car already (KAN-1588), so Stock answers that
+    reservation; one that was lost is made again, and a car another contract
+    took meanwhile refuses the confirmation. If this function's own transaction
+    then fails, the contract is still pending and keeps its car (ADR-420 (6)).
 
     A trade-in valuation is consumed first (KAN-101), on its own short-lived
     session for the same reason, before the reservation. Several contracts
@@ -567,40 +624,11 @@ def confirm_contract(
         finally:
             short_lived.close()
 
-    reservation_id: uuid.UUID | None = None
-    if contract.vehicle_source == "stock" and contract.stock_item_id is not None:
-        short_lived = session_factory()
-        try:
-            result = reserve_for_contract(
-                short_lived,
-                tenant_id=contract.tenant_id,
-                stock_item_id=contract.stock_item_id,
-                contract_id=contract.id,
-                idempotency_key=f"sales.contract.confirm:{contract.id}",
-            )
-        except Exception:
-            # End both transactions first (KAN-192). The refused reservation
-            # may still hold the stock item's row lock, and this request
-            # holds the contract's, which the compensation takes on its own
-            # session: kept, either one could leave the compensation waiting
-            # on this request — directly, or through a second confirmation
-            # of the same contract queued on the contract and then on the
-            # item — and Postgres cannot see that wait to break it.
-            short_lived.close()
-            db.rollback()
-            compensate_confirmation(
-                ids,
-                reservation_id=None,
-                valuation_newly_used=valuation_newly_used,
-                actor_id=actor_id,
-                session_factory=session_factory,
-            )
-            raise
-        finally:
-            short_lived.close()
-        reservation_id = uuid.UUID(result["reservationId"])
-
     try:
+        # Inside the try: a refusal is compensated like a failed commit. Its session is closed by
+        # then, and the request's is rolled back below before the compensation takes the contract's
+        # row lock on a session of its own (KAN-192: Postgres could not see that wait).
+        contract_reservation.take(session_factory, contract=contract)
         # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
         # freeze); snapshot keys only, no price.
         bring_car_facts_up_to_date(db, deal=contract)
@@ -624,7 +652,6 @@ def confirm_contract(
         signed_paper = write_document_at_signing(db, contract=contract, actor_id=actor_id)
         contract.status = ContractStatus.CONFIRMED
         contract.signed_at = utcnow()
-        contract.reservation_id = reservation_id
         contract.updated_by = actor_id
         contract.version += 1
         db.flush()
@@ -652,7 +679,6 @@ def confirm_contract(
         db.rollback()
         compensate_confirmation(
             ids,
-            reservation_id=reservation_id,
             valuation_newly_used=valuation_newly_used,
             actor_id=actor_id,
             session_factory=session_factory,
@@ -684,6 +710,7 @@ def request_invoice(
     actor_id: uuid.UUID | None,
     group_id: uuid.UUID,
     plate: HandoverPlate | None = None,
+    move_from: Sequence[tuple[uuid.UUID, int]] = (),
     session_factory: Callable[[], Session] = SessionLocal,
 ) -> SalesContract:
     """ADR-046 — a genuinely distinct event from `sales.contract.confirmed`,
@@ -704,12 +731,12 @@ def request_invoice(
     system invoiced it, and a second invoice would break the gapless
     numbering's meaning (ADR-032). It stays CONFIRMED as migrated.
 
-    KAN-523 — the step carries the plate the car leaves with (or none): the
-    event names the car (`vehicleId`, `vin`), the group, the plate and the
-    moves the user confirmed, and vehicle-mdm's consumer records it. A plate
-    the register would refuse is refused here, before anything is written
-    (`services/invoice_handover.py`). The request is audited — whether a
-    plate went with it, never its value (ADR-039).
+    KAN-523, KAN-1379 — the car leaves with the plate of its registration
+    (`contract_plate.py`). `plate` is one typed in this step while that list
+    has none; `move_from` answers about the other car a plate is on. A plate
+    without «eingelöst am» is the car's from today, stated in its own event; a
+    plate the register would refuse is refused here and nothing is written.
+    The request is audited — whether a plate goes with it, never its value.
 
     KAN-539 (Anto, 2026-11-03, option A) — once per contract. The request
     stamps `invoice_requested_at` and bumps the version in the transaction
@@ -752,14 +779,22 @@ def request_invoice(
             details={"reason": "vehicle_not_purchased"},
         )
 
-    requested_on = swiss_today()
-    handover = handover_payload(
+    requested_at = now()
+    requested_on = swiss_day(requested_at)
+    points, mode = points_of(db, contract), mode_of(registration_of(db, contract))
+    typed = plate is not None and enter_plate(
+        db, contract=contract, points=points, mode=mode, typed=plate, actor_id=actor_id
+    )
+    carried = contract_plate.state_plate(
         db,
         contract=contract,
+        mode=mode,
+        points=points,
         group_id=group_id,
         actor_id=actor_id,
-        plate=plate,
-        requested_on=requested_on,
+        move_from=move_from or (plate.move_from if plate is not None else ()),
+        typed=typed,
+        requested_at=requested_at,
         session_factory=session_factory,
     )
     record_audit_event(
@@ -772,11 +807,10 @@ def request_invoice(
         after={
             "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
             "requestedOn": requested_on.isoformat(),
-            "withPlate": handover["plate"] is not None,
-            "plateMovedFromOtherVehicle": bool(handover["moveFrom"]),
+            "withPlate": carried is not None,
         },
     )
-    contract.invoice_requested_at = utcnow()
+    contract.invoice_requested_at = requested_at
     # KAN-1067: the margin is fixed here, on the cost as Stock has it now.
     fix_margin(db, contract=contract, at=contract.invoice_requested_at, actor_id=actor_id)
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
@@ -806,7 +840,7 @@ def request_invoice(
                 **stock_item_named(contract),
                 "grossPrice": str(contract.gross_price) if contract.gross_price is not None else None,
                 "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
-                **handover,
+                **handover_payload(group_id=group_id, actor_id=actor_id, requested_on=requested_on),
             },
         ),
     )
@@ -823,9 +857,10 @@ def cancel_contract(
     actor_id: uuid.UUID | None,
     session_factory: Callable[[], Session] = SessionLocal,
 ) -> SalesContract:
-    """PENDING or CONFIRMED can both be cancelled — CONFIRMED additionally
-    releases the stock reservation first (Pattern B, dedicated session,
-    same reasoning as confirm_contract's own reserve_for_contract() call).
+    """PENDING or CONFIRMED can both be cancelled, and both give their car
+    back (KAN-1588): after the commit, on a session of its own, so a
+    cancellation that fails never leaves a live contract without its car.
+    What stays reserved then, Stock frees on `sales.contract.cancelled`.
     A contract migrated from the legacy system is refused (KAN-147).
     A manual configuration has no reservation_id here: Stock reserved its
     pipeline item itself and releases it on `sales.contract.cancelled`
@@ -846,28 +881,7 @@ def cancel_contract(
             details={"reason": "legacy_sale"},
         )
 
-    if contract.status == ContractStatus.CONFIRMED and contract.reservation_id is not None:
-        short_lived = session_factory()
-        try:
-            release(
-                short_lived,
-                tenant_id=contract.tenant_id,
-                reservation_id=contract.reservation_id,
-                idempotency_key=f"sales.contract.cancel:{contract.id}",
-            )
-        except NotFoundError:
-            # KAN-114 — a contract confirmed before that fix may point at a
-            # reservation its own compensation already released. Nothing is
-            # left to release under that id, and Stock's cancellation
-            # consumer still releases whatever this contract holds (KAN-158),
-            # so the cancellation goes ahead rather than 404ing.
-            logger.warning(
-                "contract_cancel_reservation_already_released",
-                extra={"contractId": str(contract.id), "reservationId": str(contract.reservation_id)},
-            )
-        finally:
-            short_lived.close()
-
+    hold = contract_reservation.current_hold(contract)
     # KAN-631: a pending contract's cancel frees its valuation; a signed one
     # stays signed on it (ADR-066).
     released_valuation_id = contract.trade_in_valuation_id if contract.status == ContractStatus.PENDING else None
@@ -890,6 +904,7 @@ def cancel_contract(
     )
     upsert_deal_projection(db, contract=contract)
     db.commit()
+    contract_reservation.release_unless_named(session_factory, hold, action="release_cancelled")
     if released_valuation_id is not None:
         release_after_cancel(
             session_factory,

@@ -79,6 +79,8 @@ from app.labour_rate_agreement_merge import (
 )
 from app.parts import consumers as parts_consumers
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
+from app.planning.consumers import PERSON_HOURS_CONSUMER_NAME as PLANNING_PERSON_HOURS_CONSUMER
+from app.planning.consumers import PERSON_HOURS_EVENT_TYPE as PLANNING_PERSON_HOURS_EVENT
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
 from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
@@ -91,6 +93,9 @@ from app.planning.consumers import (
 )
 from app.planning.consumers import (
     handle_order_vehicle_identified_message as move_bookings_on_order_vehicle_identified,
+)
+from app.planning.consumers import (
+    handle_pattern_changed_message as keep_person_hours_on_pattern_changed,
 )
 from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
 from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
@@ -125,6 +130,7 @@ from app.valuation.consumers import handle_contact_merged_message as move_valuat
 from app.vehicle.consumers import (
     group_vehicle_consumers,
     handle_configuration_taken_message,
+    handle_contract_plate_recorded_message,
     handle_invoice_requested_message,
     handle_order_plate_answered_message,
     handle_stay_arrived_message,
@@ -486,6 +492,13 @@ def _vehicle(transport: InProcessTransport) -> None:
         consumer_name="vehicle.plate_on_invoice_requested",
         handler=handle_invoice_requested_message,
     )
+    # KAN-1379 — the plate typed at «Einlösung»: stated once the car is registered, again with
+    # every correction. The consumer above serves the facts published before it.
+    transport.register(
+        "sales.contract.plate_recorded",
+        consumer_name="vehicle.plate_on_contract_plate_recorded",
+        handler=handle_contract_plate_recorded_message,
+    )
     # KAN-813 (check 24) — the mileage of «Fahrzeug ist da» becomes the car's odometer
     # reading with the source «service visit».
     transport.register(
@@ -601,6 +614,12 @@ def _planning(transport: InProcessTransport) -> None:
         SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
         consumer_name=PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER,
         handler=move_bookings_on_order_vehicle_identified,
+    )
+    # KAN-1872 (ADR-522) — a person's working patterns changed: the planner's copy of them follows.
+    transport.register(
+        PLANNING_PERSON_HOURS_EVENT,
+        consumer_name=PLANNING_PERSON_HOURS_CONSUMER,
+        handler=keep_person_hours_on_pattern_changed,
     )
     # KAN-939 — a vehicle merge moves the planner's bookings of the merged record to the record the
     # car lives on (composed in app/planning_vehicle_merge.py: vehicle is above planning).

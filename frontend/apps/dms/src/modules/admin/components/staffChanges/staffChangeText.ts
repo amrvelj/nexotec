@@ -5,12 +5,14 @@ import { formatCurrencyChf, formatDateOnly, formatDateTime } from '../../../../s
 import { settingLabel } from '../settings/settingValue'
 
 type Change = StaffChangeRead['changes'][number]
-type Show = (value: string, locale: string) => string
+type Show = (value: string, locale: string) => string | null
 
 const asWritten: Show = (value) => value
 const chf: Show = (value) => formatCurrencyChf(Number(value))
 const iban: Show = (value) => formatIban(value)
 const day: Show = (value, locale) => formatDateOnly(value, locale)
+// A time of day only: another record's field of the same name may hold an instant.
+const timeOfDay: Show = (value) => (/^\d{2}:\d{2}$/.test(value) ? value : null)
 const stamp: Show = (value, locale) => formatDateTime(value, locale)
 
 /**
@@ -28,7 +30,7 @@ const SHOWN: Record<string, Show> = {
       'financingEffectiveRatePct', 'financingNominalRatePct', 'financingProvider', 'financingTermMonths', 'firstName',
       'headerNoteDe', 'headerNoteEn', 'headerNoteFr', 'headerNoteIt', 'hrNumber', 'label', 'lastName', 'lastValue', 'leadEmail',
       'legalName', 'letterheadAddressOverride', 'mandant', 'markupPercent', 'name', 'pattern', 'phone', 'rank', 'reason',
-      'salesAdvisorCode', 'sessionAbsoluteHours', 'sessionIdleMinutes', 'startValue', 'title', 'tradeName', 'uid', 'vatNumber',
+      'salesAdvisorCode', 'sessionAbsoluteHours', 'sessionIdleMinutes', 'startValue', 'templateName', 'title', 'tradeName', 'uid', 'vatNumber',
       'vatRate', 'website', 'websiteDomain',
     ].map((field) => [field, asWritten]),
   ),
@@ -42,6 +44,8 @@ const SHOWN: Record<string, Show> = {
   startsOn: day,
   validFrom: day,
   validTo: day,
+  startsAt: timeOfDay,
+  endsAt: timeOfDay,
   frozenAt: stamp,
   withdrawnAt: stamp,
 }

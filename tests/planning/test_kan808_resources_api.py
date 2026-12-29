@@ -3,6 +3,7 @@ the lists, people and workplaces, working hours; who may do what, the
 Aftersales module, the Betrieb's own data only, If-Match, idempotency, the
 samples of the starting sets, and a Betrieb still being set up."""
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -12,8 +13,10 @@ from sqlalchemy.exc import IntegrityError
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode
+from app.core.relative_dates import today_in_session_zone
 from app.planning.models.lists import TechnicianType, WorkplaceType
 from app.planning.models.resource import Resource
+from app.planning.services.person_hours import apply_person_hours
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import Dealership, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
@@ -150,71 +153,52 @@ def test_the_manager_builds_the_lists_and_the_resources(client, db_session, betr
     assert {"planning_workplace_type", "planning_technician_type", "planning_qualification", "planning_resource"} <= audited
 
 
-def test_working_hours_with_a_lunch_break_replace_the_week(client, db_session, betrieb):
+def test_the_working_hours_are_shown_and_entered_elsewhere(client, db_session, betrieb):
+    """KAN-1872 (ADR-522): the days of the week running now, from the pattern in force today, with the day
+    it holds from and the day the next one starts. The planner takes no hours any more."""
+
     dealership_id, boss = betrieb
-    person, _ = _person(client, db_session, dealership_id, boss)
-    path = f"{_base(dealership_id)}/resources/{person['id']}/working-hours"
-    week = {
-        "days": [
-            {"weekday": 2, "startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"},
-            {"weekday": 1, "startsAt": "07:30", "endsAt": "16:30"},
-        ]
-    }
-    stored = client.put(path, json=week, headers={**boss, "If-Match": str(person["version"])})
-    assert stored.status_code == 200, stored.text
-    body = stored.json()
-    assert body["version"] == person["version"] + 1
-    assert [(d["weekday"], d["startsAt"], d["secondEndsAt"]) for d in body["workingHours"]] == [
-        (1, "07:30:00", None),
-        (2, "07:30:00", "17:00:00"),
-    ]
-    # The whole week is replaced: Tuesday alone stays.
-    again = client.put(path, json={"days": week["days"][:1]}, headers={**boss, "If-Match": str(body["version"])})
-    assert [d["weekday"] for d in again.json()["workingHours"]] == [2]
-    stale = client.put(path, json=week, headers={**boss, "If-Match": str(body["version"])})
-    assert stale.status_code == 409
-    assert "currentVersion" in stale.json()["error"]["details"]
+    person, colleague = _person(client, db_session, dealership_id, boss)
+    path = f"{_base(dealership_id)}/resources/{person['id']}"
+    user_id = uuid.UUID(colleague["id"])
+    today = today_in_session_zone()[0]
+    in_a_week = today + dt.timedelta(days=7)
+    assert (person["workingHours"], person["workingHoursValidFrom"], person["workingHoursNextFrom"]) == ([], None, None)
 
+    def hold(version, *patterns):
+        assert apply_person_hours(
+            db_session, dealership_id=dealership_id, user_id=user_id, version=version, patterns=list(patterns)
+        )
+        db_session.commit()
+        return client.get(path, headers=boss).json()
 
-@pytest.mark.parametrize(
-    "day",
-    [
-        {"weekday": 1, "startsAt": "12:00", "endsAt": "08:00"},
-        {"weekday": 1, "startsAt": "08:00", "endsAt": "12:00", "secondStartsAt": "11:00", "secondEndsAt": "17:00"},
-        {"weekday": 1, "startsAt": "08:00", "endsAt": "12:00", "secondStartsAt": "13:00"},
-        {"weekday": 8, "startsAt": "08:00", "endsAt": "12:00"},
-        {"weekday": 1, "startsAt": "08:00:30", "endsAt": "12:00"},
-    ],
-)
-def test_working_hours_that_do_not_hold_together_are_refused(client, db_session, betrieb, day):
-    dealership_id, boss = betrieb
-    person, _ = _person(client, db_session, dealership_id, boss)
-    refused = client.put(
-        f"{_base(dealership_id)}/resources/{person['id']}/working-hours",
-        json={"days": [day]},
-        headers={**boss, "If-Match": str(person["version"])},
-    )
-    assert _reason(refused) == (422, "planning_working_hours_invalid")
+    def pattern(valid_from, *days, two_weeks=False):
+        monday = valid_from - dt.timedelta(days=valid_from.weekday())
+        return {
+            "validFrom": valid_from.isoformat(), "weekOneStartsOn": monday.isoformat(), "twoWeeks": two_weeks,
+            "days": [
+                {"week": week, "weekday": weekday, "startsAt": "07:30:00", "endsAt": "12:00:00",
+                 "secondStartsAt": "13:00:00", "secondEndsAt": "17:00:00"}
+                for week, weekday in days
+            ],
+        }
 
+    last_week = today - dt.timedelta(days=7)
+    shown = hold(1, pattern(dt.date(2020, 1, 1), (1, 5)), pattern(last_week, (1, 1), (2, 2), (2, 3), two_weeks=True))
+    assert shown["workingHours"] == [
+        {"weekday": weekday, "startsAt": "07:30:00", "endsAt": "12:00:00", "secondStartsAt": "13:00:00",
+         "secondEndsAt": "17:00:00"}
+        for weekday in (2, 3)
+    ], "week 2 runs now"
+    assert (shown["workingHoursValidFrom"], shown["workingHoursNextFrom"]) == (last_week.isoformat(), None)
+    assert shown["version"] == person["version"], "the resource itself has not changed"
 
-def test_a_weekday_twice_and_hours_on_a_workplace_are_refused(client, db_session, betrieb):
-    dealership_id, boss = betrieb
-    person, _ = _person(client, db_session, dealership_id, boss)
-    monday = {"weekday": 1, "startsAt": "08:00", "endsAt": "12:00"}
-    twice = client.put(
-        f"{_base(dealership_id)}/resources/{person['id']}/working-hours",
-        json={"days": [monday, monday]},
-        headers={**boss, "If-Match": str(person["version"])},
-    )
-    assert _reason(twice) == (422, "planning_working_hours_invalid")
-    assert twice.json()["error"]["details"]["weekday"] == 1
-    workplace = _workplace(client, db_session, dealership_id, boss)
-    refused = client.put(
-        f"{_base(dealership_id)}/resources/{workplace['id']}/working-hours",
-        json={"days": [monday]},
-        headers={**boss, "If-Match": str(workplace["version"])},
-    )
-    assert _reason(refused) == (422, "planning_person_only")
+    does_not_work = hold(2, pattern(today), pattern(in_a_week, (1, 1)))
+    assert (does_not_work["workingHours"], does_not_work["workingHoursValidFrom"]) == ([], today.isoformat())
+    assert does_not_work["workingHoursNextFrom"] == in_a_week.isoformat()
+
+    gone = client.put(f"{path}/working-hours", json={"days": []}, headers={**boss, "If-Match": "1"})
+    assert gone.status_code == 405  # no such route: only the SPA's GET matches the path
 
 
 # --- who may do what ------------------------------------------------------------------------
@@ -625,22 +609,3 @@ def test_a_resource_is_reactivated_only_at_an_active_location(client, db_session
     db_session.commit()
     back = client.patch(f"{path}/{workplace['id']}", json={"isActive": True}, headers={**boss, "If-Match": "2"})
     assert (back.status_code, back.json()["isActive"]) == (200, True)
-
-
-def test_a_change_of_working_hours_is_in_the_resources_history(client, db_session, betrieb):
-    dealership_id, boss = betrieb
-    person, _ = _person(client, db_session, dealership_id, boss)
-    week = {"days": [{"weekday": 1, "startsAt": "07:30", "endsAt": "16:30"}]}
-    stored = client.put(
-        f"{_base(dealership_id)}/resources/{person['id']}/working-hours",
-        json=week,
-        headers={**boss, "If-Match": str(person["version"])},
-    )
-    assert stored.status_code == 200, stored.text
-    events = db_session.scalars(
-        select(AuditEvent).where(
-            AuditEvent.entity_type == "planning_resource", AuditEvent.entity_id == uuid.UUID(person["id"])
-        ).order_by(AuditEvent.id)
-    ).all()
-    assert [event.action for event in events] == ["create", "working_hours_replaced"]
-    assert events[-1].after["workingHours"][0]["weekday"] == 1

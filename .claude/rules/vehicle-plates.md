@@ -2,6 +2,7 @@
 paths:
   - "app/vehicle/services/*plate*.py"
   - "app/vehicle/models/plate.py"
+  - "app/vehicle/models/sale_plate.py"
   - "app/vehicle/api/vehicle_mdm*.py"
   - "app/vehicle/services/vehicle*.py"
   - "app/vehicle/services/search.py"
@@ -48,10 +49,14 @@ are unchanged. ADR-039 as amended, ADR-361 (superseding ADR-085). -->
   `moveFrom` (the listed assignments with their versions; each ends the day before) or
   `wechselschildWith` (one other car; a group of at most two), serialised per plate by an advisory
   lock. Rows are never deleted — «beenden» ends one under If-Match.
-- A sold car's plate is entered at Sales' «Rechnung anfordern», checked by
-  `vehicle.public.check_plate_handover` and recorded by the consumer
-  `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered. The
-  incumbent-DMS import (FR-V-08) is not built.
+- A sold car's plate is typed on its contract, checked by `vehicle.public.check_plate_handover`, and
+  recorded from `sales.contract.plate_recorded` (`services/sale_plate.py`, KAN-1379): the contract's latest
+  statement (`revision`) wins; the assignment it replaces was never true and is voided (`valid_to` the day
+  before `valid_from`: «berichtigt, war nie gültig»), only while open and only the contract's own
+  (`vehicle_sale_plate`; for a contract invoiced earlier, the one recorded since its invoice request), never
+  an entry made in Vehicles. Whatever asks which plate a car has, or had, leaves voided rows out (`WAS_VALID`,
+  `was_valid`); only the car's own history shows them. A refusal is raised: retried, then dead-lettered.
+  `vehicle.plate_on_invoice_requested` serves the older facts. The incumbent-DMS import (FR-V-08) is not built.
 - `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
 - Audit rows of a plate write carry the plate, validity and plate group (KAN-1169); its facts
   `vehicle.vehicle_plate.recorded` / `.ended` carry car and validity, **never the plate value**. Every write

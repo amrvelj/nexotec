@@ -18,8 +18,8 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
 - **Every cross-context id on every Sales table is reconciled:** an id naming nothing is an
   orphan (ReferenceCheck); a stock item, configuration or valuation of another dealership, or a
   contact outside the dealership's group, is a mismatch (StateCheck). A contract's
-  `reservation_id` is checked only while it is confirmed (a released hold is cleared on the stock
-  item). `created_by`/`updated_by` name a `user.id` or are null in every reconciled context
+  `reservation_id` is checked while it is pending or confirmed (a released hold is cleared on the stock
+  item), and an open contract on a stock car without one is a finding (KAN-1588). `created_by`/`updated_by` name a `user.id` or are null in every reconciled context
   (`platform.public.actor_reference_checks`; `test_actor_columns_reconciled.py`).
 - **The invoiceable replica:** a replica row naming no stock item; a stock item Stock holds as
   purchased, last changed over an hour ago, with no replica row in its own dealership; a replica row

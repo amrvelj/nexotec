@@ -15,6 +15,7 @@ from app.core.ownership import register_ownership_provider
 from app.inventory.public import InventoryOwnershipProvider
 from app.parts.ownership import PartsOwnershipProvider
 from app.sales.public import SalesOwnershipProvider
+from app.worktime.public import WorktimeOwnershipProvider
 
 
 def register_ownership_providers() -> None:
@@ -24,6 +25,7 @@ def register_ownership_providers() -> None:
         InventoryOwnershipProvider(),
         AftersalesOwnershipProvider(),
         PartsOwnershipProvider(),
+        WorktimeOwnershipProvider(),
     ):
         register_ownership_provider(provider)
 

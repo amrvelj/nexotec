@@ -747,8 +747,37 @@ def _labour_rate_agreements_on_contact_merged(db_session, engine, monkeypatch):
 
 
 def _invoice_requested_with_plate(db_session, engine, monkeypatch):
-    """KAN-523 — «Rechnung anfordern» with the plate the car leaves with, from
-    the real producer: vehicle-mdm records it on the sold car, once."""
+    """KAN-523 — a hand-off from before KAN-1379 carried the plate itself: vehicle-mdm records it on
+    the sold car, once. By hand: nothing publishes one any more."""
+
+    from tests.vehicle.test_kan1379_sale_plate import _car
+
+    car, contract_id = _car(db_session), uuid.uuid4()
+    message = OutboxMessage(
+        event_type="sales.contract.invoice_requested", tenant_id=uuid.uuid4(), producer="sales",
+        aggregate_type="sales_contract", aggregate_id=contract_id, occurred_at=dt.datetime.now(dt.UTC),
+        correlation_id=uuid.uuid4(),
+        payload={
+            "contractId": str(contract_id), "contractNumber": "V-000001", "vehicleId": str(car), "vin": None,
+            "groupId": str(uuid.uuid4()), "plate": "ZH 123456", "canton": "ZH", "moveFrom": [],
+            "deliveryDate": None, "requestedOn": "2026-12-20", "requestedBy": None,
+        },
+    )
+    db_session.add(message)
+    db_session.commit()
+    return message, _plates_on(car)
+
+
+def _plates_on(vehicle_id: uuid.UUID):
+    def plates(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == vehicle_id))
+
+    return plates
+
+
+def _contract_states_its_plate(db_session, engine, monkeypatch):
+    """KAN-1379 — a contract states the plate its car carries, here at «Rechnung anfordern», from the
+    real producer: on the car once, whatever number of times the statement arrives."""
 
     dealership = _dealership(db_session)
     contract = _confirmed_manual_contract(db_session, engine, dealership)
@@ -758,15 +787,9 @@ def _invoice_requested_with_plate(db_session, engine, monkeypatch):
     db_session.refresh(contract)
     request_invoice(
         db_session, contract=contract, actor_id=uuid.uuid4(), group_id=dealership.dealer_group_id,
-        plate=HandoverPlate(plate="ZH 123456", canton="ZH"), session_factory=_session_factory(engine),
+        plate=HandoverPlate(plate="ZH 137901", canton="ZH"), session_factory=_session_factory(engine),
     )
-    message = _message(db_session, "sales.contract.invoice_requested", contract.id)
-    vehicle_id = item.vehicle_id
-
-    def plates(db: Session) -> int:
-        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == vehicle_id))
-
-    return message, plates
+    return _message(db_session, "sales.contract.plate_recorded", contract.id), _plates_on(item.vehicle_id)
 
 
 def _vehicle_summary_changed(db_session, engine, monkeypatch):
@@ -1992,6 +2015,29 @@ def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
 
 
+def _person_hours_on_pattern_changed(db_session, engine, monkeypatch):
+    """KAN-1872 (ADR-522) — a person's working pattern entered: the planner holds one copy of it."""
+
+    from app.planning.models.person_hours import PersonHours
+    from app.worktime.services.pattern_facts import PATTERN_CHANGED_EVENT, publish_pattern_changed
+    from tests.worktime_support import add_pattern, add_person
+
+    dealership = _dealership(db_session)
+    person = add_person(db_session, dealership.id, uuid.uuid4())
+    add_pattern(db_session, person)
+    publish_pattern_changed(db_session, person)
+    db_session.commit()
+
+    def copies(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(PersonHours).where(
+                PersonHours.tenant_id == dealership.id, PersonHours.user_id == person.user_id
+            )
+        )
+
+    return _message(db_session, PATTERN_CHANGED_EVENT, person.id), copies
+
+
 def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     """KAN-963 (ruling 174; KAN-841's rule) — the Betrieb's correspondence language changed:
     its units that are still samples renamed once (one `starting_set_renamed` audit row of
@@ -2140,6 +2186,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.web_push_on_notification": _notification_delivered,
     "platform.web_push_on_digest": _digest_released,
     "vehicle.plate_on_invoice_requested": _invoice_requested_with_plate,
+    "vehicle.plate_on_contract_plate_recorded": _contract_states_its_plate,
     "contact.vehicle_party_labels_on_summary_changed": _vehicle_summary_changed,
     "contact.vehicle_parties_on_vehicle_merged": _vehicle_merged,
     "inventory.stock_items_on_vehicle_merged": _stock_items_on_vehicle_merged,
@@ -2178,6 +2225,7 @@ _FIXTURES: dict[str, Fixture] = {
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,
+    "planning.person_hours_on_pattern_changed": _person_hours_on_pattern_changed,
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 

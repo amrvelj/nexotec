@@ -63,6 +63,7 @@
     "validFrom": "Valid from",
     "validTo": "Valid to",
     "current": "current",
+    "voided": "corrected, was never valid",
     "none": "No plates recorded",
     "wechselschild": "Wechselschild",
     "fromWorkshop": "Workshop, before the VIN",

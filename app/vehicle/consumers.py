@@ -18,10 +18,12 @@ own consumer of `handle_group_vehicle_message`
 And `aftersales.service_order.plate_answered` as "vehicle.plate_on_order_answered"
 (KAN-942): what the desk answered about a typed plate that is on another car
 (`services/order_plate.py`).
+And `sales.contract.plate_recorded` as "vehicle.plate_on_contract_plate_recorded" (KAN-1379): the
+plate a contract gives its car, and each correction of it (`services/sale_plate.py`, which holds the
+event's contract).
 
-The plate event's contract, as Sales publishes it (`app/sales/services/contract.py
-::request_invoice`; the contract is the aggregate, the delivering Betrieb the
-`tenant_id`): `groupId` names the group whose register the plate is entered
+`sales.contract.invoice_requested` as Sales published it with a plate, before KAN-1379 (the contract is
+the aggregate, the delivering Betrieb the `tenant_id`): `groupId` names the group whose register the plate is entered
 in; `plate` and `canton` the plate the car leaves with, and `vehicleId` and
 `vin` the car — all four null for «ohne Kontrollschild»; `moveFrom` the other cars'
 assignments the user confirmed moving it from, each `{plateId, version}`;
@@ -52,6 +54,7 @@ from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.order_plate import apply_order_plate_answer
 from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
+from app.vehicle.services.sale_plate import apply_sale_plate_message
 from app.vehicle.services.service_stay_readings import apply_stay_message
 from app.vehicle.services.stock_holding import apply_stock_holding_message
 from app.vehicle.services.stock_purchase_record import apply_purchase_booked_message, apply_stock_purchase_message
@@ -60,7 +63,7 @@ from app.vehicle.services.workshop_plate import PlateAnswer
 
 def handle_invoice_requested_message(db: Session, message: OutboxMessage) -> None:
     """A contract handed over without a plate (or published before KAN-523)
-    records nothing."""
+    records nothing, and so does every one published since KAN-1379."""
 
     if message.tenant_id is None:
         raise ValueError(f"sales.contract.invoice_requested message {message.id} has no tenant_id.")
@@ -82,7 +85,17 @@ def handle_invoice_requested_message(db: Session, message: OutboxMessage) -> Non
         valid_from=dt.date.fromisoformat(valid_from),
         move_from=[PlateVersionRef(uuid.UUID(ref["plateId"]), int(ref["version"])) for ref in payload.get("moveFrom") or []],
         actor_id=uuid.UUID(requested_by) if requested_by else None,
+        contract_id=message.aggregate_id,
+        contract_number=payload.get("contractNumber"),
+        occurred_at=message.occurred_at,
     )
+
+
+def handle_contract_plate_recorded_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1379 — a contract states the plate its car carries, or corrects or withdraws the one it
+    stated before (`services/sale_plate.py`). Flushes only."""
+
+    apply_sale_plate_message(db, message)
 
 
 def _plate_refs(refs: list[dict]) -> list[PlateVersionRef]:

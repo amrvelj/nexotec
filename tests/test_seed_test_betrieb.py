@@ -813,7 +813,8 @@ def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, clien
     resources = _get(client, betrieb + "/planning/resources", headers)["items"]
     people = [r for r in resources if r["kind"] == "person"]
     assert len(people) == EXPECTED_TECHNICIANS
-    assert all(len(person["workingHours"]) == 5 for person in people), "Monday to Friday"
+    breaks = _get(client, betrieb + "/worktime/breaks", headers)["items"]
+    assert [(b["name"], b["minutes"]) for b in breaks] == [("Znüni", 20)]
     assert {r["name"] for r in resources if r["kind"] == "workplace"} == set(seed_setup.WORKPLACES)
     details = _get(client, betrieb, headers)
     assert (details["vatLiable"], details["vatRate"], details["vatNumber"]) == (
@@ -821,6 +822,30 @@ def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, clien
         "8.10",
         seed_test_betrieb.VAT_NUMBER,
     )
+
+
+def test_each_technician_has_a_full_week_which_the_planner_shows_after_a_delivery(seed, db_session, client):
+    """KAN-1872: the seed writes the hours where they are kept (worktime) and asks there whether they are
+    there already; the planner's copy is empty until events are delivered, which the seed never does."""
+    seed()
+    seed()
+    betrieb, headers = _manager(client, db_session)
+
+    def people() -> list[dict]:
+        resources = _get(client, betrieb + "/planning/resources", headers)["items"]
+        return [resource for resource in resources if resource["kind"] == "person"]
+
+    assert len(people()) == EXPECTED_TECHNICIANS
+    for person in people():
+        hours = _get(client, f"{betrieb}/worktime/people/{person['userId']}/patterns", headers)
+        assert (hours["version"], hours["upcoming"], hours["earlier"]) == (1, [], []), "the second run adds none"
+        current = hours["current"]
+        assert (current["templateName"], current["templateAdapted"], current["percent"]) == ("Vollzeit", False, 100)
+        assert [day["weekday"] for day in current["days"]] == [1, 2, 3, 4, 5]
+        assert person["workingHours"] == []
+
+    _deliver(client, headers)
+    assert all(len(person["workingHours"]) == 5 for person in people()), "Monday to Friday"
 
 
 def test_ten_people_work_there_and_the_seven_staff_are_invited_never_mailed_without_a_password(
@@ -1741,6 +1766,30 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
     assert stock["used"]["purchasePrice"] != spec.bought[1], "not the fixed figure"
     assert stock["reserved"]["reservationState"] == "reserved", "and the run went on"
     assert len(_get(client, "/v1/inventory/stock-items?limit=50", gf)["items"]) == len(samples.STOCK_CARS)
+
+
+def test_a_contract_a_run_left_unsigned_is_signed_by_the_next_run(seed, catalogue, db_session, client, monkeypatch):
+    """Its car is reserved since the contract was created (KAN-1588), which does not mean signed."""
+
+    real = seed_setup._Api.call
+
+    def refuse_the_signing(self, step, method, path, **request):
+        if step.startswith("Confirming the contract "):
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_the_signing)
+    with pytest.raises(SystemExit):
+        seed()
+    _, gf = _manager(client, db_session)
+    [left] = _get(client, "/v1/sales/contracts?limit=50", gf)["items"]
+    assert (left["status"], _stock(client, gf)["reserved"]["reservationState"]) == ("pending", "reserved")
+
+    monkeypatch.setattr(seed_setup._Api, "call", real)
+    seed()
+
+    [signed] = _get(client, "/v1/sales/contracts?limit=50", gf)["items"]
+    assert (signed["id"], signed["status"]) == (left["id"], "confirmed")
 
 
 def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client):

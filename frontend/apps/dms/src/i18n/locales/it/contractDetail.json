@@ -15,14 +15,19 @@
     },
     "editRefused": {
       "staleVersion": "Il contratto è stato modificato nel frattempo. È stata caricata la versione attuale – ripeta la modifica.",
-      "generic": "Non è stato possibile salvare la modifica."
+      "generic": "Non è stato possibile salvare la modifica.",
+      "vehicleReserved": "Questo veicolo è riservato (contratto {{contractNumber}}). Scelga un altro veicolo.",
+      "vehicleReserved_unnamed": "Questo veicolo è riservato. Scelga un altro veicolo."
     },
     "cancelRefused": {
       "title": "Contratto non annullato",
       "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e lo annulli di nuovo.",
       "generic": "Non è stato possibile annullare il contratto. Riprovi."
     },
-    "reopenFailed": "Non è stato possibile riaprire il contratto. Riprovi."
+    "reopenFailed": "Non è stato possibile riaprire il contratto. Riprovi.",
+    "reopenReserved": "Questo veicolo è nel frattempo riservato (contratto {{contractNumber}}). Il contratto non può essere riaperto.",
+    "reopenReserved_unnamed": "Questo veicolo è nel frattempo riservato. Il contratto non può essere riaperto.",
+    "reopenCarDeleted": "Il veicolo è stato eliminato dallo stock. Il contratto non può essere riaperto."
   },
   "actions": {
     "confirm": "Conferma contratto",
@@ -49,6 +54,12 @@
     "price": "Prezzo",
     "terms": "Testi del contratto"
   },
+  "plate": {
+    "wechselschildHint": "Una targa trasferibile si registra sul veicolo.",
+    "moveIsFinal": "Se la targa era stata digitata male, l'altro veicolo non la riottiene automaticamente con una correzione.",
+    "moveBeforeStart": "L'altro veicolo porta questa targa solo da questo giorno o più tardi. La verifichi sul veicolo.",
+    "endThere": "Questa targa è ancora registrata sul veicolo {{vehicle}}. La termini prima su quel veicolo e poi scelga di nuovo."
+  },
   "requestInvoice": {
     "title": "Richiedi fattura",
     "hint": "Con quale targa viene consegnato il veicolo? Viene registrata sul veicolo e si trova con la ricerca.",
@@ -59,12 +70,13 @@
     "requested": "La fattura è stata richiesta.",
     "requestedWithPlate": "La fattura è stata richiesta. {{plate}} viene registrata sul veicolo.",
     "error": "Non è stato possibile richiedere la fattura.",
-    "moveBeforeStart": "La targa è registrata sull'altro veicolo solo da un giorno successivo alla data di consegna di questo contratto, quindi non può essere spostata. Richieda la fattura senza targa e sistemi la targa nella vista Veicolo 360.",
     "missing": {
       "choice": "Scelga con o senza targa.",
       "canton": "Scelga il cantone.",
       "plate": "Inserisca il numero di targa."
-    }
+    },
+    "plateFromRegistration": "È registrata in «Immatricolazione» e si modifica lì.",
+    "withoutRegistration": "Il veicolo è venduto senza immatricolazione. Non c'è alcuna targa."
   },
   "stats": {
     "grossPrice": "Prezzo di vendita",
@@ -207,11 +219,17 @@
     "keeperRemove": "L'acquirente è detentore",
     "remark": "Osservazione sull'immatricolazione",
     "saveFailed": "Non è stato possibile salvare l'immatricolazione.",
-    "loadFailed": "Non è stato possibile caricare l'immatricolazione."
+    "loadFailed": "Non è stato possibile caricare l'immatricolazione.",
+    "plateFrom": "Assegnata al veicolo dal {{date}}.",
+    "plateWaits": "Viene assegnata al veicolo non appena «Immatricolato il» è indicato o la fattura è richiesta.",
+    "plateWaitsForInvoice": "Viene assegnata al veicolo non appena la fattura è richiesta.",
+    "plateMove": "Sposta e salva",
+    "doneTitle": "Già fatto, da verificare presso l'ufficio della circolazione",
+    "donePlate": "Targa {{plate}} assegnata al veicolo dal {{date}}"
   },
   "confirmDialog": {
     "title": "Confermare il contratto?",
-    "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato e il veicolo gli viene riservato. In seguito non può più essere modificato.",
+    "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato. In seguito non può più essere modificato.",
     "signedOn": "Firmato il: oggi, {{date}}",
     "deliveryDate": "Consegna il (facoltativo)",
     "submit": "Conferma"

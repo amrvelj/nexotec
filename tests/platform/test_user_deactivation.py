@@ -96,9 +96,9 @@ def _audit(db_session, user_id: str, action: str) -> list[AuditEvent]:
 
 def test_every_context_with_user_owned_records_registers_a_provider():
     """The deactivation lists modules from the registry, so an omission would
-    be silent — the five the ticket names are there, stubs included."""
+    be silent — the five KAN-200 names and worktime's (ADR-522) are there, stubs included."""
 
-    assert registered_ownership_modules() == ["aftersales", "contact", "inventory", "parts", "sales"]
+    assert registered_ownership_modules() == ["aftersales", "contact", "inventory", "parts", "sales", "worktime"]
 
 
 # --- what a user owns ----------------------------------------------------------------
@@ -115,7 +115,7 @@ def test_ownership_lists_open_records_by_module_and_names_every_module(client):
     _contract_for(client, leaver, contact)
 
     body = _ownership(client, dealership, leaver)
-    assert body["modules"] == ["aftersales", "contact", "inventory", "parts", "sales"]
+    assert body["modules"] == ["aftersales", "contact", "inventory", "parts", "sales", "worktime"]
     assert body["groups"] == [
         {"module": "contact", "group": "contacts", "count": 2},
         {"module": "sales", "group": "offers", "count": 1},

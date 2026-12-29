@@ -29,7 +29,7 @@ sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to 
   the offer (a cancelled contract hands it back; none once deleted); a contract without an offer keeps its own row. A document re-projects it.
 - **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
-- **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
+- **Row locks offer → contract → deal**, then the stock car's on a session of its own (`contract_reservation.py`), after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any
   new write changing a deal's contact take (never a FOR SHARE read through `contact.public`,
   ADR-047). `upsert_deal_projection`
@@ -55,7 +55,8 @@ The contract's own lifecycle is `sales-contracts.md` (the split is held by `test
   saves is a stale-version 409 (If-Match alone would let an edit land after signing). A trade-in save is one transaction holding that lock to its commit
   (`test_sales_trade_in_lock.py`).
 - An edit publishes no event — except a deal starting to hold a configuration id, which publishes
-  `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
+  `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`), and a pending
+  contract's change of its stock car (`sales.contract.vehicle_changed`; `sales-contracts.md`).
 - **Leasing figures** (`leasing_down_payment`, `_term_months`, `_km_per_year`): offer and contract
   alike, bounds once in `LeasingFiguresUpdate`, edited through `deal_editing`, frozen with the
   contract; a term makes the deal leasing (`deal_editing.financing_of`; ADR-330).

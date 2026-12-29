@@ -51,6 +51,13 @@ class Commissioning:
     def location(self) -> dict:
         return self.call("GET", "/locations")["items"][0]
 
+    def staff_made_user(self) -> str:
+        body = {
+            "firstName": "Sandra", "lastName": "Meier", "email": new_email("sandra"), "role": "technician",
+            "accessRoles": ["aftersales"], "isDealerManager": False,
+        }
+        return self.call("POST", "/users", json=body, ok=201)["id"]
+
     def audited(self, entity_type: str, action: str) -> AuditEvent:
         """The newest audit row of that write: the dealer's Betrieb as subject, the employee as actor."""
 
@@ -217,16 +224,43 @@ def test_planner_resources(work):
     work.call("PATCH", f"/planning/resources/{lift['id']}", version=lift["version"], json={"name": "Lift A"})
     row = work.audited("planning_resource", "update")
     assert (row.before["name"], row.after["name"]) == ("Lift 1", "Lift A")
-    body = {
-        "firstName": "Reto", "lastName": "Meier", "email": new_email("reto"), "role": "technician",
-        "accessRoles": ["technician"], "primaryLocationId": work.location()["id"],
-    }
-    technician = work.call("POST", "/users", json=body, ok=201)
-    person = {"kind": "person", "userId": technician["id"], "locationId": work.location()["id"]}
-    reto = work.call("POST", "/planning/resources", json=person, ok=201)
-    week = {"days": [{"weekday": 1, "startsAt": "07:30", "endsAt": "17:00"}]}
-    work.call("PUT", f"/planning/resources/{reto['id']}/working-hours", version=reto["version"], json=week)
-    assert work.audited("planning_resource", "working_hours_replaced").after is not None
+    person = {"kind": "person", "userId": work.staff_made_user(), "locationId": work.location()["id"]}
+    sandra = work.call("POST", "/planning/resources", json=person, ok=201)
+    assert work.audited("planning_resource", "create").after["userId"] == sandra["userId"]
+
+
+def test_breaks_and_pattern_templates(work):
+    znueni = {"name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+              "countsAsWorkingTime": False}
+    kept = work.call("POST", "/worktime/breaks", json=znueni, ok=201)
+    assert work.audited("worktime_break", "create").after["name"] == "Znüni"
+    work.call("PUT", f"/worktime/breaks/{kept['id']}", version=1, json={**znueni, "endsAt": "09:15", "countsAsWorkingTime": True})
+    row = work.audited("worktime_break", "update")
+    assert (row.before["endsAt"], row.after["endsAt"]) == ("09:20", "09:15")
+    day = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
+    full = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": [day]}
+    template = work.call("POST", "/worktime/templates", json=full, ok=201)
+    assert work.audited("worktime_template", "create").after["name"] == "Vollzeit"
+    work.call("DELETE", f"/worktime/templates/{template['id']}", version=1, ok=204)
+    assert work.audited("worktime_template", "delete").before["name"] == "Vollzeit"
+
+
+def test_a_users_working_pattern(work):
+    user_id = work.staff_made_user()
+    path = f"/worktime/people/{user_id}/patterns"
+    monday = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
+    pattern = {"validFrom": "2099-01-05", "stamps": True, "twoWeeks": False, "days": [monday]}
+    kept = work.call("POST", path, version=0, json=pattern, ok=201)["upcoming"][0]
+    row = work.audited("worktime_person", "create")
+    assert (row.before, row.after["userId"], row.after["validFrom"]) == (None, user_id, "2099-01-05")
+    work.call("PUT", f"{path}/{kept['id']}", version=1, json={**pattern, "stamps": False})
+    row = work.audited("worktime_person", "update")
+    assert (row.before["stamps"], row.after["stamps"]) == (True, False)
+    [change, entered] = [r for r in work.call("GET", "/staff-changes")["items"] if r["area"] == "working_time"]
+    assert (change["subject"], [c["field"] for c in change["changes"]]) == ("Sandra Meier", ["stamps"])
+    assert (entered["kind"], entered["subject"]) == ("created", "Sandra Meier")
+    work.call("DELETE", f"{path}/{kept['id']}", version=2)
+    assert work.audited("worktime_person", "delete").before["validFrom"] == "2099-01-05"
 
 
 def test_service_catalogue(work):
@@ -253,6 +287,22 @@ def test_parts_master_data(work):
     assert work.audited("parts_article_group", "create").after["name"] == "Reifen"
     work.call("POST", "/parts/reasons", json={"name": "Bruch", "kind": "write_off"}, ok=201)
     assert work.audited("parts_reason", "create").after["name"] == "Bruch"
+
+
+def test_the_valuations_deductions(work):
+    """KAN-1435: the list «Abzüge»; the page «Änderungen durch Nexotec» names the row and what became of it."""
+
+    path = "/valuations/deduction-presets"
+    row = work.call("POST", path, json={"label": "Kratzer", "amount": "600.00"}, ok=201)
+    row = work.call("PATCH", f"{path}/{row['id']}", version=row["version"], json={"amount": "650.00"})
+    changed = work.audited("valuation_deduction_preset", "deduction_preset_changed")
+    assert (changed.before["amount"], changed.after["amount"]) == ("600.00", "650.00")
+    work.call("DELETE", f"{path}/{row['id']}", version=row["version"], ok=204)
+
+    listed = work.call("GET", "/staff-changes?limit=100")["items"]
+    assert [(item["area"], item["kind"], item["subject"]) for item in listed if item["area"] == "valuations"] == [
+        ("valuations", kind, "Kratzer") for kind in ("removed", "changed", "created")
+    ]
 
 
 def test_users_and_the_flag(work):

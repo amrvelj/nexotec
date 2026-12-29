@@ -13,5 +13,7 @@
   "valuation_has_contact": "Diese Bewertung nennt bereits einen Kontakt; ein anderer kann ihr nicht zugeordnet werden.",
   "valuation_used": "Diese Bewertung ist von einem unterzeichneten Vertrag verwendet; ihr Kontakt kommt von diesem Vertrag.",
   "open_contract_carries_it": "Ein offener Vertrag führt diese Bewertung als Eintausch; ihr Kontakt kommt bei der Unterzeichnung von diesem Vertrag.",
-  "vin_differs_from_configuration": "Die VIN weicht von der Konfiguration ab. Eine Bewertung aus einer Konfiguration übernimmt deren VIN."
+  "vin_differs_from_configuration": "Die VIN weicht von der Konfiguration ab. Eine Bewertung aus einer Konfiguration übernimmt deren VIN.",
+  "valuation_deduction_preset_label_taken": "Diesen Abzug gibt es schon.",
+  "valuation_deduction_preset_limit": "Höchstens 50 Abzüge."
 }

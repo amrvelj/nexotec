@@ -10,7 +10,7 @@
   "contract_cancelled": "This contract is cancelled – no further documents are generated. The earlier ones stay listed.",
   "vehicle_not_purchased": "The vehicle of this contract has not been purchased yet — it can be invoiced once Stock has booked its purchase.",
   "invoice_already_requested": "The invoice for this contract was already requested on {{date}}.",
-  "invoice_plate_vehicle_unknown": "The vehicle of this contract has no vehicle record a licence plate could be recorded on. Request the invoice without a plate and record the plate on the vehicle afterwards.",
+  "invoice_plate_already_set": "The plate is already entered under «Registration». Change it there.",
   "trade_in_valuation_names_no_car": "This valuation names no car with a VIN that can be taken in trade.",
   "trade_in_valuation_other_car": "This valuation is for another car than this deal's trade-in. Change the trade-in car first.",
   "trade_in_needs_brand_and_model": "On confirmation the trade-in enters stock. Its configuration needs at least brand and model for that: remove the trade-in and value the car again with a complete configuration.",

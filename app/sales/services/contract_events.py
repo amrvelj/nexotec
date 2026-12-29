@@ -10,6 +10,8 @@ missing `reopenCount` means 0).
 `confirmed_payload` is `sales.contract.confirmed`'s own content, the one that carries the
 frozen contract (moved here from `contract.py`; KAN-617's size limit)."""
 
+import uuid
+
 from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.services.priced_deal import has_trade_in
 
@@ -69,6 +71,31 @@ def stock_item_named(contract: SalesContract) -> dict[str, str | None]:
     return {
         "stockItemId": str(contract.stock_item_id) if contract.stock_item_id else None,
         "stockNumber": contract.stock_item_label if contract.stock_item_id else None,
+    }
+
+
+def created_payload(contract: SalesContract) -> dict[str, str | int | None]:
+    """The buyer and the offer it came from; since KAN-1588 also the stock car the contract holds,
+    which Stock's projection reads (ADR-420 (4))."""
+
+    return {
+        **contract_envelope(contract),
+        **stock_item_named(contract),
+        "offerId": str(contract.offer_id) if contract.offer_id is not None else None,
+        "contactId": str(contract.contact_id) if contract.contact_id is not None else None,
+    }
+
+
+def vehicle_changed_payload(
+    contract: SalesContract, *, previous: uuid.UUID | None, current: uuid.UUID | None
+) -> dict[str, str | int | None]:
+    """`sales.contract.vehicle_changed` (KAN-1588, ADR-420 (4)): which stock car a pending contract
+    names now, and which it named before; either may be none. Ids only."""
+
+    return {
+        **contract_envelope(contract),
+        "previousStockItemId": str(previous) if previous is not None else None,
+        "stockItemId": str(current) if current is not None else None,
     }
 
 

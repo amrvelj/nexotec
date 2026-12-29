@@ -116,6 +116,19 @@ describe('UsersListPage (KAN-200)', () => {
     expect(grid.getAllByText('Zürich Nord')).toHaveLength(3)
   })
 
+  it('opens a person’s own page from the row and from «Öffnen» (KAN-1872)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend(routes())
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
+    await screen.findByText('Carla Gross')
+    const hrefs = [...screen.getByRole('table').querySelectorAll('a[href]')].map((link) => link.getAttribute('href'))
+    // A deactivated person's too.
+    expect(hrefs).toEqual(expect.arrayContaining(['/administration/business/users/u-1', '/administration/business/users/u-3']))
+    await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[0])
+    const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
+    expect(items.slice(0, 3)).toEqual(['Öffnen', 'In neuem Tab öffnen', 'Link kopieren'])
+  })
+
   it('offers edit, resend, suspend and deactivate in the row menu and no delete', async () => {
     const user = userEvent.setup()
     installFakeBackend(routes())

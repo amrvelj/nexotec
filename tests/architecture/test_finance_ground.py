@@ -21,8 +21,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _FINANCE = _REPO_ROOT / "app" / "finance"
 _LAYERS = ["api", "processes", "engine", "ledger"]  # top first, as import-linter reads them
 _OTHER_CONTEXTS = {
-    "platform", "planning", "contact", "vehicle", "sales", "inventory", "valuation", "integration", "aftersales",
-    "parts", "reporting", "compliance",
+    "platform", "worktime", "planning", "contact", "vehicle", "sales", "inventory", "valuation", "integration",
+    "aftersales", "parts", "reporting", "compliance",
 }
 
 

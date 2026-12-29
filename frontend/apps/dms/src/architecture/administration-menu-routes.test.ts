@@ -49,7 +49,7 @@ describe.each([...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].map((menu) => [menu.pa
 
   it('routes every tab as a child of the layout, in the order of the tabs, and nothing else', () => {
     expect(tabs.map((child) => child.path)).toEqual(menu.tabs.map((tab) => tab.id))
-    // A page beneath a tab (a location's detail) belongs to one of the tabs.
+    // A page beneath a tab (a location, a user) belongs to one of the tabs.
     for (const { path } of beneath) expect(menu.tabs.map((tab) => tab.id)).toContain(path.split('/')[0])
   })
 
@@ -69,9 +69,12 @@ describe.each([...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].map((menu) => [menu.pa
 })
 
 describe('«Verwaltung» as a whole', () => {
-  it("nests a location's detail page under the Standorte tab, the one page beneath a tab", () => {
+  it("nests a location's page under Standorte and a user's under Benutzer, the only pages beneath a tab", () => {
     const beneath = ADMINISTRATION_MENUS.flatMap((menu) => menuRoute(menu.path).children.filter((child) => child.path.includes('/')))
-    expect(beneath).toEqual([{ path: 'locations/:locationId', page: 'LocationDetailPage' }])
+    expect(beneath).toEqual([
+      { path: 'locations/:locationId', page: 'LocationDetailPage' },
+      { path: 'users/:userId', page: 'UserDetailPage' },
+    ])
   })
 
   // Criterion 19 (FR-A-60): a sixth menu for a dealer is a change of the specification first.
@@ -139,7 +142,7 @@ describe('«Erweitert» in App.tsx (criteria 21 and 24)', () => {
 })
 
 describe('the addresses the screens had before (FR-A-57)', () => {
-  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business|setup|branding|letterhead|support-sessions|ai|mail|number-ranges|settings|export|integrations|account-recovery)(?=['"`/?#$])(?!\/(?:company|locations|users|contact-groups|texts))/
+  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business|setup|branding|letterhead|support-sessions|ai|mail|number-ranges|settings|export|integrations|account-recovery)(?=['"`/?#$])(?!\/(?:company|locations|users|working-time|contact-groups|texts))/
 
   /** PR-4: staff's screens and the reference lists. An API path of the same name (`/platform/onboarding`)
    *  is a call's argument, so only a link or a navigation counts. */

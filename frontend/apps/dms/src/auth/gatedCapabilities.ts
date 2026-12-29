@@ -50,11 +50,17 @@ export const GATED_CAPABILITIES = [
   'stock_items',
   'stock_vin_correction',
   'ui_translations',
+  // KAN-1435: the Betrieb's own list «Abzüge».
+  'valuation_deduction_presets',
   'valuation_use_reversal',
   // KAN-928: «Kontakt zuordnen» on a valuation.
   'valuations',
   'vehicle_mdm',
   // KAN-814 part 4b: the technician's clock — on a phone, the start page opens his day (P1).
   'workshop_clock',
+  // KAN-1872: a person's working patterns — the person and the superior read them, the Betriebs-Admin writes.
+  'working_patterns',
+  // KAN-1872: the fixed breaks and pattern templates — the Betriebs-Admin alone reads and writes them.
+  'worktime_settings',
 ] as const
 export type GatedCapability = (typeof GATED_CAPABILITIES)[number]

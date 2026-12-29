@@ -16,12 +16,12 @@ from app.core.errors import ConflictError
 from app.core.outbox import OutboxEvent, publish
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
-from app.sales.services import ownership
+from app.sales.services import contract_reservation, ownership
 from app.sales.services.contract_events import contract_envelope
 from app.sales.services.deal_margin import refresh_reopened_deal
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import refuse_unattachable_contact
-from app.sales.services.valuation_carry import commit_carrying
+from app.sales.services.valuation_carry import commit_carrying, own_session_factory
 from app.sales.services.vehicle_change import flag_reopened_deal
 
 _EVENT_PRODUCER = "sales"
@@ -77,7 +77,8 @@ def reopen_contract(
     Stock's projection learns the contract is pending again (ADR-145).
     Audited `sales_contract_reopened`. A trade-in valuation is carried again
     as pending (`commit_carrying`, ADR-131): before the commit, released
-    again if the commit fails."""
+    again if the commit fails. So is its stock car (KAN-1588): one another
+    contract holds by now refuses the reopen (409 `vehicle_reserved`)."""
 
     db.flush()
     _require_reopenable(contract)  # on the row as read: refuse before any lock
@@ -157,8 +158,15 @@ def reopen_contract(
         ),
     )
     upsert_deal_projection(db, contract=contract)
-    commit_carrying(
-        db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory
-    )
+    factory = own_session_factory(db, session_factory)
+    hold = contract_reservation.take(factory, contract=contract)
+    try:
+        commit_carrying(
+            db, contract=contract, previous_valuation_id=None, actor_id=actor_id, session_factory=session_factory
+        )
+    except Exception:
+        db.rollback()
+        contract_reservation.release_unless_named(factory, hold, action="compensate_reopen")
+        raise
     db.refresh(contract)
     return contract

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -6,10 +6,11 @@ import type { TFunction } from 'i18next'
 import { Ban, ExternalLink, FileSignature, RotateCcw, Trash2, UserCheck } from 'lucide-react'
 import { Stack, Text, Textarea } from '@mantine/core'
 import { FormDialog, type RowMenuAction, type RowMenuGroups } from '@nexotec/ui-kit'
-import { api } from '../../../api/client'
+import { api, ApiError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../shared/apiRefusal'
+import { ReservedCarRefusal } from '../../../shared/ReservedCarRefusal'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
@@ -154,13 +155,12 @@ export function buildCreateContractFromOfferAction(
  * build-up, trade-in — and the offer is read-only from then on (KAN-408).
  * One Idempotency-Key per offer: a retry after a lost response replays the
  * contract instead of being refused as a second one. A refusal is said in
- * the UI language. */
+ * the UI language; a car another contract holds names that contract (KAN-1588). */
 export function useCreateContractRowMenu() {
-  const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const key = useIdempotencyKey()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
 
   const create = async (offerId: string) => {
@@ -176,7 +176,7 @@ export function useCreateContractRowMenu() {
       ])
       navigate(`/sales/contracts/${contract.id}`)
     } catch (err) {
-      setError(apiRefusalText(t, err, 'offerDetail.errors.createContractFailed'))
+      setError(<ReservedCarRefusal error={err} fallbackKey="offerDetail.errors.createContractFailed" />)
     } finally {
       setPendingOfferId(null)
     }
@@ -266,7 +266,7 @@ export function useContractLifecycle(options: { onReopened?: (contract: SalesCon
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const reopenKey = useIdempotencyKey()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ReactNode>(null)
   const [pendingContractId, setPendingContractId] = useState<string | null>(null)
 
   const reopen = async (contractId: string, known?: ContractVersion) => {
@@ -287,7 +287,15 @@ export function useContractLifecycle(options: { onReopened?: (contract: SalesCon
       ])
       options.onReopened?.(reopened)
     } catch (err) {
-      setError(apiRefusalText(t, err, 'contractDetail.errors.reopenFailed'))
+      // The car went to another contract, or was deleted in stock, meanwhile (KAN-1588): said for this contract, which
+      // is cancelled and takes no other car, not as at a new one.
+      setError(
+        err instanceof ApiError && err.details?.reason === 'vehicle_removed_from_stock' ? (
+          t('contractDetail.errors.reopenCarDeleted')
+        ) : (
+          <ReservedCarRefusal error={err} fallbackKey="contractDetail.errors.reopenFailed" reservedKey="contractDetail.errors.reopenReserved" />
+        ),
+      )
     } finally {
       setPendingContractId(null)
     }

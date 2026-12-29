@@ -1,0 +1,157 @@
+"""KAN-1872 test support: worktime rows written straight to the tables, and a Betrieb whose manager
+calls the API."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Iterable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.audit_model import AuditEvent
+from app.core.auth import create_access_token
+from app.core.base import utcnow
+from app.platform.organisation.models.dealership import Location
+from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
+from app.worktime.models.person import WorktimePerson
+from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
+from tests import setup_checklist_support as s
+from tests.identity_support import create_dealership
+from tests.token_support import dealer_group_of
+
+HOURS = {
+    "week": 1,
+    "starts_at": dt.time(7, 30),
+    "ends_at": dt.time(12, 0),
+    "second_starts_at": dt.time(13, 0),
+    "second_ends_at": dt.time(17, 0),
+}
+
+
+def add_person(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, label: str = "Sandra Meier") -> WorktimePerson:
+    person = WorktimePerson(tenant_id=tenant_id, user_id=user_id, user_label=label, user_label_refreshed_at=utcnow())
+    db.add(person)
+    db.flush()
+    return person
+
+
+def add_pattern(
+    db: Session,
+    person: WorktimePerson,
+    *,
+    valid_from: dt.date = dt.date(2027, 1, 1),
+    weekdays: Iterable[int] = range(1, 5),
+) -> WorktimePattern:
+    """Monday to Thursday, 07:30-12:00 and 13:00-17:00, unless other weekdays are given."""
+
+    pattern = WorktimePattern(
+        tenant_id=person.tenant_id, person_id=person.id, valid_from=valid_from, stamps=True, two_weeks=False
+    )
+    db.add(pattern)
+    db.flush()
+    db.add_all(
+        WorktimePatternDay(tenant_id=person.tenant_id, pattern_id=pattern.id, weekday=weekday, **HOURS)
+        for weekday in weekdays
+    )
+    db.flush()
+    return pattern
+
+
+def add_template(
+    db: Session, tenant_id: uuid.UUID, name: str = "Vollzeit", *, is_full_time: bool = True
+) -> WorktimeTemplate:
+    template = WorktimeTemplate(
+        tenant_id=tenant_id, name=name, stamps=True, two_weeks=False, is_full_time=is_full_time
+    )
+    db.add(template)
+    db.flush()
+    db.add_all(
+        WorktimeTemplateDay(tenant_id=tenant_id, template_id=template.id, weekday=weekday, **HOURS)
+        for weekday in range(1, 6)
+    )
+    db.flush()
+    return template
+
+
+def add_break(
+    db: Session, tenant_id: uuid.UUID, *, location_id: uuid.UUID | None = None, label: str | None = None
+) -> WorktimeBreak:
+    """Znüni, 09:00-09:20, Monday to Friday."""
+
+    row = WorktimeBreak(
+        tenant_id=tenant_id,
+        name="Znüni",
+        starts_at=dt.time(9, 0),
+        ends_at=dt.time(9, 20),
+        weekdays=0b0011111,
+        location_id=location_id,
+        location_label=label,
+        location_label_refreshed_at=utcnow() if location_id is not None else None,
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+# --- the API ------------------------------------------------------------------------------------
+
+ZNUENI = {
+    "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+    "countsAsWorkingTime": False,
+}
+DAY_JSON = {"startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"}
+FULL = {
+    "name": "Werkstatt Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True,
+    "days": [{"weekday": weekday, **DAY_JSON} for weekday in range(1, 6)],
+}
+
+
+def headers_of(dealership_id, *, roles=frozenset(), manager=False, version=None, user_id=None) -> dict[str, str]:
+    token = create_access_token(
+        user_id=user_id or uuid.uuid4(),
+        tenant_id=dealership_id,
+        group_id=dealer_group_of(dealership_id),
+        roles=frozenset(roles),
+        is_dealer_manager=manager,
+    )
+    return {"Authorization": f"Bearer {token}", **({"If-Match": str(version)} if version is not None else {})}
+
+
+class Betrieb:
+    def __init__(self, client, db):
+        self.client, self.db = client, db
+        self.id = uuid.UUID(create_dealership(client))
+        self.boss_id = uuid.UUID(s.manager(client, db, self.id)["id"])
+        self.seat = db.scalar(select(Location.id).where(Location.tenant_id == self.id))
+
+    def call(self, method, path, body=None, *, version=None, status=200, **headers):
+        response = self.client.request(
+            method, f"/v1/dealerships/{self.id}/worktime/{path}", json=body,
+            headers={**headers_of(self.id, manager=True, version=version, user_id=self.boss_id), **headers},
+        )
+        assert response.status_code == status, response.text
+        return response.json() if response.content else None
+
+    def refused(self, method, path, body, status, reason, **kw):
+        details = self.call(method, path, body, status=status, **kw)["error"]["details"]
+        assert details["reason"] == reason
+        return details
+
+    def audits(self, entity_type):
+        self.db.expire_all()
+        return list(
+            self.db.scalars(
+                select(AuditEvent)
+                .where(AuditEvent.tenant_id == self.id, AuditEvent.entity_type == entity_type)
+                .order_by(AuditEvent.created_at, AuditEvent.id)
+            )
+        )
+
+    def employee(self, first_name: str, last_name: str, **fields) -> uuid.UUID:
+        user = s.manager(
+            self.client, self.db, self.id, isDealerManager=False, firstName=first_name, lastName=last_name, **fields
+        )
+        return uuid.UUID(user["id"])

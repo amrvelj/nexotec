@@ -46,10 +46,12 @@ const OnboardingPage = lazyPage(() => import('./modules/admin/pages/OnboardingPa
 const UsersListPage = lazyPage(() => import('./modules/admin/pages/UsersListPage'), 'UsersListPage', ['account', 'admin'])
 const BusinessAddressPage = lazyPage(() => import('./modules/admin/pages/administration/BusinessAddressPage'), 'BusinessAddressPage', ['admin'])
 const LocationsListPage = lazyPage(() => import('./modules/admin/pages/LocationsListPage'), 'LocationsListPage', ['admin'])
+const UserDetailPage = lazyPage(() => import('./modules/admin/pages/UserDetailPage'), 'UserDetailPage', ['account', 'admin'])
 const LocationDetailPage = lazyPage(() => import('./modules/admin/pages/LocationDetailPage'), 'LocationDetailPage', ['admin'])
 const BrandingPage = lazyPage(() => import('./modules/admin/pages/BrandingPage'), 'BrandingPage', ['admin'])
 const PublishingPage = lazyPage(() => import('./modules/admin/pages/PublishingPage'), 'PublishingPage', ['admin'])
 const StockSettingsPage = lazyPage(() => import('./modules/admin/pages/StockSettingsPage'), 'StockSettingsPage', ['admin'])
+const ValuationSettingsPage = lazyPage(() => import('./modules/admin/pages/ValuationSettingsPage'), 'ValuationSettingsPage', ['admin'])
 const LetterheadPage = lazyPage(() => import('./modules/admin/pages/LetterheadPage'), 'LetterheadPage', ['admin'])
 const StandardTextsPage = lazyPage(() => import('./modules/admin/pages/StandardTextsPage'), 'StandardTextsPage', ['admin'])
 const AiAdministrationPage = lazyPage(() => import('./modules/admin/pages/AiAdministrationPage'), 'AiAdministrationPage', ['sales', 'admin'])
@@ -77,6 +79,7 @@ const StatusPage = lazyPage(() => import('./modules/admin/pages/StatusPage'), 'S
 const PlatformStatusPage = lazyPage(() => import('./modules/admin/pages/PlatformStatusPage'), 'PlatformStatusPage', [])
 const SupportSessionLogPage = lazyPage(() => import('./modules/admin/pages/SupportSessionLogPage'), 'SupportSessionLogPage', ['admin'])
 const PlatformUsersPage = lazyPage(() => import('./modules/admin/pages/PlatformUsersPage'), 'PlatformUsersPage', ['admin'])
+const WorkingTimePage = lazyPage(() => import('./modules/admin/pages/WorkingTimePage'), 'WorkingTimePage', ['admin'])
 const ReadAccessPage = lazyPage(() => import('./modules/admin/pages/ReadAccessPage'), 'ReadAccessPage', ['admin'])
 const ContactGroupsPage = lazyPage(() => import('./modules/admin/pages/ContactGroupsPage'), 'ContactGroupsPage', [])
 const DataExportPage = lazyPage(() => import('./modules/admin/pages/DataExportPage'), 'DataExportPage', ['admin'])
@@ -190,6 +193,9 @@ export default function App() {
                   <Route path="locations/:locationId" element={<LocationDetailPage />} />
                   {/* KAN-200: manager-only at the API. */}
                   <Route path="users" element={<UsersListPage />} />
+                  <Route path="users/:userId" element={<UserDetailPage />} />
+                  {/* KAN-1872: fixed breaks and pattern templates; manager-only at the API. */}
+                  <Route path="working-time" element={<WorkingTimePage />} />
                   {/* KAN-872 (ADR-348): what each role may read here; manager-only at the API. */}
                   <Route path="read-access" element={<ReadAccessPage />} />
                   <Route path="contact-groups" element={<ContactGroupsPage />} />
@@ -201,6 +207,8 @@ export default function App() {
                   <Route path="publishing" element={<PublishingPage />} />
                   {/* KAN-1628: the ageing hints; the Betriebs-Admin's, like every Verwaltung screen. */}
                   <Route path="stock" element={<StockSettingsPage />} />
+                  {/* KAN-1435: the Betrieb's own deductions. */}
+                  <Route path="valuations" element={<ValuationSettingsPage />} />
                 </Route>
                 <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/workshop/labour-rates" />} />

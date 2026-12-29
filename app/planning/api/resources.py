@@ -1,6 +1,7 @@
 """The planner's resources in Dealer Administration (KAN-808, S7): the lists
-(workplace types, technician types, qualifications), the resources (people
-and workplaces) and a person's working hours.
+(workplace types, technician types, qualifications) and the resources (people
+and workplaces). A person's working hours are shown, and entered in worktime
+(`/worktime/people/{user_id}/patterns`, ADR-522).
 
 Every route sits behind the router-level `aftersales` gate (ADR-221 T3;
 D-A-04: 404 for everyone without the module, before any role check; for
@@ -15,6 +16,7 @@ POST honours an Idempotency-Key (the route class), claimed only after the
 role check has passed.
 """
 
+import datetime as dt
 import uuid
 from typing import Any
 
@@ -33,9 +35,10 @@ from app.core.permissions import (
     require_read,
     require_write,
 )
+from app.core.relative_dates import today_in_session_zone
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
-from app.planning.models.resource import Resource, ResourceKind, WorkingHours
+from app.planning.models.resource import Resource, ResourceKind
 from app.planning.schemas.resources import (
     PersonCandidateList,
     PersonCandidateRead,
@@ -53,7 +56,6 @@ from app.planning.schemas.resources import (
     TechnicianTypeRead,
     TechnicianTypeUpdate,
     WorkingDay,
-    WorkingHoursUpdate,
     WorkplaceTypeCreate,
     WorkplaceTypeList,
     WorkplaceTypeRead,
@@ -61,7 +63,7 @@ from app.planning.schemas.resources import (
 )
 from app.planning.services import lists
 from app.planning.services import resources as service
-from app.planning.services import working_hours as hours_service
+from app.planning.services.person_hours import HoursPattern, pattern_in_force, patterns_of
 from app.planning.services.platform_refs import users_acting_in
 from app.platform.public import is_platform_dealership
 
@@ -345,21 +347,33 @@ def delete_qualification(
 # --- resources --------------------------------------------------------------------------------
 
 
-def _day(row: WorkingHours) -> WorkingDay:
-    return WorkingDay(
-        weekday=row.weekday,
-        starts_at=row.starts_at,
-        ends_at=row.ends_at,
-        second_starts_at=row.second_starts_at,
-        second_ends_at=row.second_ends_at,
-    )
+def _hours_fields(patterns: list[HoursPattern], today: dt.date) -> dict[str, Any]:
+    pattern = pattern_in_force(patterns, today)
+    week = pattern.week_of(today) if pattern is not None else None
+    return {
+        "working_hours": [
+            WorkingDay(
+                weekday=day.weekday,
+                starts_at=day.starts_at,
+                ends_at=day.ends_at,
+                second_starts_at=day.second_starts_at,
+                second_ends_at=day.second_ends_at,
+            )
+            for day in (pattern.days if pattern is not None else ())
+            if day.week == week
+        ],
+        "working_hours_valid_from": pattern.valid_from if pattern is not None else None,
+        "working_hours_next_from": min((p.valid_from for p in patterns if p.valid_from > today), default=None),
+    }
 
 
 def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resource]) -> list[ResourceRead]:
     ids = [resource.id for resource in resources]
     qualifications = service.qualifications_of(db, ids)
     departments = service.departments_of(db, ids)
-    hours = hours_service.working_hours_of(db, ids)
+    users = {resource.user_id for resource in resources if resource.user_id is not None}
+    hours = patterns_of(db, dealership_id=dealership_id, user_ids=users)
+    today = today_in_session_zone()[0]
     # One hop for the screen's «deactivated» mark (ADR-221 T5).
     acting = users_acting_in(db, dealership_id=dealership_id) if any(r.user_id for r in resources) else {}
     return [
@@ -375,7 +389,7 @@ def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resou
             workplace_type_id=resource.workplace_type_id,
             technician_type_id=resource.technician_type_id,
             qualification_ids=qualifications[resource.id],
-            working_hours=[_day(row) for row in hours[resource.id]],
+            **_hours_fields(hours[resource.user_id] if resource.user_id is not None else [], today),
             departments=departments[resource.id],
             is_parking_place=resource.is_parking_place if resource.kind is ResourceKind.WORKPLACE else None,
             is_active=resource.is_active,
@@ -479,39 +493,6 @@ def update_resource(
         expected_version=if_match,
         actor_id=principal.user_id,
         changes=_changes(body),
-    )
-    db.commit()
-    return _one(db, dealership_id, resource_id)
-
-
-@router.put(f"{_BASE}/resources/{{resource_id}}/working-hours", response_model=ResourceRead)
-def replace_working_hours(
-    dealership_id: uuid.UUID,
-    resource_id: uuid.UUID,
-    body: WorkingHoursUpdate,
-    if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(_WRITE),
-    db: Session = Depends(get_db),
-):
-    """A person's whole week, under the resource's version."""
-
-    guard(db, dealership_id, principal)
-    hours_service.replace_working_hours(
-        db,
-        dealership_id=dealership_id,
-        resource_id=resource_id,
-        expected_version=if_match,
-        actor_id=principal.user_id,
-        days=[
-            hours_service.WorkingDay(
-                weekday=day.weekday,
-                starts_at=day.starts_at,
-                ends_at=day.ends_at,
-                second_starts_at=day.second_starts_at,
-                second_ends_at=day.second_ends_at,
-            )
-            for day in body.days
-        ],
     )
     db.commit()
     return _one(db, dealership_id, resource_id)

@@ -24,11 +24,13 @@ const ACCOUNT = 'modules/account/pages/AccountLayout.tsx'
 const TITLE_ELSEWHERE: Record<string, { drawnBy: string } | { none: string }> = {
   LocationsListPage: { drawnBy: MENU },
   UsersListPage: { drawnBy: MENU },
+  WorkingTimePage: { drawnBy: MENU },
   ReadAccessPage: { drawnBy: MENU },
   ContactGroupsPage: { drawnBy: MENU },
   StandardTextsPage: { drawnBy: MENU },
   PublishingPage: { drawnBy: MENU },
   StockSettingsPage: { drawnBy: MENU },
+  ValuationSettingsPage: { drawnBy: MENU },
   LabourRatesPage: { drawnBy: MENU },
   ServicePackagesPage: { drawnBy: MENU },
   PlannerResourcesPage: { drawnBy: MENU },

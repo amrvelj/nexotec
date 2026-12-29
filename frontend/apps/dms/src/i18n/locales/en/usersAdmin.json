@@ -99,6 +99,7 @@
     "action": "Reset"
   },
   "rowMenu": {
+    "open": "Open",
     "edit": "Edit",
     "resendInvitation": "Resend invitation",
     "resendInvitationDisabled": "Only a user who has not accepted their invitation yet",
@@ -235,5 +236,16 @@
     "notYours": "You are not a Betriebs-Admin of this business, so you cannot change access to it.",
     "failed": "The access could not be changed. Please try again.",
     "targetMissing": "Choose the business to grant access to."
+  },
+  "detail": {
+    "tabs": {
+      "access": "Access",
+      "workingTime": "Working time"
+    },
+    "superior": "Reports to: {{name}}",
+    "elsewhere": "The user account is managed in another business. Here you see the working time in this business.",
+    "notFound": "This user does not exist in this business.",
+    "loadError": "The user could not be loaded.",
+    "contact": "Contact"
   }
 }

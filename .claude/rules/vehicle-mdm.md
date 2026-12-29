@@ -6,6 +6,7 @@ paths:
   - "app/vehicle/services/vin_correction.py"
   - "app/vehicle/services/vin_resolution.py"
   - "app/vehicle/services/*plate*.py"
+  - "app/vehicle/models/sale_plate.py"
   - "app/vehicle/services/merge.py"
   - "app/vehicle/services/search.py"
   - "app/vehicle/services/lookup.py"
@@ -93,7 +94,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   (`test_shared_identity_lookup_response_shape.py`, `test_shared_lookup_carries_master_data.py`).
 
 ## The Kontrollschild register
-The group's register, recording, ending, the plate at «Rechnung anfordern» and why a plate read is a plain read
+The group's register, recording, ending, a sold car's plate from its contract and why a plate read is a plain read
 (ADR-039 as amended, ADR-361): `vehicle-plates.md`.
 
 ## Changes and audits

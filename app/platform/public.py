@@ -85,6 +85,7 @@ from app.platform.identity.services.group_labels import get_group_display_labels
 from app.platform.identity.services.identity_refs import (
     ActingUser,
     get_active_user_acting_in,
+    get_line_manager_id,
     list_active_users_acting_in,
 )
 from app.platform.identity.services.key_rotation import rotate_encryption_key
@@ -437,6 +438,7 @@ __all__ = [
     "get_dealership_or_404",
     "get_dealership_payment_terms_days",
     "get_group_display_labels",
+    "get_line_manager_id",
     "get_location_labels",
     "get_location_or_404",
     "get_message_type",

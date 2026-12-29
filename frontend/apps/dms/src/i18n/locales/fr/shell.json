@@ -53,11 +53,12 @@
     "dealerships": "Entreprises",
     "content": "Contenus",
     "allDealerships": "Toutes les entreprises",
-    "stockSettings": "Stock"
+    "stockSettings": "Stock",
+    "workingTime": "Temps de travail"
   },
   "menuSubtitles": {
-    "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",
-    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise et les alertes de durée en stock.",
+    "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, temps de travail, groupes de contacts et textes standard.",
+    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise, les alertes de durée en stock et les déductions pour les évaluations.",
     "dealerships": "Intégrer et clôturer des entreprises sur la plateforme et récupérer leurs comptes.",
     "content": "Ce que Nexotec gère pour toutes les entreprises : traductions, données de référence et textes juridiques."
   },

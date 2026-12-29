@@ -399,8 +399,8 @@ MOVED = [
     ),
     (
         "vehicle-plates.md",
-        "A sold car's plate is entered at Sales' «Rechnung anfordern»",
-        ["app/vehicle/consumers.py", "tests/sales/test_sales_invoice_plate_handover.py"],
+        "recorded from `sales.contract.plate_recorded` (`services/sale_plate.py`, KAN-1379)",
+        ["app/vehicle/consumers.py", "app/vehicle/models/sale_plate.py", "tests/sales/test_sales_invoice_plate_handover.py"],
     ),
 ]
 

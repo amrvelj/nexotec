@@ -1863,6 +1863,10 @@
             "value": "labour_rates"
           },
           {
+            "labelKey": "staffChanges.area.working_time",
+            "value": "working_time"
+          },
+          {
             "labelKey": "staffChanges.area.planner",
             "value": "planner"
           },
@@ -1889,6 +1893,10 @@
           {
             "labelKey": "staffChanges.area.publishing",
             "value": "publishing"
+          },
+          {
+            "labelKey": "staffChanges.area.valuations",
+            "value": "valuations"
           },
           {
             "labelKey": "staffChanges.area.ai_prompts",

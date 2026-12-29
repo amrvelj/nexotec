@@ -20,6 +20,7 @@ import ns_apiRefusal__reasons__platform from './it/apiRefusal.reasons.platform.j
 import ns_apiRefusal__reasons__sales from './it/apiRefusal.reasons.sales.json'
 import ns_apiRefusal__reasons__valuation from './it/apiRefusal.reasons.valuation.json'
 import ns_apiRefusal__reasons__vehicle from './it/apiRefusal.reasons.vehicle.json'
+import ns_apiRefusal__reasons__worktime from './it/apiRefusal.reasons.worktime.json'
 import ns_auth from './it/auth.json'
 import ns_branding from './it/branding.json'
 import ns_brandsAdmin from './it/brandsAdmin.json'
@@ -103,11 +104,13 @@ import ns_valuationCreate from './it/valuationCreate.json'
 import ns_valuationDetail from './it/valuationDetail.json'
 import ns_valuationEnums from './it/valuationEnums.json'
 import ns_valuationQuote from './it/valuationQuote.json'
+import ns_valuationSettings from './it/valuationSettings.json'
 import ns_valuationSource from './it/valuationSource.json'
 import ns_valuationsList from './it/valuationsList.json'
 import ns_vehicleCreate from './it/vehicleCreate.json'
 import ns_vehicleDetail from './it/vehicleDetail.json'
 import ns_vehiclesList from './it/vehiclesList.json'
+import ns_workingTime from './it/workingTime.json'
 import ns_workshop from './it/workshop.json'
 import ns_workshopAdmin from './it/workshopAdmin.json'
 
@@ -117,7 +120,7 @@ const bundle = {
   advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
   allDealerships: ns_allDealerships,
-  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
+  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle, ...ns_apiRefusal__reasons__worktime } },
   auth: ns_auth,
   branding: ns_branding,
   brandsAdmin: ns_brandsAdmin,
@@ -195,11 +198,13 @@ const bundle = {
   valuationDetail: ns_valuationDetail,
   valuationEnums: ns_valuationEnums,
   valuationQuote: ns_valuationQuote,
+  valuationSettings: ns_valuationSettings,
   valuationSource: ns_valuationSource,
   valuationsList: ns_valuationsList,
   vehicleCreate: ns_vehicleCreate,
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
+  workingTime: ns_workingTime,
   workshop: ns_workshop,
   workshopAdmin: ns_workshopAdmin,
 }

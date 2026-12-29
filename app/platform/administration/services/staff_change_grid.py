@@ -41,6 +41,7 @@ class StaffChangeArea(str, enum.Enum):
     STANDARD_TEXTS = "standard_texts"
     SETTINGS = "settings"
     LABOUR_RATES = "labour_rates"
+    WORKING_TIME = "working_time"
     PLANNER = "planner"
     SERVICE_CATALOGUE = "service_catalogue"
     PARTS = "parts"
@@ -48,6 +49,7 @@ class StaffChangeArea(str, enum.Enum):
     SIGN_IN = "sign_in"
     MODULES = "modules"
     PUBLISHING = "publishing"
+    VALUATIONS = "valuations"
     AI_PROMPTS = "ai_prompts"
     INTEGRATIONS = "integrations"
     OTHER = "other"
@@ -75,6 +77,9 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "labour_rate_category": StaffChangeArea.LABOUR_RATES,
     "labour_rate_agreement": StaffChangeArea.LABOUR_RATES,
     "user_labour_category": StaffChangeArea.LABOUR_RATES,
+    "worktime_break": StaffChangeArea.WORKING_TIME,
+    "worktime_person": StaffChangeArea.WORKING_TIME,
+    "worktime_template": StaffChangeArea.WORKING_TIME,
     "planning_workplace_type": StaffChangeArea.PLANNER,
     "planning_technician_type": StaffChangeArea.PLANNER,
     "planning_qualification": StaffChangeArea.PLANNER,
@@ -88,6 +93,7 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "parts_reason": StaffChangeArea.PARTS,
     "user": StaffChangeArea.USERS,
     "publishing_profile": StaffChangeArea.PUBLISHING,
+    "valuation_deduction_preset": StaffChangeArea.VALUATIONS,
     "integration_ai_prompt": StaffChangeArea.AI_PROMPTS,
     "integration_connection": StaffChangeArea.INTEGRATIONS,
     "integration_secret_ref": StaffChangeArea.INTEGRATIONS,
@@ -105,12 +111,12 @@ AREA_OF_DEALERSHIP_ACTION: dict[str, StaffChangeArea] = {
 
 _CREATED = (
     "create", "membership_grant", "image_added", "location_override_created", "create_secret", "mailbox_connected",
-    "business_profile_linked",
+    "business_profile_linked", "deduction_preset_created",
 )
 _REMOVED = (
     "delete", "withdraw", "membership_end", "branding_asset_removed", "agb_document_removed", "image_removed",
     "location_override_removed", "photo_removed", "signature_image_removed", "connected_account_revoked",
-    "delete_secret", "business_profile_disconnected",
+    "delete_secret", "business_profile_disconnected", "deduction_preset_deleted",
 )
 
 # Audited, but nothing was entered or changed: a secret used by an adapter, a payload read. A support

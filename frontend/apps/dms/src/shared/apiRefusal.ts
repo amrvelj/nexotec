@@ -380,6 +380,9 @@ const REASON_KEYS: Record<string, string> = {
       'unknown_fields',
       'unrecognised_identifier',
       'use_deactivate_endpoint',
+      // KAN-1435 — the Betrieb's own list of deductions.
+      'valuation_deduction_preset_label_taken',
+      'valuation_deduction_preset_limit',
       'valuation_expired',
       // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
       'valuation_has_contact',
@@ -492,7 +495,16 @@ const REASON_KEYS: Record<string, string> = {
       'planning_person_only',
       'planning_workplace_name_taken',
       'planning_workplace_only',
-      'planning_working_hours_invalid',
+      // KAN-1872 — the Betrieb's fixed breaks, pattern templates and people's working patterns.
+      'worktime_break_invalid',
+      'worktime_full_week_empty',
+      'worktime_name_taken',
+      'worktime_pattern_date_taken',
+      'worktime_pattern_frozen',
+      'worktime_pattern_invalid',
+      'worktime_pattern_starts_before_today',
+      'worktime_person_not_in_dealership',
+      'worktime_template_unknown',
       // KAN-808 PR-1c — the planner's bookings and rules (section 3.8; ADR-221).
       'planning_booking_needs_a_resource',
       'planning_booking_needs_reference',
@@ -510,8 +522,8 @@ const REASON_KEYS: Record<string, string> = {
       'planning_work_needs_job_and_vehicle',
       'planning_work_needs_one_workplace',
       'planning_workplace_taken',
-      // KAN-523 — the plate a sold car leaves with, at «Rechnung anfordern».
-      'invoice_plate_vehicle_unknown',
+      // KAN-1379 — the plate a sold car leaves with is on its registration already.
+      'invoice_plate_already_set',
       // KAN-539 — «Rechnung anfordern» once per contract.
       'invoice_already_requested',
       // KAN-1566 — «Eintausch ist da» and taking it back.

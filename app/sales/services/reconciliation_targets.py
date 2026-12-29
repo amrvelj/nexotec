@@ -42,7 +42,7 @@ import enum
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, Exists, Select, String, cast, or_, select
+from sqlalchemy import ColumnElement, Exists, Select, String, case, cast, or_, select
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
 from app.core.base import utcnow
@@ -171,13 +171,16 @@ def contract_differs_from_projection(
     stock_item_id: _Column,
     changed_before: dt.datetime,
     reopen_count: _Column | None = None,
+    named_stock_item: tuple[_Column, _Column] | None = None,
 ) -> Exists:
     """The contract `contract_id`, last changed before `changed_before`, says
     something else than a projection row: another Betrieb than `tenant_id`,
     another status, whether the invoice was requested, or — once requested —
     the car it was requested for (KAN-630: Stock's `inventory_sales_contract`)
     — or, given `reopen_count`, another life of the contract (KAN-928: a
-    reopen Stock missed)."""
+    reopen Stock missed) — or, given `named_stock_item` (the car the row says the contract
+    names, and whether it knows), another stock car or none (KAN-1588: Stock's sweep frees a
+    car on that)."""
 
     differs = (
         (SalesContract.tenant_id != tenant_id)
@@ -190,6 +193,11 @@ def contract_differs_from_projection(
     )
     if reopen_count is not None:
         differs = differs | (SalesContract.reopen_count != reopen_count)
+    if named_stock_item is not None:
+        named, known = named_stock_item
+        # A manual configuration's car is the one Stock ordered, which the contract does not name.
+        car = case((SalesContract.vehicle_source == "stock", SalesContract.stock_item_id))
+        differs = differs | (known.is_(True) & car.is_distinct_from(named))
     return (
         select(SalesContract.id)
         .where(

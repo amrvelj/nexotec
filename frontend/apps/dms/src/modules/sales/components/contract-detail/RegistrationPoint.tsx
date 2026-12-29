@@ -9,6 +9,10 @@ import { DateField } from '../../../../shared/DateField'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatDate, formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { holdersOf, type PlateHolder } from '../../../vehicle'
+import { movesOf, PlateMoveQuestion } from './PlateFields'
+import { RegistrationPlate, usePlateDraft, usePlateState } from './RegistrationPlate'
+import { pointLabelKey } from './registrationPointLabel'
 import { SaveRefusal } from './SaveRefusal'
 import { useRegistrationSave } from './useContractRegistration'
 
@@ -22,8 +26,8 @@ const WITH_DATE: Code[] = [...DAY_OF_DONE, 'insurance', 'mfk']
 
 export interface RegistrationPointProps {
   point: SalesContractRegistrationPointRead
-  /** Which paper «Fahrzeugpapier zur Einlösung» is, by the car. */
-  paper: SalesContractRegistrationRead['paper']
+  /** The list it is on: which paper «Fahrzeugpapier zur Einlösung» is, and what the car carries. */
+  registration: SalesContractRegistrationRead
   canWrite: boolean
   /** The id of the note saying why no point can be saved yet; undefined when they can. */
   blockedBy?: string
@@ -32,16 +36,20 @@ export interface RegistrationPointProps {
 
 /**
  * KAN-1378 (HO-04; H-7): one point of the registration — ticked, «entfällt» or taken back, saved on
- * its own with who and when. What a point carries (a date, the insurer, the kind of the plates) is
- * saved with the tick or by its own «Speichern». A tick or a choice shows what was pressed and is
+ * its own with who and when. What a point carries (a date, the insurer, the plates and their kind) is
+ * saved with the tick or by its own «Speichern». A plate on another car of the group is asked about here
+ * (KAN-1379), at «Kontrollschilder» and at «Eingelöst am», from which day the car carries it. A tick or a choice shows what was pressed and is
  * never disabled while it is being saved: the keyboard keeps its place, and a second press goes too.
  */
-export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }: RegistrationPointProps) {
+export function RegistrationPoint({ point, registration, canWrite, blockedBy, onSave }: RegistrationPointProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const hint = useFieldHint()
   const { saving, chosen, error, run, dismiss } = useRegistrationSave<SalesContractRegistrationPointUpdate>()
   const [noChanges, setNoChanges] = useState(false)
+  const [question, setQuestion] = useState<{ holders: PlateHolder[]; body: SalesContractRegistrationPointUpdate } | null>(null)
+  const plate = usePlateDraft(point)
+  const plateState = usePlateState(point, registration)
   const rowRef = useRef<HTMLDivElement>(null)
 
   const { code } = point
@@ -58,9 +66,18 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
   }, [savedDate, savedInsurer])
   const missing = useMissingFields({ date: isDayOfDone && !date ? t('contractDetail.registration.dayMissing') : undefined })
 
-  const label = code === 'papers_in' && paper ? t(`contractDetail.registration.paper.${paper}`) : t(`contractDetail.registration.point.${code}`)
+  const label = t(pointLabelKey(code, registration.paper))
   const editable = canWrite && blockedBy === undefined && state !== 'not_applicable'
 
+  const send = (body: SalesContractRegistrationPointUpdate) => {
+    setQuestion(null)
+    return run(() => onSave(code, point.version ?? 0, body), body, (err) => {
+      const holders = holdersOf(err)
+      if (!holders?.length) return false
+      setQuestion({ holders, body })
+      return true
+    })
+  }
   const save = async (change: SalesContractRegistrationPointUpdate) => {
     setNoChanges(false)
     dismiss()
@@ -68,19 +85,22 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
     if (focusRefusedEntry(rowRef.current)) return
     const next = change.state ?? state
     if (next === 'done' && !missing.guard()) return
+    // «Entfällt» and «Keine» take the plate away; every other save sends it as it is typed.
+    const plateFallsAway = next === 'not_applicable' || (change.plateKind ?? plateKind) === 'none'
+    if (code === 'plates' && !plateFallsAway && !plate.missing.guard()) return
     const body: SalesContractRegistrationPointUpdate = {
       state,
       ...(WITH_DATE.includes(code) ? { date: isDayOfDone && next !== 'done' ? null : date || null } : {}),
       ...(code === 'insurance' ? { insurer: insurer.trim() || null } : {}),
-      ...(code === 'plates' ? { plateKind, previousDocumentReceived } : {}),
+      ...(code === 'plates' ? { plateKind, previousDocumentReceived, ...(plateFallsAway ? { plate: null, canton: null } : plate.body) } : {}),
       ...change,
     }
-    await run(() => onSave(code, point.version ?? 0, body), body)
+    await send(body)
   }
   const saveFields = () => {
     dismiss()
     if (focusRefusedEntry(rowRef.current)) return
-    if (date === savedDate && insurer.trim() === savedInsurer) return setNoChanges(true)
+    if (!plate.dirty && date === savedDate && insurer.trim() === savedInsurer) return setNoChanges(true)
     void save({})
   }
 
@@ -94,6 +114,8 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
   const facts = [
     point.date && `${t(`contractDetail.registration.date.${code}`)}: ${formatDateOnly(point.date, locale)}`,
     point.insurer,
+    point.plate,
+    plateState,
     point.plateKind && t(`contractDetail.registration.plate.${point.plateKind}`),
     point.previousDocumentReceived && t('contractDetail.registration.previousDocument'),
   ].filter(Boolean)
@@ -213,9 +235,41 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
               onChange={(e) => void save({ previousDocumentReceived: e.currentTarget.checked })}
             />
           )}
+          {plateKind !== 'none' && (
+            <RegistrationPlate
+              draft={plate}
+              label={label}
+              state={plateState}
+              saving={saving}
+              noChanges={noChanges}
+              onEdited={() => {
+                setNoChanges(false)
+                setQuestion(null)
+              }}
+              onSave={saveFields}
+            />
+          )}
         </Stack>
+      )}
+      {question && (
+        <PlateMoveQuestion plate={plateAsked(question.body, registration)} holders={question.holders}>
+          <Group gap="sm">
+            <Button size="xs" loading={saving} onClick={() => void send({ ...question.body, moveFrom: movesOf(question.holders) })}>
+              {t('contractDetail.registration.plateMove')}
+            </Button>
+            <Button size="xs" variant="default" onClick={() => setQuestion(null)}>
+              {t('common.cancel')}
+            </Button>
+          </Group>
+        </PlateMoveQuestion>
       )}
       <SaveRefusal text={error} onDismiss={dismiss} />
     </Stack>
   )
+}
+
+/** The plate the question is about: the one just sent, or at «Eingelöst am» the one the list has. */
+function plateAsked(body: SalesContractRegistrationPointUpdate, registration: SalesContractRegistrationRead): string {
+  if (body.plate) return `${body.canton ?? ''} ${body.plate}`.trim()
+  return registration.points.find((point) => point.code === 'plates')?.plate ?? ''
 }

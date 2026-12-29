@@ -1054,6 +1054,14 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/qualifications/{entry_id}",
+        # KAN-1872: a fixed break or a pattern template (Verwaltung → Betrieb → Arbeitszeit). Worktime's
+        # own rows; no other context holds their ids, and a person's pattern is a copy of the template
+        # that keeps its name only.
+        "/v1/dealerships/{dealership_id}/worktime/breaks/{break_id}",
+        "/v1/dealerships/{dealership_id}/worktime/templates/{template_id}",
+        # A person's working pattern that has not started before today: its fact states the person's
+        # whole state by user id, never the pattern's id, and the audit row keeps what it said.
+        "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns/{pattern_id}",
         # KAN-963: a unit, an article group or a reason of Parts' lists. Parts' own rows; no
         # other context holds their ids. Nothing uses an entry before the article exists; the
         # refusal for an entry in use (409) arrives with the article, in the same ticket.
@@ -1064,6 +1072,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # No other context holds its id; a job keeps the kind's id as a plain copy beside its name
         # and the needs it took (no FK), so a deleted kind changes no job (ADR-517).
         "/v1/dealerships/{dealership_id}/aftersales/work-kinds/{work_kind_id}",
+        # KAN-1435: a row of the Betrieb's own list «Abzüge». Valuation's own; nothing holds its id: a
+        # valuation keeps a copy of the name and the amount, so a removed row changes no valuation.
+        "/v1/valuations/deduction-presets/{preset_id}",
+        "/v1/dealerships/{dealership_id}/valuations/deduction-presets/{preset_id}",
         # KAN-963 PR 9: «off the shelf» — an article's shelf rows (`parts_article_location`, the
         # article's own children; nothing outside Parts holds their ids). The article stays, its
         # version moves and the change is audited on it.

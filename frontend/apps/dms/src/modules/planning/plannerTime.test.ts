@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockOf, isoWeekday, minuteOfDay, shiftDay, wallClock, zurichInstant } from './plannerTime'
+import { clockOf, minuteOfDay, shiftDay, wallClock, zurichInstant } from './plannerTime'
 
 // KAN-809 — Zurich time whatever the browser's zone (the suite runs in UTC or anywhere).
 describe('plannerTime', () => {
@@ -29,11 +29,9 @@ describe('plannerTime', () => {
     expect(minuteOfDay('2027-03-02T07:00:00Z', '2027-03-01')).toBeGreaterThan(1440)
   })
 
-  it('moves days and names weekdays and clocks', () => {
+  it('moves days and names clocks', () => {
     expect(shiftDay('2027-02-28', 1)).toBe('2027-03-01')
     expect(shiftDay('2027-03-01', -1)).toBe('2027-02-28')
-    expect(isoWeekday('2027-03-01')).toBe(1)
-    expect(isoWeekday('2027-03-07')).toBe(7)
     expect(clockOf(450)).toBe('07:30')
   })
 })

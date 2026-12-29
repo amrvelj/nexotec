@@ -27,6 +27,9 @@ const ADMIN_LIST_CREATE_ACTIONS: ReadonlyArray<{ page: string; label: string }> 
   { page: 'modules/admin/pages/StandardTextsPage.tsx', label: 'standardTexts.newText' },
   { page: 'modules/admin/pages/ServicePackagesPage.tsx', label: 'serviceCatalogue.add' },
   { page: 'modules/admin/pages/ReferenceDataPage.tsx', label: 'referenceData.create.trigger' },
+  // KAN-1872: «Arbeitszeit» shows one of its two lists at a time, so one of these buttons.
+  { page: 'modules/admin/components/workingTime/BreaksSection.tsx', label: 'workingTime.breaks.add' },
+  { page: 'modules/admin/components/workingTime/TemplatesSection.tsx', label: 'workingTime.templates.add' },
   { page: 'modules/admin/pages/PlatformStatusPage.tsx', label: 'statusPage.platform.new' },
 ]
 

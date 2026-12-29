@@ -22,7 +22,7 @@ from app.platform.organisation.models.location_schedule import LocationClosure
 from app.platform.organisation.models.number_range import NumberRange
 
 # The fields an audit row names its record by, first match first.
-_NAME_FIELDS = ("name", "title", "bank_name", "reason", "code")
+_NAME_FIELDS = ("name", "title", "bank_name", "reason", "code", "label")
 # Never listed: ids and marks of the storage, which say nothing to a reader.
 _NOT_LISTED = frozenset({
     "key", "seedCode", "isSample", "defaultChosen", "sortOrder", "dealershipId", "contrast", "overriddenFromId",

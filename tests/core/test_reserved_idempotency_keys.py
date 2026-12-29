@@ -35,14 +35,19 @@ def _records(db_session) -> list[IdempotencyRecord]:
 
 
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine", "contract_fixed_texts")
-def test_a_client_key_shaped_like_the_confirmation_key_is_refused_and_the_contract_still_confirms(
+def test_a_client_key_shaped_like_the_contract_s_own_is_refused_and_the_contract_still_confirms(
     client, db_session
 ):
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
     contract = _with_address(db_session, _confirmable_contract(db_session, dealership.id, group_id), group_id)
     token = _token(dealership.id, group_id)
-    crafted = f"sales.contract.confirm:{contract.id}"
+    # The key Sales reserves the contract's car under (KAN-1588), at the confirmation too.
+    crafted = f"sales.contract.reserve:{contract.id}:{contract.stock_item_id}"
+
+    [held] = _records(db_session)  # the contract's own, from its creation
+    assert held.idempotency_key == crafted
+    kept = (held.idempotency_key, held.request_hash)
 
     refused = client.post("/v1/sales/offers", headers=_headers(token, crafted))
 
@@ -51,7 +56,7 @@ def test_a_client_key_shaped_like_the_confirmation_key_is_refused_and_the_contra
     assert body["code"] == "unprocessable_entity"
     [error] = body["details"]["errors"]
     assert error["loc"] == ["header", "Idempotency-Key"]
-    assert _records(db_session) == []
+    assert [(r.idempotency_key, r.request_hash) for r in _records(db_session)] == [kept]  # nothing written, nothing changed
 
     confirmed = client.post(
         f"/v1/sales/contracts/{contract.id}/confirm", headers=_headers(token, **{"If-Match": str(contract.version)})
@@ -67,8 +72,8 @@ def test_a_client_key_shaped_like_the_confirmation_key_is_refused_and_the_contra
     "crafted",
     [
         "sales.contract.confirm:00000000-0000-0000-0000-000000000000",
-        "sales.contract.confirm-compensate:a:b",
-        "sales.contract.cancel:x",
+        "sales.contract.reserve:a:b",
+        "sales.contract.release:x",
         "inventory.reservation_sweep:x",
         "inventory.reserve:x",
         "platform.anything:",

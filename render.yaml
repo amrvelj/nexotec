@@ -158,6 +158,7 @@ services:
     # continue_contract_and_stock_number_ranges.py --commit; then seed_staging_demo.py,
     # retire_staging_shared_demo_user.py --commit, seed_test_betrieb.py,
     # backfill_open_deal_margins.py --commit (KAN-1327),
+    # backfill_pending_contract_reservations.py --commit (KAN-1588),
     # backfill_group_vehicle.py --commit (KAN-1339),
     # check_stored_objects.py, in that order) run in one interpreter through
     # scripts/staging_start.py, which imports the app once instead of once

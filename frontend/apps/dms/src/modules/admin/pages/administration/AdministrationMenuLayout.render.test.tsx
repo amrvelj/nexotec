@@ -76,7 +76,7 @@ const german = (key: string) => i18n.getFixedT('de')(key)
 
 describe('the menus with several tabs', () => {
   it.each([
-    ['business', 'Betrieb', ['Adresse und Kontakt', 'Standorte', 'Benutzer', 'Leserechte', 'Kontaktgruppen', 'Standardtexte']],
+    ['business', 'Betrieb', ['Adresse und Kontakt', 'Standorte', 'Benutzer', 'Arbeitszeit', 'Leserechte', 'Kontaktgruppen', 'Standardtexte']],
     ['workshop', 'Werkstatt', ['Stundenansätze', 'Servicekatalog', 'Planer-Ressourcen', 'Artikelgruppen', 'Teile']],
   ])('«%s» owns the one title and shows its tabs as links, the open one marked', async (id, title, labels) => {
     const menu = ADMINISTRATION_MENUS.find((m) => m.id === id)!
@@ -127,10 +127,10 @@ describe('a menu with one tab (criterion 16)', () => {
     expect(screen.queryByRole('navigation')).toBeNull()
   })
 
-  it('a menu of two tabs shows them as its bar: Verkauf with «Veröffentlichung» and «Bestand» (KAN-1628)', async () => {
+  it('a menu of three tabs shows them as its bar: Verkauf with «Veröffentlichung», «Bestand» and «Bewertungen» (KAN-1628, KAN-1435)', async () => {
     const { crumbs } = renderMenus('/administration/sales/publishing')
     const bar = await screen.findByRole('navigation', { name: 'Verkauf' })
-    expect(within(bar).getAllByRole('link').map((link) => link.textContent)).toEqual(['Veröffentlichung', 'Bestand'])
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent)).toEqual(['Veröffentlichung', 'Bestand', 'Bewertungen'])
     expect(screen.getByText('screen of publishing')).toBeInTheDocument()
     await waitFor(() => expect(crumbs.at(-1)).toEqual(['Verwaltung', 'Verkauf', 'Veröffentlichung']))
   })

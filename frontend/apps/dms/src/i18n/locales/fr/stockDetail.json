@@ -126,7 +126,7 @@
     "attachError": "La configuration n'a pas pu être attribuée. Veuillez réessayer.",
     "edit": "Modifier la configuration",
     "editContract": "Modifier le contrat",
-    "reservedByContract": "Un contrat réserve ce véhicule. Tant qu'il le réserve, la configuration reste inchangée : elle ne peut être modifiée qu'une fois le contrat annulé.",
+    "reservedByContract": "Un contrat réserve ce véhicule. Tant qu'il le réserve, la configuration reste inchangée : elle ne peut être modifiée qu'une fois le contrat annulé ou associé à un autre véhicule.",
     "reloadDetails": "Recharger les données du catalogue",
     "reloadDetailsHint": "Redemande à auto-i-dat les options, couleurs, données de pneus, images et l'étiquette-énergie et remplace les données enregistrées de cette entreprise.",
     "reloadDetailsError": "Les données du catalogue n'ont pas pu être rechargées.",
@@ -209,8 +209,8 @@
       "purchasePrice": "{{price}} s'écarte fortement du prix d'achat ({{reference}}) : plus du triple ou moins du tiers.",
       "valuation": "{{price}} s'écarte fortement de l'évaluation ({{reference}}) : plus du triple ou moins du tiers."
     },
-    "reservedBy": "Ce véhicule est réservé par le contrat {{contract}}. Le contrat conserve son prix.",
-    "reservedByUnnamed": "Ce véhicule est réservé par un contrat. Le contrat conserve son prix.",
+    "reservedBy": "Ce véhicule est réservé par le contrat {{contract}}. Le prix du contrat ne change pas pour autant.",
+    "reservedByUnnamed": "Ce véhicule est réservé par un contrat. Le prix du contrat ne change pas pour autant.",
     "notConfirmed": "Non enregistré — le prix n'a pas été confirmé."
   },
   "offersContracts": {

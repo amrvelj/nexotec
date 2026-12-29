@@ -145,6 +145,8 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # KAN-253 (Anto, 2026-10-31, option C) — «Verwendung aufheben» clears a
     # stamp no signed deal stands behind: the dealer manager only.
     "valuation_use_reversal": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY),
+    # KAN-1435 (Anto, 2026-12-23): the Betrieb's own list «Abzüge», read wherever a car is valued.
+    "valuation_deduction_presets": Capability(read_roles=_NOT_TECHNICIAN, write_roles=_MANAGER_ONLY),
     # C-C / KAN-41 — the configurator's entity, reached from every
     # commercial process: both Sales and Inventory write.
     "configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _I})),
@@ -173,6 +175,10 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # (A-RULE-3) — the freeze is the service's rule, not a matrix cell.
     "number_ranges": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "standard_texts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    # KAN-1872 (PRD Time & Absence, «Who may do what»): fixed breaks and pattern templates.
+    "worktime_settings": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    # The person and their superior read it too: checked in the endpoint (app/worktime/api/patterns.py).
+    "working_patterns": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
     "planner_resources": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
@@ -311,7 +317,7 @@ READ_MODULE_ROWS: dict[ReadModule, frozenset[str]] = {
         }
     ),
     ReadModule.SALES: frozenset({"sales_offers", "sales_contracts", "contract_lifecycle", "commercial_figures"}),
-    ReadModule.VALUATIONS: frozenset({"valuations", "valuation_use_reversal"}),
+    ReadModule.VALUATIONS: frozenset({"valuations", "valuation_use_reversal", "valuation_deduction_presets"}),
     ReadModule.WORKSHOP: frozenset(
         {
             "service_orders",
@@ -891,7 +897,8 @@ def set_active_modules_reader(reader: ActiveModulesReader) -> None:
 def require_administration_entitlement(module: ModuleCode):
     """`require_entitlement` for a module's own screens of **Verwaltung**, whose routes name the
     Betrieb in the path (`/dealerships/{dealership_id}/…`): the planner's resources, the service
-    catalogue and the parts master data (KAN-914 part 2, criterion 15; ADR-472).
+    catalogue, the parts master data (KAN-914 part 2, criterion 15; ADR-472) and the valuations'
+    deductions (KAN-1435).
 
     Platform staff commission a customer's Betrieb from their own session, whose tenant is Nexotec's
     and holds no module (D-A-52: no switch, no dealer token). For them the modules of the Betrieb in

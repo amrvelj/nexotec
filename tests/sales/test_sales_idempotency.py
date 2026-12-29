@@ -21,8 +21,7 @@ from sqlalchemy import func, select
 from app.core.auth import AccessRole, create_access_token
 from app.core.outbox_model import OutboxMessage
 from app.db import SessionLocal
-from app.inventory.models.stock_item import ReservationState, StockItem
-from app.sales.models.contract import SalesContract
+from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.document import SalesDocument
 from app.sales.models.offer import SalesOffer
 from app.sales.services.contract import confirm_contract, create_contract
@@ -428,8 +427,8 @@ def test_confirm_with_a_reused_key_on_another_contract_is_a_409(client, db_sessi
     )
 
     _assert_key_conflict(response, key)
-    assert _count(db_session, StockItem, StockItem.id == other.stock_item_id,
-                  StockItem.reservation_state == ReservationState.RESERVED) == 0
+    assert _count(db_session, SalesContract, SalesContract.id == other.id,
+                  SalesContract.status == ContractStatus.PENDING) == 1
 
 
 # --- POST /v1/sales/contracts/{id}/request-invoice (If-Match, no body) -------------

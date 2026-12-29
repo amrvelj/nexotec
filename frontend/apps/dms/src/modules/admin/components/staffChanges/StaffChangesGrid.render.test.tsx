@@ -105,6 +105,20 @@ describe('what a write did, in words', () => {
     ])
   })
 
+  it('says the times of a break, and names a field of that name that holds an instant without its value', () => {
+    const entry = change({
+      area: 'working_time',
+      changes: [
+        { field: 'startsAt', hasValues: true, before: '09:00', after: '09:10' },
+        { field: 'endsAt', hasValues: true, before: '2027-01-04T08:00:00Z', after: '2027-01-04T09:00:00Z' },
+        { field: 'countsAsWorkingTime', hasValues: true, before: false, after: true },
+        { field: 'weekdays', hasValues: false, before: null, after: null },
+      ],
+    })
+    expect(say(entry)).toEqual(['Von: 09:00 → 09:10', 'Bis', 'Zählt als Arbeitszeit: Nein → Ja', 'Wochentage'])
+    expect(i18n.t('staffChanges.area.working_time')).toBe('Arbeitszeit')
+  })
+
   it('a new record says what it holds, a removed one what it held, and neither lists what is empty', () => {
     const changes = [
       { field: 'bankName', hasValues: true, before: null, after: 'ZKB' },

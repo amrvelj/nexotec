@@ -53,11 +53,12 @@
     "dealerships": "Betriebe",
     "content": "Inhalte",
     "allDealerships": "Alle Betriebe",
-    "stockSettings": "Bestand"
+    "stockSettings": "Bestand",
+    "workingTime": "Arbeitszeit"
   },
   "menuSubtitles": {
-    "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Kontaktgruppen und Standardtexte.",
-    "sales": "Was für den Verkauf eingerichtet wird: die Veröffentlichung der Fahrzeuge auf der Website des Betriebs und die Standzeit-Hinweise zum Bestand.",
+    "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Arbeitszeit, Kontaktgruppen und Standardtexte.",
+    "sales": "Was für den Verkauf eingerichtet wird: die Veröffentlichung der Fahrzeuge auf der Website des Betriebs, die Standzeit-Hinweise zum Bestand und die Abzüge für Bewertungen.",
     "dealerships": "Betriebe auf der Plattform aufnehmen, beenden und deren Konten wiederherstellen.",
     "content": "Was Nexotec für alle Betriebe pflegt: Übersetzungen, Referenzdaten und Rechtstexte."
   },

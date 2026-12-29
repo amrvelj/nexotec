@@ -48,6 +48,7 @@ CLOSED_ROWS = frozenset(
         "standard_texts",
         "sending_identities",
         "ai_prompts",
+        "worktime_settings",  # KAN-1872
     }
 )
 _NO_ROUTE = frozenset({"dealership_legal_identity", "integration_usage"})

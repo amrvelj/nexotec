@@ -256,6 +256,19 @@
       "write": []
     },
     {
+      "label": "Valuation deductions (Abzüge bei Bewertungen)",
+      "key": "valuation_deduction_presets",
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
+      "write": []
+    },
+    {
       "label": "Audit logs",
       "key": "audit_logs",
       "read": [
@@ -332,6 +345,18 @@
         "parts",
         "finance"
       ],
+      "write": []
+    },
+    {
+      "label": "Breaks, pattern templates, absence categories, stamping screens",
+      "key": "worktime_settings",
+      "read": [],
+      "write": []
+    },
+    {
+      "label": "A user's pattern and holiday days",
+      "key": "working_patterns",
+      "read": [],
       "write": []
     },
     {
