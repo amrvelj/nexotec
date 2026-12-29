@@ -80,7 +80,8 @@ describe('D14 and the reception tab (KAN-813)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    expect(await screen.findByText(t('serviceOrder.workshopStatus.planned'))).toBeInTheDocument()
+    // The header's chip: the progress line's step says the same word (KAN-1901).
+    expect((await orderHeader()).getByText(t('serviceOrder.workshopStatus.planned'))).toBeInTheDocument()
     await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByTestId('arrival-last-mileage')).toHaveTextContent("166'402 km")

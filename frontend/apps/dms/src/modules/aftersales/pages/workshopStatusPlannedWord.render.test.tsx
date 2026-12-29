@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { orderHeader } from '../test/orderPage'
 import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 
@@ -24,7 +25,7 @@ describe('one word for a planned order (KAN-1901)', () => {
     expect(t('serviceOrder.workshopStatus.not_planned')).toBe('Nicht eingeplant')
   })
 
-  it('the order page shows «Eingeplant» in the chip and the step, and no «Geplant» in its header', async () => {
+  it('the order page shows «Eingeplant» in the chip and the step, and the header says no «Geplant»', async () => {
     installFakeBackend([
       { method: 'GET', match: new RegExp(`^/service-orders/${ORDER_ID}$`), handler: () => order({ workshopStatus: 'planned' }) },
       { method: 'GET', match: /\/history$/, handler: () => HISTORY },
@@ -36,8 +37,10 @@ describe('one word for a planned order (KAN-1901)', () => {
       </Routes>,
       { route: `/aftersales/orders/${ORDER_ID}` },
     )
-    const words = await screen.findAllByText('Eingeplant')
-    expect(words.length).toBeGreaterThanOrEqual(2)
-    expect(screen.queryByText('Geplant')).toBeNull()
+    const header = await orderHeader()
+    expect(header.getByText('Eingeplant')).toBeInTheDocument()
+    expect(header.queryByText('Geplant')).toBeNull()
+    const progress = within(screen.getByRole('list', { name: i18n.t('serviceOrderPage.progress.label') }))
+    expect(progress.getByText('Eingeplant')).toBeInTheDocument()
   })
 })
