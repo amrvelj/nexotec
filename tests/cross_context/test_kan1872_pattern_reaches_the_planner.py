@@ -36,7 +36,7 @@ def _path(shop, user_id) -> str:
 def _enter(client, shop, user_id, version, valid_from, weekdays) -> dict:
     response = client.post(
         _path(shop, user_id),
-        json={"validFrom": valid_from.isoformat(), "stamps": True,
+        json={"validFrom": valid_from.isoformat(), "stamps": True, "twoWeeks": False,
               "days": [{"weekday": weekday, **DAY_JSON} for weekday in weekdays]},
         headers=headers_of(shop.dealership_id, manager=True, version=version, user_id=shop.actor_id),
     )

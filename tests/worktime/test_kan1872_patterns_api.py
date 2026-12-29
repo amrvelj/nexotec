@@ -185,6 +185,19 @@ def test_a_second_week(garage):
     assert [(day["week"], day["weekday"], day["targetMinutes"]) for day in current["days"]] == [(1, 1, 510), (2, 6, 240)]
 
 
+def test_a_pattern_says_whether_it_has_two_weeks(garage):
+    """Left out, a PUT would make one week of two."""
+
+    saturday = {**FIVE[0], "week": 2, "weekday": 6}
+    body = pattern("2027-02-01", twoWeeks=True, days=[FIVE[0], saturday])
+    without = {key: value for key, value in body.items() if key != "twoWeeks"}
+    garage.call("POST", garage.path, without, version=0, status=422)
+    kept = garage.call("POST", garage.path, body, version=0, status=201)
+    address = f"{garage.path}/{kept['upcoming'][0]['id']}"
+    garage.call("PUT", address, {**without, "days": [FIVE[0]]}, version=1, status=422)
+    assert garage.call("GET", garage.path) == kept
+
+
 # --- the template a pattern came from ---------------------------------------------------------------
 
 

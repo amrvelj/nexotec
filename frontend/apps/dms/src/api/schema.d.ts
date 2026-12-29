@@ -25846,21 +25846,18 @@ export interface components {
         };
         /**
          * WorktimeBreakWrite
-         * @description The whole break, on create and on change.
+         * @description The whole break, on create and on change. Every field is required: one left out would be a silent change.
          */
         WorktimeBreakWrite: {
-            /**
-             * Countsasworkingtime
-             * @default false
-             */
-            countsAsWorkingTime?: boolean;
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
             /**
              * Endsat
              * Format: time
              */
             endsAt: string;
             /** Locationid */
-            locationId?: string | null;
+            locationId: string | null;
             /** Name */
             name: string;
             /**
@@ -25974,11 +25971,8 @@ export interface components {
             stamps: boolean;
             /** Templateid */
             templateId?: string | null;
-            /**
-             * Twoweeks
-             * @default false
-             */
-            twoWeeks?: boolean;
+            /** Twoweeks */
+            twoWeeks: boolean;
             /**
              * Validfrom
              * Format: date
@@ -26033,25 +26027,20 @@ export interface components {
         };
         /**
          * WorktimeTemplateWrite
-         * @description The whole template, on create and on change.
+         * @description The whole template, on create and on change. Every field is required: one left out would be a
+         *     silent change.
          */
         WorktimeTemplateWrite: {
             /** Days */
             days: components["schemas"]["WorktimeDay"][];
-            /**
-             * Isfulltime
-             * @default false
-             */
-            isFullTime?: boolean;
+            /** Isfulltime */
+            isFullTime: boolean;
             /** Name */
             name: string;
             /** Stamps */
             stamps: boolean;
-            /**
-             * Twoweeks
-             * @default false
-             */
-            twoWeeks?: boolean;
+            /** Twoweeks */
+            twoWeeks: boolean;
         };
     };
     responses: never;

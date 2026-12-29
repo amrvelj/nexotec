@@ -90,6 +90,32 @@ def test_a_break_needs_a_name_and_takes_no_unknown_field(betrieb):
     betrieb.call("POST", "breaks", {**ZNUENI, "minutes": 20}, status=422)
 
 
+@pytest.mark.parametrize(
+    ("path", "body", "field"),
+    [
+        ("breaks", ZNUENI, "locationId"),
+        ("breaks", ZNUENI, "countsAsWorkingTime"),
+        ("templates", FULL, "stamps"),
+        ("templates", FULL, "twoWeeks"),
+        ("templates", FULL, "isFullTime"),
+    ],
+)
+def test_a_field_left_out_is_refused_and_changes_nothing(betrieb, path, body, field):
+    without = {key: value for key, value in body.items() if key != field}
+    betrieb.call("POST", path, without, status=422)
+    kept = betrieb.call("POST", path, body, status=201)
+    betrieb.call("PUT", f"{path}/{kept['id']}", without, version=1, status=422)
+    assert betrieb.call("GET", path)["items"] == [kept]
+
+
+@pytest.mark.parametrize(("path", "body"), [("breaks", ZNUENI), ("templates", FULL)])
+def test_a_name_is_measured_as_it_is_stored(betrieb, path, body):
+    padded = "  " + "x" * 50 + " " * 40 + "y" * 49 + "  "
+    assert betrieb.call("POST", path, {**body, "name": padded}, status=201)["name"] == "x" * 50 + " " + "y" * 49
+    betrieb.call("POST", path, {**body, "name": "x" * 101}, status=422)
+    betrieb.call("POST", path, {**body, "name": 7}, status=422)
+
+
 def test_a_breaks_location_is_one_of_the_betriebs(client, db_session, betrieb):
     other = Betrieb(client, db_session)
     for foreign in (other.seat, uuid.uuid4()):

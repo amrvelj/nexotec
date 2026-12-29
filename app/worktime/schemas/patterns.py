@@ -17,7 +17,7 @@ class WorktimePatternWrite(CamelModel):
     valid_from: dt.date
     # «Stempelt Kommen und Gehen».
     stamps: bool
-    two_weeks: bool = False
+    two_weeks: bool
     # The template the days were filled from: its name is kept with the pattern. null on a change
     # keeps the name the pattern has.
     template_id: uuid.UUID | None = None

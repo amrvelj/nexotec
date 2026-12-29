@@ -3,21 +3,19 @@
 import datetime as dt
 from typing import Annotated
 
-from pydantic import AfterValidator, ConfigDict, Field
+from pydantic import BeforeValidator, ConfigDict, Field
 
 from app.core.schemas import CamelModel
 from app.worktime.models.template import NAME_LENGTH
 from app.worktime.services.weeks import DayHours
 
 
-def _a_name(value: str) -> str:
-    cleaned = " ".join(value.split())
-    if not cleaned:
-        raise ValueError("a name is not blank.")
-    return cleaned
+def _cleaned(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
 
 
-Name = Annotated[str, Field(min_length=1, max_length=NAME_LENGTH), AfterValidator(_a_name)]
+# Cleaned before it is measured: spaces that are not stored neither make a name nor make it too long.
+Name = Annotated[str, BeforeValidator(_cleaned), Field(min_length=1, max_length=NAME_LENGTH)]
 
 
 class WorktimeDay(CamelModel):

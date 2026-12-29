@@ -69,8 +69,11 @@ WORKING_HOURS = [
 ]
 # The technicians' first working pattern (ADR-522): before every sample record.
 WORKING_HOURS_FROM = "2026-01-01"
-FIXED_BREAK = {"name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5]}
-FULL_TIME = {"name": "Vollzeit", "stamps": True, "isFullTime": True, "days": WORKING_HOURS}
+FIXED_BREAK = {
+    "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+    "countsAsWorkingTime": False,
+}
+FULL_TIME = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": WORKING_HOURS}
 # The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
 SETTING_VALUES: dict[str, dict[str, str]] = {
     "labour_rates.rates_entered": {"choice": "net"},
@@ -443,7 +446,10 @@ def _working_hours(api: _Api, user: User, template_id: str | None) -> None:
         "POST",
         api.betrieb + patterns,
         ok=201,
-        json={"validFrom": WORKING_HOURS_FROM, "stamps": True, "templateId": template_id, "days": WORKING_HOURS},
+        json={
+            "validFrom": WORKING_HOURS_FROM, "stamps": True, "twoWeeks": False, "templateId": template_id,
+            "days": WORKING_HOURS,
+        },
         headers={"If-Match": str(version)},
     )
     print(f"Set {user.first_name} {user.last_name}'s working hours.")

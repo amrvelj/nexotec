@@ -9,16 +9,17 @@ from app.worktime.schemas.weeks import Days, Name, WorktimeDay
 
 
 class WorktimeTemplateWrite(CamelModel):
-    """The whole template, on create and on change."""
+    """The whole template, on create and on change. Every field is required: one left out would be a
+    silent change."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: Name
     # «Stempelt Kommen und Gehen».
     stamps: bool
-    two_weeks: bool = False
+    two_weeks: bool
     # The full week a percent is measured against. True takes it off the template that had it.
-    is_full_time: bool = False
+    is_full_time: bool
     days: Days
 
 

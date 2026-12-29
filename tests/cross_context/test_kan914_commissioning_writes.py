@@ -230,14 +230,15 @@ def test_planner_resources(work):
 
 
 def test_breaks_and_pattern_templates(work):
-    znueni = {"name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5]}
+    znueni = {"name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+              "countsAsWorkingTime": False}
     kept = work.call("POST", "/worktime/breaks", json=znueni, ok=201)
     assert work.audited("worktime_break", "create").after["name"] == "Znüni"
     work.call("PUT", f"/worktime/breaks/{kept['id']}", version=1, json={**znueni, "endsAt": "09:15", "countsAsWorkingTime": True})
     row = work.audited("worktime_break", "update")
     assert (row.before["endsAt"], row.after["endsAt"]) == ("09:20", "09:15")
     day = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
-    full = {"name": "Vollzeit", "stamps": True, "isFullTime": True, "days": [day]}
+    full = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": [day]}
     template = work.call("POST", "/worktime/templates", json=full, ok=201)
     assert work.audited("worktime_template", "create").after["name"] == "Vollzeit"
     work.call("DELETE", f"/worktime/templates/{template['id']}", version=1, ok=204)
@@ -248,7 +249,7 @@ def test_a_users_working_pattern(work):
     user_id = work.staff_made_user()
     path = f"/worktime/people/{user_id}/patterns"
     monday = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
-    pattern = {"validFrom": "2099-01-05", "stamps": True, "days": [monday]}
+    pattern = {"validFrom": "2099-01-05", "stamps": True, "twoWeeks": False, "days": [monday]}
     kept = work.call("POST", path, version=0, json=pattern, ok=201)["upcoming"][0]
     row = work.audited("worktime_person", "create")
     assert (row.before, row.after["userId"], row.after["validFrom"]) == (None, user_id, "2099-01-05")
