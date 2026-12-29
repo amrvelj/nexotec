@@ -109,6 +109,7 @@ def _technician_type(entry: Any) -> TechnicianTypeRead:
         seed_code=entry.seed_code,
         rank=entry.rank,
         counted_time_factor=entry.counted_time_factor,
+        only_with_trained_person=entry.only_with_trained_person,
     )
 
 
@@ -357,6 +358,7 @@ def _day(row: WorkingHours) -> WorkingDay:
 def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resource]) -> list[ResourceRead]:
     ids = [resource.id for resource in resources]
     qualifications = service.qualifications_of(db, ids)
+    departments = service.departments_of(db, ids)
     hours = hours_service.working_hours_of(db, ids)
     # One hop for the screen's «deactivated» mark (ADR-221 T5).
     acting = users_acting_in(db, dealership_id=dealership_id) if any(r.user_id for r in resources) else {}
@@ -374,6 +376,8 @@ def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resou
             technician_type_id=resource.technician_type_id,
             qualification_ids=qualifications[resource.id],
             working_hours=[_day(row) for row in hours[resource.id]],
+            departments=departments[resource.id],
+            is_parking_place=resource.is_parking_place if resource.kind is ResourceKind.WORKPLACE else None,
             is_active=resource.is_active,
             sort_order=resource.sort_order,
             version=resource.version,
@@ -426,6 +430,7 @@ def create_resource(
             technician_type_id=body.technician_type_id,
             qualification_ids=body.qualification_ids,
             sort_order=body.sort_order,
+            departments=body.departments,
         )
     else:
         resource = service.create_workplace(
@@ -436,6 +441,8 @@ def create_resource(
             location_id=body.location_id,
             workplace_type_id=body.workplace_type_id,
             sort_order=body.sort_order,
+            departments=body.departments,
+            is_parking_place=body.is_parking_place,
         )
     db.commit()
     return _one(db, dealership_id, resource.id)

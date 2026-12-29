@@ -14,6 +14,7 @@ from pydantic import ConfigDict, Field
 from app.core.schemas import CamelModel
 from app.planning.models.booking import (
     NOTE_LENGTH,
+    BlockReason,
     BookingChange,
     BookingKind,
     BookingStatus,
@@ -87,6 +88,8 @@ class BookingRead(CamelModel):
     job: BookedJobRead | None
     vehicle: LabelledIdRead | None
     note: str | None
+    # A block's reason (ADR-518); null for every other kind.
+    block_reason: BlockReason | None
     replan: ReplanMarkRead | None
     overruled_warnings: list[OverruledWarningRead]
     version: int
@@ -138,7 +141,10 @@ class BookingMove(CamelModel):
 
 
 class BlockCreate(CamelModel):
-    """Block people and/or workplaces, with an optional note (Anto, 2026-11-25)."""
+    """Block people and/or workplaces, for a reason of the fixed list (ADR-518)
+    with an optional note (Anto, 2026-11-25). Without `blockReason` the reason
+    is «Sonstiges»: the field is not required, so a caller written before it
+    existed is not broken (a newly required field is a contract change)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -146,3 +152,4 @@ class BlockCreate(CamelModel):
     starts_at: dt.datetime
     ends_at: dt.datetime
     note: str | None = Field(default=None, max_length=NOTE_LENGTH)
+    block_reason: BlockReason = BlockReason.OTHER

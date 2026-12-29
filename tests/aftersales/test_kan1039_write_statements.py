@@ -40,6 +40,7 @@ LARGE = (3, 3)
 # KAN-950 adds one to the order's read on every road: the Stammnummer of the car's record.
 # KAN-950 adds one more on this road, whose car has not come: whether a live drop-off or work plans the
 # order (`order_bookings.is_planned`), asked once with the workshop status; never once the car came.
+# KAN-1389: the order's read's two conditional reads (`test_kan996_order_read_statements.py`), not reached here.
 ANSWERS_SELECT_CEILING = 27
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each

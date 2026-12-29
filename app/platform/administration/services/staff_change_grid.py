@@ -81,6 +81,8 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "planning_resource": StaffChangeArea.PLANNER,
     "service_package": StaffChangeArea.SERVICE_CATALOGUE,
     "service_quick_choice": StaffChangeArea.SERVICE_CATALOGUE,
+    # KAN-1389: the kinds of work, beside the catalogue in Verwaltung → Werkstatt.
+    "service_work_kind": StaffChangeArea.SERVICE_CATALOGUE,
     "parts_unit": StaffChangeArea.PARTS,
     "parts_article_group": StaffChangeArea.PARTS,
     "parts_reason": StaffChangeArea.PARTS,

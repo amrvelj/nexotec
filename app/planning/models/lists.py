@@ -85,6 +85,12 @@ class TechnicianType(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, Times
     rank: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     # Counted time = clocked time × factor. None: counted time is clocked time.
     counted_time_factor: Mapped[Decimal | None] = mapped_column(Numeric(4, 2), nullable=True)
+    # «Nur zusammen mit einer ausgebildeten Person» (ruling 286; ADR-518): set by the Betrieb,
+    # meant for apprentices. A person of such a type is never proposed alone, and booked alone
+    # on a job is warned (check 613; the rules come with slice 6's later tickets).
+    only_with_trained_person: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
 
 
 class Qualification(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMixin, Base):

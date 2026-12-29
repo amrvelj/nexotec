@@ -162,6 +162,7 @@ from app.platform.organisation.services.organisation_refs import (
     get_dealership_payment_terms_days,
     get_location_or_404,
 )
+from app.platform.organisation.services.public_page import PublicPage, resolve_public_page
 from app.platform.organisation.services.reconciliation_targets import (
     dealer_group_reference_check,
     dealership_exists,
@@ -386,6 +387,7 @@ __all__ = [
     "ParagraphBlock",
     "Placeholder",
     "PlatformExporter",
+    "PublicPage",
     "PublishingMissingItem",
     "RenderedDocument",
     "RenderedStandardText",
@@ -482,6 +484,7 @@ __all__ = [
     "render_standard_text",
     "repoint_agreements_of_merged_contact",
     "require_setup_item_for",
+    "resolve_public_page",
     "revoke_connected_account",
     "rotate_encryption_key",
     "sample_document_link_url",

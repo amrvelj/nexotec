@@ -67,12 +67,19 @@ _CONFIGURATOR = frozenset({ModuleCode.SALES, ModuleCode.AFTERSALES})
 _AFTERSALES_GATED = {
     # (at least this many routes, exactly this many routers). KAN-814: the technician's clock, a third;
     # KAN-814 part 3: the desk's view of an order's clocks and its corrections (D3, D21), a fourth;
-    # KAN-816: «Rechnungsbereit» (D11), a fifth; KAN-1668: how many orders a contact has, a sixth.
-    "app.aftersales.api.": (21, 6),
+    # KAN-816: «Rechnungsbereit» (D11), a fifth; KAN-1668: how many orders a contact has, a sixth;
+    # KAN-1529: the due dates and the garage's own kinds (build slice 11), a seventh;
+    # KAN-1389: what a job needs and its hours to plan (build slice 6, 3.1), an eighth.
+    "app.aftersales.api.": (21, 8),
     # KAN-808: the planner resources (S7); KAN-809: the planner page — a router each.
     "app.planning.api.": (19, 2),
 }
 _AFTERSALES_PACKAGES = tuple(_AFTERSALES_GATED)
+# KAN-1504 (ADR-519, a ruled exception to rule 7): online booking's public routes, served from Aftersales'
+# package without a principal — no token, so no entitlement gate. Whether the Betrieb holds `aftersales`
+# is judged in the lookup of the page's code (`platform.public.resolve_public_page`, ruling 349). They carry
+# no gate at all, and live under `/v1/public/` only (`test_public_routes_have_no_principal.py`).
+_PUBLIC_ROUTERS = frozenset({"app.aftersales.api.public_booking"})
 # KAN-963 (ADR-258): the context `parts`. `aftersales` on every route; `parts` as a second gate on
 # the routers named here (module names), which serve what the module Parts adds.
 # Every endpoint under `app.parts`, wherever in the package it is declared — not only `app.parts.api`:
@@ -102,7 +109,7 @@ def _is_gated_module(module: str) -> bool:
 
 
 def _is_aftersales_module(module: str) -> bool:
-    return module.startswith(_AFTERSALES_PACKAGES)
+    return module.startswith(_AFTERSALES_PACKAGES) and module not in _PUBLIC_ROUTERS
 
 
 def _gate_function(dependency):
@@ -178,7 +185,11 @@ def test_every_route_of_a_sales_module_router_is_gated_with_sales():
 
 @pytest.mark.parametrize("package", sorted(_AFTERSALES_GATED))
 def test_every_route_of_an_aftersales_or_planning_router_is_gated_with_aftersales(package):
-    gated_routes = [(path, route) for path, route in _walk() if route.endpoint.__module__.startswith(package)]
+    gated_routes = [
+        (path, route)
+        for path, route in _walk()
+        if route.endpoint.__module__.startswith(package) and route.endpoint.__module__ not in _PUBLIC_ROUTERS
+    ]
     assert len(gated_routes) >= _AFTERSALES_GATED[package][0], len(gated_routes)
     ungated = [
         f"{sorted(route.methods)} {path}"
@@ -186,6 +197,16 @@ def test_every_route_of_an_aftersales_or_planning_router_is_gated_with_aftersale
         if _gate_of(route) != _AFTERSALES
     ]
     assert ungated == [], ungated
+
+
+def test_the_public_routers_carry_no_gate_and_serve_only_the_public_prefix():
+    """ADR-519: the exception is exactly the public routers — every route of them under `/v1/public/`
+    and without any entitlement gate, router-level or its own."""
+
+    public = [(path, route) for path, route in _walk() if route.endpoint.__module__ in _PUBLIC_ROUTERS]
+    assert {route.endpoint.__module__ for _, route in public} == _PUBLIC_ROUTERS
+    assert [f"{sorted(route.methods)} {path}" for path, route in public if not path.startswith("/v1/public/")] == []
+    assert [f"{sorted(route.methods)} {path}" for path, route in public if _gates_of(route)] == []
 
 
 def test_only_the_verwaltung_routers_ask_the_betrieb_in_the_path_for_staff():
@@ -273,6 +294,9 @@ def test_the_gate_is_a_router_level_dependency():
         if not isinstance(router, APIRouter) or router is v1.api_v1_router:
             continue
         module = router.routes[0].endpoint.__module__ if router.routes else ""
+        if module in _PUBLIC_ROUTERS:
+            assert not [d for d in router.dependencies if _entitlement_of(d) is not None], name
+            continue
         if _is_gated_module(module):
             assert any(_entitlement_of(d) == _expected_gate(module) for d in router.dependencies), name
             checked += 1

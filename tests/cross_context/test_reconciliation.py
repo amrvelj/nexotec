@@ -1047,8 +1047,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # (`role_read_access`, platform's own) goes, the change is audited on the Betrieb, and
         # nothing else holds its id.
         "/v1/dealerships/{dealership_id}/read-access/{role}/{module}",
-        # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; no
-        # other context holds their ids, and an entry in use is refused (409).
+        # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; an entry a
+        # resource uses is refused (409). KAN-1389 (ADR-517): Aftersales keeps copies of their ids
+        # on a package, a kind of work and a job; Planning cannot see them, so the copy keeps the
+        # last name and aftersales' reconciliation reports the orphan every night.
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/qualifications/{entry_id}",
@@ -1058,6 +1060,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/dealerships/{dealership_id}/parts/units/{entry_id}",
         "/v1/dealerships/{dealership_id}/parts/article-groups/{entry_id}",
         "/v1/dealerships/{dealership_id}/parts/reasons/{entry_id}",
+        # KAN-1389: a kind of work (Aftersales' own list in Verwaltung, with its qualification rows).
+        # No other context holds its id; a job keeps the kind's id as a plain copy beside its name
+        # and the needs it took (no FK), so a deleted kind changes no job (ADR-517).
+        "/v1/dealerships/{dealership_id}/aftersales/work-kinds/{work_kind_id}",
         # KAN-963 PR 9: «off the shelf» — an article's shelf rows (`parts_article_location`, the
         # article's own children; nothing outside Parts holds their ids). The article stays, its
         # version moves and the change is audited on it.

@@ -37,8 +37,10 @@ the names do not say:
 - `test_sales_routers_carry_entitlement_gate.py`: every route of a sales, inventory or valuation
   router behind the `sales` gate, the configurator's two behind «Sales or Aftersales»
   (`require_any_entitlement`, KAN-862), every planning route behind `aftersales`
-  (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810), every `app.parts`
+  (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810) but the public `public_booking` (none, ADR-519), every `app.parts`
   route behind `aftersales` and the switch's routers behind `parts` too (ADR-258) — and no other route.
+- `test_public_routes_have_no_principal.py` (KAN-1504, ADR-519): every route without a principal, listed with
+  its reason; a `/v1/public/` route takes only `pageCode` in its path and no id (UUID or `*Id`) anywhere.
 - `test_standard_text_writes_are_the_managers.py`: every standard-text write behind
   `require_write("standard_texts")` alone — no delegation beside the matrix (KAN-914).
 - `test_catalogue_browse_asks_the_provider_at_most_once.py`: a fresh brand tree sends nothing, an

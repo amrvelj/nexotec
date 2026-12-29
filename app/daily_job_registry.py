@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.daily_jobs import (
     run_daily_booking_release_repair,
+    run_daily_due_date_labels,
     run_daily_order_labels,
     run_daily_package_labels,
     run_daily_work_end_repair,
@@ -224,6 +225,8 @@ def register_daily_jobs() -> None:
     7e. ``aftersales.package_labels`` — KAN-818: a service-catalogue
        position's copy of its labour category's name, through platform's
        public.
+    7e'. ``aftersales.due_date_labels`` — KAN-1529: a due date's copy of its
+       car's name (the plate first), through vehicle's public.
     7f. ``platform.labour_rate_agreement_labels`` — KAN-831: a labour-rate
        agreement's copy of its contact's name, read through app.contact.public
        in app/labour_rate_agreement_merge.py. A merged contact's row is left
@@ -370,6 +373,7 @@ def register_daily_jobs() -> None:
     register_daily_job("planning.location_labels", _refresh_planning_location_labels)
     register_daily_job("aftersales.order_labels", run_daily_order_labels)
     register_daily_job("aftersales.package_labels", run_daily_package_labels)
+    register_daily_job("aftersales.due_date_labels", run_daily_due_date_labels)
     register_daily_job("platform.labour_rate_agreement_labels", refresh_agreement_contact_labels_daily)
     register_daily_job("parts.supplier_labels", run_daily_parts_supplier_labels)
     register_daily_job("parts.location_labels", run_daily_parts_location_labels)

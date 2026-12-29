@@ -22,6 +22,7 @@ from app.aftersales.models.service_package import (
     CATEGORY_LABEL_LENGTH,
     ServicePackagePosition,
 )
+from app.aftersales.services.need_labels import oldest_need_label_stamp, refresh_need_labels
 from app.core.base import utcnow
 from app.parts.public import article_labels
 from app.platform.public import labour_category_labels
@@ -47,6 +48,8 @@ def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = N
     report = PackageLabelReport()
     _refresh_category_labels(db, report, finish)
     _refresh_article_labels(db, report, finish)
+    # KAN-1389: what a package, a kind of work and a job need — Planning's list entries' names.
+    refresh_need_labels(db, report, finish)
     return report
 
 
@@ -157,7 +160,7 @@ def _refresh_article_labels(db: Session, report: PackageLabelReport, finish: Cal
 
 def oldest_package_label_age_seconds(db: Session) -> float | None:
     """Age of the stalest label in the catalogue — a labour category's or, since KAN-964 PR-6, an
-    article's — the worker's `dms.label.age_seconds{label="aftersales.package"}` (rule 10). None
+    article's, or since KAN-1389 a planner list entry's that a package, kind of work or job needs — the worker's `dms.label.age_seconds{label="aftersales.package"}` (rule 10). None
     when no package position names either."""
 
     stamps = [
@@ -169,6 +172,10 @@ def oldest_package_label_age_seconds(db: Session) -> float | None:
     ]
     present = [stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=dt.UTC)
                for stamp in stamps if stamp is not None]
+    # KAN-1389: the names of what work needs are refreshed with them.
+    needs = oldest_need_label_stamp(db)
+    if needs is not None:
+        present.append(needs)
     if not present:
         return None
     stamp = min(present)
