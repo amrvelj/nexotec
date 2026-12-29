@@ -368,11 +368,11 @@ def test_a_manual_configurations_contract_takes_the_cost_of_its_pipeline_car(db_
 def test_open_deals_follow_too_and_nothing_else_does(db_session, engine):
     dealership, other_betrieb = _dealership(db_session), _dealership(db_session)
     item, other_car = _car(db_session, dealership), _car(db_session, dealership)
-    draft, pending = _offer(db_session, dealership, item), _pending(db_session, dealership, item)
     cancelled = cancel_contract(
         db_session, contract=_pending(db_session, dealership, item), reason="Kunde verzichtet", actor_id=None,
         session_factory=_factory(engine),
     )
+    draft, pending = _offer(db_session, dealership, item), _pending(db_session, dealership, item)
     neighbour = _signed(db_session, engine, dealership, other_car)
     foreign = _signed(db_session, engine, other_betrieb, _car(db_session, other_betrieb))
     foreign_row = db_session.get(SalesContract, foreign.id)
@@ -403,13 +403,13 @@ def test_a_deal_that_opens_again_reads_the_cost_it_missed(db_session, engine):
     assert [_figures(db_session, deal)[1] for deal in (offer, contract, freed)] == [None, None, None]
 
     reopen_offer(db_session, offer=offer, group_id=dealership.dealer_group_id, actor_id=None)
+    # A signed contract cancelled afterwards hands its offer back to work, and its car to the other one.
+    cancel_contract(
+        db_session, contract=signed, reason="Kunde tritt zurück", actor_id=None, session_factory=_factory(engine)
+    )
     reopen_contract(
         db_session, contract=contract, version_seen=contract.version, group_id=dealership.dealer_group_id,
         actor_id=None, session_factory=_factory(engine),
-    )
-    # A signed contract cancelled afterwards hands its offer back to work.
-    cancel_contract(
-        db_session, contract=signed, reason="Kunde tritt zurück", actor_id=None, session_factory=_factory(engine)
     )
     assert [_figures(db_session, deal)[1] for deal in (offer, contract, freed)] == [Decimal("6400.00")] * 3
 

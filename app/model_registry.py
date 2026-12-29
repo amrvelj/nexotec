@@ -160,6 +160,7 @@ from app.sales.models.offer import SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.models.version import SalesContractVersion, SalesOfferVersion
 from app.valuation.models.contract_carry import ValuationContractCarry
+from app.valuation.models.deduction_preset import ValuationDeductionPreset
 from app.valuation.models.valuation import (
     Valuation,
     ValuationDeduction,
@@ -194,6 +195,7 @@ from app.vehicle.models.provider import (
     VariantOptionProviderCode,
     VariantProviderCode,
 )
+from app.vehicle.models.sale_plate import VehicleSalePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
@@ -405,6 +407,7 @@ __all__ = [
     "Valuation",
     "ValuationContractCarry",
     "ValuationDeduction",
+    "ValuationDeductionPreset",
     "ValuationNumberSequence",
     "ValuationProviderQuote",
     "VariantDetailState",
@@ -424,6 +427,7 @@ __all__ = [
     "VehicleOdometerReading",
     "VehicleParty",
     "VehiclePlate",
+    "VehicleSalePlate",
     "VehicleStockHolding",
     "WorkerHeartbeat",
     "WorkplaceType",

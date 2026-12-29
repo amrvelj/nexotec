@@ -25,6 +25,7 @@ from app.sales.public import (
     uncarried_contract_carries_valuation,
 )
 from app.valuation.models.contract_carry import ContractCarryState, ValuationContractCarry
+from app.valuation.models.deduction_preset import ValuationDeductionPreset
 from app.valuation.models.valuation import Valuation, ValuationDeduction, ValuationProviderQuote
 from app.valuation.services.valuation import CONFIRMATION_GRACE
 from app.vehicle.public import (
@@ -39,7 +40,13 @@ CONTEXT = "valuation"
 # Every Valuation table with created_by / updated_by: each must name a
 # platform user, or be null (KAN-243; see
 # app.platform.public.actor_reference_checks).
-ACTOR_TABLES = (Valuation, ValuationDeduction, ValuationProviderQuote, ValuationContractCarry)
+ACTOR_TABLES = (
+    Valuation,
+    ValuationDeduction,
+    ValuationProviderQuote,
+    ValuationContractCarry,
+    ValuationDeductionPreset,
+)
 
 # A confirmation stamps its trade-in valuation on its own commit, before the
 # contract is signed in the next (KAN-101, ADR-047); a stamp still without a
@@ -260,6 +267,12 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=Valuation,
         source_row_id_column=Valuation.id,
         source_fk_column=Valuation.tenant_id,
+    ),
+    dealership_reference_check(
+        label="valuation_deduction_preset.tenant_id -> dealership.id",
+        source_model=ValuationDeductionPreset,
+        source_row_id_column=ValuationDeductionPreset.id,
+        source_fk_column=ValuationDeductionPreset.tenant_id,
     ),
     vehicle_reference_check(
         label="valuation.vehicle_id -> vehicle_mdm.id",

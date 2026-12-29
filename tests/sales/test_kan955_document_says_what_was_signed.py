@@ -18,7 +18,7 @@ from app.contact.models.contact import Contact, ContactAddress
 from app.core.base import utcnow
 from app.core.errors import UnprocessableEntityError
 from app.core.i18n import format_date_ch
-from app.inventory.models.stock_item import ReservationState, StockItem
+from app.inventory.models.stock_item import StockItem
 from app.platform.organisation.models.dealership import Dealership
 from app.platform.public import StandardTextAppliesTo, StandardTextSlot
 from app.sales.models.contract import ContractStatus, SalesContract
@@ -419,7 +419,7 @@ def test_the_request_sent_twice_writes_one_document(client, db_session):
     assert [row["kind"] for row in versions] == ["confirmed", "generated", "generated"]
 
 
-def test_what_cannot_be_printed_is_refused_before_the_car_is_reserved(db_session, engine):
+def test_what_cannot_be_printed_is_not_signed_and_the_contract_keeps_its_car(db_session, engine):
     """The Betrieb's footer names the seller since the document was printed, and this contract has
     none. A document exists, but not of what would be signed now."""
 
@@ -442,4 +442,4 @@ def test_what_cannot_be_printed_is_refused_before_the_car_is_reserved(db_session
     assert refused.value.details["reason"] == "standard_text_placeholder_unresolved"
     assert [row.id for row in _documents(db_session, contract)] == [at_creation.id]
     assert db_session.get(SalesContract, contract.id).status == ContractStatus.PENDING
-    assert db_session.get(StockItem, item.id).reservation_state == ReservationState.NONE
+    assert db_session.get(StockItem, item.id).reserved_by_contract_id == contract.id

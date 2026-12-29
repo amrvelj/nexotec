@@ -43,6 +43,7 @@ from app.sales.services.contract import cancel_contract, confirm_contract, creat
 from app.sales.services.offer import create_offer, update_offer
 from app.sales.services.stock_item_purchase import record_stock_item_purchased
 from tests.dealership_support import valid_uid
+from tests.sales.contract_support import from_before_the_rule
 from tests.stock_support import supplier_contact
 
 _CONSUMER = "sales.stock_item_purchased"
@@ -532,12 +533,13 @@ def test_the_label_migration_backfills_from_the_event_payload(db_session, engine
 
 def test_confirming_a_contract_on_a_car_that_has_left_stock_is_refused_with_its_reason(db_session, engine):
     """KAN-147: Stock refuses to reserve a sold car, and Sales passes the
-    reason through so the contract page can say why (`vehicle_left_stock`)."""
+    reason through so the contract page can say why (`vehicle_left_stock`).
+    A contract from before KAN-1588: since then the car is its own."""
 
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
     item = _stock_item(db_session, dealership.id)
-    contract = _contract_on(db_session, dealership.id, group_id, item)
+    contract = from_before_the_rule(db_session, _contract_on(db_session, dealership.id, group_id, item))
     item.left_stock_at = dt.datetime(2024, 6, 20, tzinfo=dt.UTC)
     db_session.commit()
 

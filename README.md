@@ -492,6 +492,9 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   the switch-over, before the new outbox worker starts. Render stops the old instance of a service with a disk before
   the new one migrates, so nothing is confirmed in between; only where an old instance served on after the migration add
   `--signed-before <when it stopped>`, or a contract it confirmed does not keep its figure. Staging runs it at every start, without the option.
+- `scripts/backfill_pending_contract_reservations.py` — every pending contract with a stock car and no
+  reservation asks for it, the oldest first (KAN-1588). Run it right after the switch-over, once the new
+  outbox worker runs. Counts only; what Stock refuses needs its seller. Staging runs it at every start.
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.

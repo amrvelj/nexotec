@@ -5,6 +5,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { SalesContractRead } from '../../../../api/types'
 import { hasTradeInCar } from '../../tradeInCar'
+import { RegistrationDone } from './RegistrationDone'
 
 /** As long as the server takes (`ContractCancelRequest.reason`). */
 const REASON_MAX_LENGTH = 500
@@ -30,7 +31,7 @@ function effectsOf(contract: SalesContractRead): string[] {
  * KAN-1330 (PRD Sales FR-S-11: «Cancel Contract (confirm dialog)») — «Stornieren …» says what it
  * undoes on this contract and asks for the reason. The page says a refusal itself, as for
  * «Vertrag bestätigen»; the reason typed is offered again then, and sent unchanged it is the same
- * request. «Abbrechen» drops it.
+ * request. «Abbrechen» drops it. What of the registration is done already is listed (KAN-1379).
  */
 export function CancelContractDialog({
   contract,
@@ -83,6 +84,7 @@ export function CancelContractDialog({
             {t(`contractDetail.cancelDialog.${effect}`)}
           </Text>
         ))}
+        {opened && contract.status === 'confirmed' && <RegistrationDone contractId={contract.id} />}
         <Textarea
           label={t('contractDetail.cancelDialog.reason')}
           required

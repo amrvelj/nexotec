@@ -45,10 +45,10 @@ paths:
 - **The VIN at purchase:** the car page's purchase (`CarPurchaseInPlace`) prefills the configuration's VIN; on a car no
   contract reserves, the `configuration_vin_differs` refusal offers «Konfiguration bearbeiten» (every
   stock car, pipeline or in stock, trade-ins included); `vin_names_merged_vehicle` there ends with
-  the way out — «Konfiguration bearbeiten» with the same button, «Konfiguration zuordnen» without one (KAN-736). A reserved car — a signed manual
-  configuration's pipeline item — gets «Vertrag bearbeiten» on its configuration card instead,
-  disabled with the reason: its contract is signed and frozen, so a wrong VIN there is corrected only
-  after that contract is cancelled.
+  the way out — «Konfiguration bearbeiten» with the same button, «Konfiguration zuordnen» without one (KAN-736). A reserved car — an open
+  contract's, signed or not (KAN-1588) — gets «Vertrag bearbeiten» on its configuration card instead,
+  disabled with the reason: a wrong VIN there is corrected only after that contract is cancelled or
+  has another car (Anto, 29.12.2026).
 - A configured car's name shows read-only with a hint. The purchase card and the row menu carry
   «Einkauf stornieren» (`PurchaseStornoDialog`), which asks about the return only on a trade-in's
   car. «Zustand ändern» is `ChangeConditionDialog` (`stock_condition`, If-Match): only along PRD-Stock K-11's path (new → demo, new → tagesz, demo ↔ tagesz; the read's `conditionChangeTargets`, defined once as `CONDITION_CHANGES`), with a required reason, audited `condition_changed` (KAN-926, `services/stock_item_condition.py`); else 422 `condition_change_not_allowed` / `condition_unchanged`. The stock PATCH never changes a condition (422 `condition_change_needs_reason`).

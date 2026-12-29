@@ -71,7 +71,13 @@ from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_veh
 from app.vehicle.services.order_plate import KnownCar, OrderPlate
 from app.vehicle.services.order_plate import check_order_plate as _check_order_plate
 from app.vehicle.services.order_plate import known_cars_by_plate as _known_cars_by_plate
-from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, PlateRecordingCheck, PlateVersionRef
+from app.vehicle.services.plate import (
+    PLATE_ENDED_EVENT,
+    PLATE_RECORDED_EVENT,
+    PlateRecordingCheck,
+    PlateVersionRef,
+    normalise_kontrollschild,
+)
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
@@ -81,6 +87,7 @@ from app.vehicle.services.reconciliation_targets import (
     configuration_untaken,
     configuration_vin_distinct_from,
     configuration_vin_of,
+    sale_plate_applied,
     vehicle_is_merged,
     vehicle_reference_check,
     vehicle_vin_differs,
@@ -609,14 +616,14 @@ def check_plate_handover(
     canton: str,
     valid_from: dt.date,
     move_from: Sequence[PlateVersionRef] = (),
+    replaces_from: dt.date | None = None,
 ) -> PlateRecordingCheck:
-    """KAN-523 — Sales' «Rechnung anfordern» asks whether the plate the sold
-    car leaves with can be recorded on it in the group's register, before it
-    publishes `sales.contract.invoice_requested` (whose vehicle consumer
-    records it). Raises the register's refusals — 409
-    `plate_current_on_other_vehicle` names the group's other car(s). Reads
-    only and commits nothing (KAN-1129: naming the cars is no audited plate
-    read)."""
+    """KAN-523, KAN-1379 — Sales asks whether the plate typed on a contract can be
+    recorded on the sold car in the group's register, before it publishes
+    `sales.contract.plate_recorded` (whose vehicle consumer records it). Raises the
+    register's refusals — 409 `plate_current_on_other_vehicle` names the group's
+    other car(s). `replaces_from`: the first day of the plate the contract gave
+    this car before, when it is corrected. Reads only and commits nothing."""
 
     from app.vehicle.services.plate_handover import check_plate_handover as _check_plate_handover
 
@@ -628,6 +635,7 @@ def check_plate_handover(
         canton=canton,
         valid_from=valid_from,
         move_from=move_from,
+        replaces_from=replaces_from,
     )
 
 
@@ -929,6 +937,7 @@ __all__ = [
     "known_cars_by_plate",
     "match_vehicle",
     "merged_vehicle_chain",
+    "normalise_kontrollschild",
     "note_vehicles_known_to_betriebe",
     "note_vehicles_known_to_groups",
     "note_vehicles_vehicle_holds",
@@ -943,6 +952,7 @@ __all__ = [
     "resolve_vehicle_mdm_by_vin",
     "revert_record_configuration_vin_correction",
     "run_daily_plate_lookup_purge",
+    "sale_plate_applied",
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",

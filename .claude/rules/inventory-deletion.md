@@ -19,8 +19,8 @@ paths:
 
 # Deleting a stock car
 
-- **«Löschen» takes out a pipeline car never bought and free, nothing else** (Anto, 2026-12-11: open deals do not
-  stop it): `DELETE /v1/inventory/stock-items/{id}` (`stock_items`, If-Match, 204; a second one is 404). The one rule is
+- **«Löschen» takes out a pipeline car never bought and free, nothing else** (Anto, 2026-12-11: open offers do not
+  stop it; an open contract does, the car is its own: KAN-1588): `DELETE /v1/inventory/stock-items/{id}` (`stock_items`, If-Match, 204; a second one is 404). The one rule is
   `stock_item_deletion.check_deletion`: left stock, bought now or ever (a stornoed car too), reserved, a trade-in whose
   contract is not cancelled, listed on any channel (a feed still showing it too), a purchase draft. The read's
   `deleteBlockedBy` is that rule for the row menu; the DELETE judges it again under the row lock (409, the first

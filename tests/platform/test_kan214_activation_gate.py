@@ -107,7 +107,7 @@ def test_only_administration_routes_pass_the_activation_gate():
             continue
         module = route.endpoint.__module__
         (allowed if module.startswith(_ADMINISTRATION_MODULE_PREFIXES) else gated).add(module.split(".")[1])
-    assert allowed == {"platform", "integration", "api", "planning", "aftersales", "parts", "worktime"}
+    assert allowed == {"platform", "integration", "api", "planning", "aftersales", "parts", "valuation", "worktime"}
     # The one composition-root route of Dealer Administration (KAN-806: an agreed labour rate,
     # composed at the root because it reads the contact).
     assert {
@@ -144,6 +144,13 @@ def test_only_administration_routes_pass_the_activation_gate():
         if route.endpoint.__module__.startswith("app.aftersales.")
         and route.endpoint.__module__.startswith(_ADMINISTRATION_MODULE_PREFIXES)
     } == {"app.aftersales.api.service_packages"}
+    # Of valuation, only the Betrieb's list of deductions (KAN-1435).
+    assert {
+        route.endpoint.__module__
+        for _, route in api_routes(app.routes)
+        if route.endpoint.__module__.startswith("app.valuation.")
+        and route.endpoint.__module__.startswith(_ADMINISTRATION_MODULE_PREFIXES)
+    } == {"app.valuation.api.deduction_presets_admin"}
     assert "aftersales" in gated
     assert {"contact", "vehicle", "inventory", "sales", "valuation"} <= gated
     assert "platform" not in gated

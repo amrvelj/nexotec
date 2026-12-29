@@ -126,7 +126,7 @@
     "attachError": "The configuration could not be assigned. Please try again.",
     "edit": "Edit configuration",
     "editContract": "Edit contract",
-    "reservedByContract": "A contract reserves this car. While it does, the configuration stays as it is: it can be changed only once that contract is cancelled.",
+    "reservedByContract": "A contract reserves this car. While it does, the configuration stays as it is: it can be changed only once that contract is cancelled or has another car.",
     "reloadDetails": "Reload catalogue data",
     "reloadDetailsHint": "Asks auto-i-dat again for options, colours, tyre data, images and the energy label and replaces the data stored for this business.",
     "reloadDetailsError": "The catalogue data could not be reloaded.",
@@ -208,8 +208,8 @@
       "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third.",
       "valuation": "{{price}} is far from the valuation ({{reference}}): more than three times or less than a third."
     },
-    "reservedBy": "This car is reserved by contract {{contract}}. The contract keeps its price.",
-    "reservedByUnnamed": "This car is reserved by a contract. The contract keeps its price.",
+    "reservedBy": "This car is reserved by contract {{contract}}. The price in the contract does not change by itself.",
+    "reservedByUnnamed": "This car is reserved by a contract. The price in the contract does not change by itself.",
     "notConfirmed": "Not saved — the price was not confirmed."
   },
   "offersContracts": {

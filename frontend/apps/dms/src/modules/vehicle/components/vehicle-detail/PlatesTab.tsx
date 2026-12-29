@@ -21,13 +21,20 @@ interface PlatesTabProps {
  * shown as a normal pair of rows, not flagged — the overlap is expected
  * (ADR-039). «Kontrollschild erfassen» records one; «beenden» ends a current
  * one (the row stays). A plate the workshop typed before the car's VIN says so
- * (KAN-942): it was taken over unverified.
+ * (KAN-942): it was taken over unverified. A plate typed wrong on a contract and
+ * corrected there stays in the history as what it was: never valid (KAN-1379).
  */
 export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   if (loading) return <Loader size="sm" />
   const today = todayLocalIsoDate()
+  const voided = (plate: VehiclePlateRead) => plate.validTo !== null && plate.validTo < plate.validFrom
+  const until = (plate: VehiclePlateRead) => {
+    if (plate.validTo === null) return <em>{t('vehicleDetail.plates.current')}</em>
+    if (voided(plate)) return <em>{t('vehicleDetail.plates.voided')}</em>
+    return formatDateOnly(plate.validTo, locale)
+  }
 
   return (
     <Stack gap="md">
@@ -62,7 +69,7 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
             <Table.Td style={{ fontFamily: 'monospace' }}>{p.plate}</Table.Td>
             <Table.Td>{p.canton}</Table.Td>
             <Table.Td>{formatDateOnly(p.validFrom, locale)}</Table.Td>
-            <Table.Td>{p.validTo ? formatDateOnly(p.validTo, locale) : <em>{t('vehicleDetail.plates.current')}</em>}</Table.Td>
+            <Table.Td>{until(p)}</Table.Td>
             <Table.Td>
               <Group gap="xs">
                 {p.isInterchangeable && <Badge tone="purple">{t('vehicleDetail.plates.wechselschild')}</Badge>}
@@ -70,7 +77,7 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
               </Group>
             </Table.Td>
             <Table.Td>
-              {onEnd && (p.validTo === null || p.validTo >= today) && (
+              {onEnd && !voided(p) && (p.validTo === null || p.validTo >= today) && (
                 <Button variant="subtle" size="xs" onClick={() => onEnd(p)}>
                   {t('vehicleDetail.plates.end')}
                 </Button>

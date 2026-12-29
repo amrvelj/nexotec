@@ -27,7 +27,10 @@ own: `vehicle_removed_from_stock_at`, set by `record_stock_item_deleted` on
 `inventory.stock_item.deleted`. No freeze is compared: a deletion is final.
 There is nothing to refresh and nothing to ignore, so both actions, and a
 contract's confirmation, are 409 `vehicle_removed_from_stock`
-(`refuse_removed_vehicle`); another car on the deal, or none, clears it.
+(`refuse_removed_vehicle`); another car on the deal, or none, clears it. Since
+KAN-1588 a pending contract holds its car, which Stock then does not delete: a
+contract carries the notice only when it was pending before that, and none is
+made or reopened on a deleted car (Stock refuses the reservation, same reason).
 """
 
 import datetime as dt

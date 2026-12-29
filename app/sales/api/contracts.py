@@ -163,13 +163,19 @@ def update_contract(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     # KAN-657: a new buyer's attach lock comes before the contract's row lock.
     lock_contact_for_attach(db, body.contact_id)
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     check_version(contract.version, if_match, entity_name="SalesContract")
     contract = contract_service.update_contract(
-        db, contract=contract, group_id=principal.group_id, data=body, actor_id=principal.user_id
+        db,
+        contract=contract,
+        group_id=principal.group_id,
+        data=body,
+        actor_id=principal.user_id,
+        session_factory=session_factory,
     )
     return _contract_read(contract)
 
@@ -440,19 +446,20 @@ def request_invoice(
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
 ):
-    """«Rechnung anfordern» (ADR-046). KAN-523: the optional body carries the
-    plate the car leaves with — 409 `plate_current_on_other_vehicle` names
-    the group's other car until `moveFrom` confirms the move."""
+    """«Rechnung anfordern» (ADR-046). KAN-523, KAN-1379: the optional body types the
+    plate the car leaves with, when the registration has none yet (409
+    `invoice_plate_already_set` for another one, `registration_point_not_listed` «ohne
+    Einlösung») — 409 `plate_current_on_other_vehicle` names the group's other car until
+    `moveFrom` confirms the move."""
 
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     check_version(contract.version, if_match, entity_name="SalesContract")
+    moves = [(m.plate_id, m.version) for m in body.move_from] if body is not None else []
     plate = None
     if body is not None and body.plate is not None and body.canton is not None:
-        plate = HandoverPlate(
-            plate=body.plate, canton=body.canton, move_from=[(m.plate_id, m.version) for m in body.move_from]
-        )
+        plate = HandoverPlate(plate=body.plate, canton=body.canton, move_from=moves)
     contract = contract_service.request_invoice(
-        db, contract=contract, actor_id=principal.user_id, group_id=principal.group_id, plate=plate
+        db, contract=contract, actor_id=principal.user_id, group_id=principal.group_id, plate=plate, move_from=moves
     )
     return _contract_read(contract)
 
@@ -515,8 +522,11 @@ def reopen_contract(
     """KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
     contract cancelled before signing is pending again. 409
     `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
-    contract stays closed), `offer_cancelled`, `offer_already_contracted`;
-    the buyer is held to the attach rules again (`contact_do_not_contact`,
+    contract stays closed), `offer_cancelled`, `offer_already_contracted`.
+    It holds its stock car again (KAN-1588): 409 `vehicle_reserved` when
+    another contract has it meanwhile, `vehicle_removed_from_stock` or
+    `vehicle_left_stock` when it is gone; the contract stays cancelled. The
+    buyer is held to the attach rules again (`contact_do_not_contact`,
     `contact_merged`). Read without a lock here: the service locks the offer
     before the contract (`sales.md`) and checks If-Match under that lock."""
 

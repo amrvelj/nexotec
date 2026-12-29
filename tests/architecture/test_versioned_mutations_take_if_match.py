@@ -69,6 +69,8 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/business-profile/links": _NEW_ROW,
     # KAN-218: a requested export is a new export_job row (and its outbox fact).
     "/v1/dealerships/{dealership_id}/exports": _NEW_ROW,
+    # KAN-1435: a deduction added at the end of the Betrieb's list; the other rows stay as they are.
+    "/v1/dealerships/{dealership_id}/valuations/deduction-presets": _NEW_ROW,
     # KAN-214: the manager's «Nummernkreise bestätigen» is a new
     # number_range_confirmation row; the ranges and the dealership keep their version.
     "/v1/dealerships/{dealership_id}/number-range-confirmations": _NEW_ROW,

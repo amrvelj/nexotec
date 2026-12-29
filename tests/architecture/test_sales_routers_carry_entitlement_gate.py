@@ -27,8 +27,9 @@ column; `_PARTS_SWITCH_ROUTERS`) carry `parts` as a **second** gate, so both mus
 carries `parts` alone, and none an «either» gate: a Betrieb with Parts and without Aftersales sees
 nothing of the context.
 
-KAN-914 part 2 (criterion 15, ADR-472): three of these routers are screens of Verwaltung —
-the planner's resources, the service catalogue, the parts master data — and carry the same module
+KAN-914 part 2 (criterion 15, ADR-472): four of these routers are screens of Verwaltung —
+the planner's resources, the service catalogue, the parts master data and (KAN-1435, ADR-526) the
+valuations' deductions — and carry the same module
 through `require_administration_entitlement`: platform staff are gated by the modules of the Betrieb
 in the path, everyone else by the token. `_ADMINISTRATION_ROUTERS` names them, all of them and no
 other: with that gate on a working router (articles, orders, the planner's day) staff would read a
@@ -55,8 +56,8 @@ from tests.route_walk import api_routes
 _GATED_PACKAGES = ("app.sales.api.", "app.inventory.api.", "app.valuation.api.")
 _GATED_MODULES = {"app.vehicle.api.configuration", "app.vehicle.api.identification"}
 # KAN-555: the legacy transactions router is gone; the configurator's two among them; KAN-1378: the registration's;
-# KAN-1777: the handover trial's, gone again with the trial.
-_GATED_ROUTERS = 15
+# KAN-1777: the handover trial's, gone again with the trial; KAN-1435: the valuations' deductions in Verwaltung.
+_GATED_ROUTERS = 16
 _SALES = frozenset({ModuleCode.SALES})
 _AFTERSALES = frozenset({ModuleCode.AFTERSALES})
 # KAN-862: the configurator's gate — Sales or Aftersales.
@@ -100,7 +101,12 @@ _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset({"app.parts.api.article_shelf"
 _PARTS_GATED = (30, 5)
 # KAN-914 part 2: the routers whose module gate asks the Betrieb in the path for platform staff.
 _ADMINISTRATION_ROUTERS = frozenset(
-    {"app.planning.api.resources", "app.aftersales.api.service_packages", "app.parts.api.master_data"}
+    {
+        "app.planning.api.resources",
+        "app.aftersales.api.service_packages",
+        "app.parts.api.master_data",
+        "app.valuation.api.deduction_presets_admin",
+    }
 )
 
 
@@ -210,7 +216,7 @@ def test_the_public_routers_carry_no_gate_and_serve_only_the_public_prefix():
 
 
 def test_only_the_verwaltung_routers_ask_the_betrieb_in_the_path_for_staff():
-    """ADR-472, both ways: every route of the three routers carries the gate that opens them to
+    """ADR-472, both ways: every route of the four routers carries the gate that opens them to
     platform staff, on a route that names the Betrieb in its path, and no other route carries it."""
 
     by_path = {

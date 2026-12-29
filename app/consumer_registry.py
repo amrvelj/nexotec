@@ -130,6 +130,7 @@ from app.valuation.consumers import handle_contact_merged_message as move_valuat
 from app.vehicle.consumers import (
     group_vehicle_consumers,
     handle_configuration_taken_message,
+    handle_contract_plate_recorded_message,
     handle_invoice_requested_message,
     handle_order_plate_answered_message,
     handle_stay_arrived_message,
@@ -490,6 +491,13 @@ def _vehicle(transport: InProcessTransport) -> None:
         "sales.contract.invoice_requested",
         consumer_name="vehicle.plate_on_invoice_requested",
         handler=handle_invoice_requested_message,
+    )
+    # KAN-1379 — the plate typed at «Einlösung»: stated once the car is registered, again with
+    # every correction. The consumer above serves the facts published before it.
+    transport.register(
+        "sales.contract.plate_recorded",
+        consumer_name="vehicle.plate_on_contract_plate_recorded",
+        handler=handle_contract_plate_recorded_message,
     )
     # KAN-813 (check 24) — the mileage of «Fahrzeug ist da» becomes the car's odometer
     # reading with the source «service visit».

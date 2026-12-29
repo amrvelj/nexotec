@@ -1072,6 +1072,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # No other context holds its id; a job keeps the kind's id as a plain copy beside its name
         # and the needs it took (no FK), so a deleted kind changes no job (ADR-517).
         "/v1/dealerships/{dealership_id}/aftersales/work-kinds/{work_kind_id}",
+        # KAN-1435: a row of the Betrieb's own list «Abzüge». Valuation's own; nothing holds its id: a
+        # valuation keeps a copy of the name and the amount, so a removed row changes no valuation.
+        "/v1/valuations/deduction-presets/{preset_id}",
+        "/v1/dealerships/{dealership_id}/valuations/deduction-presets/{preset_id}",
         # KAN-963 PR 9: «off the shelf» — an article's shelf rows (`parts_article_location`, the
         # article's own children; nothing outside Parts holds their ids). The article stays, its
         # version moves and the change is audited on it.

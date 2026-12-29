@@ -203,6 +203,8 @@ _ADMINISTRATION_MODULE_PREFIXES = (
     "app.aftersales.api.service_packages",
     # KAN-963: Parts' units, article groups and reasons — set up before activation.
     "app.parts.api.master_data",
+    # KAN-1435: the valuations' deductions — set up before activation.
+    "app.valuation.api.deduction_presets_admin",
     # KAN-1872: the fixed breaks, the pattern templates and the users' patterns, set up before activation.
     "app.worktime.api.breaks",
     "app.worktime.api.patterns",

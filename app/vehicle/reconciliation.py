@@ -32,7 +32,7 @@ from app.platform.public import (
     dealership_outside_group,
     dealership_reference_check,
 )
-from app.sales.public import contract_trade_in_vehicle_check, offer_trade_in_vehicle_check
+from app.sales.public import contract_reference_check, contract_trade_in_vehicle_check, offer_trade_in_vehicle_check
 from app.valuation.public import valuation_vehicle_check
 from app.vehicle.models.catalogue import (
     Brand,
@@ -62,6 +62,7 @@ from app.vehicle.models.provider import (
     VariantOptionProviderCode,
     VariantProviderCode,
 )
+from app.vehicle.models.sale_plate import VehicleSalePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
@@ -114,7 +115,7 @@ ACTOR_TABLES = (
 
 # CatalogueTreeVersion (KAN-892) carries no actor column: its snapshot's store writes it.
 # VehicleStockHolding (KAN-667) carries no actor column: consumers and a
-# backfill write it, never a user. GroupVehicle and its fill (KAN-1339) neither.
+# backfill write it, never a user. GroupVehicle and its fill (KAN-1339) neither, nor VehicleSalePlate (KAN-1379).
 
 # KAN-667: how long one of Stock's facts may be in flight before a projection
 # row that disagrees with its stock item is a finding (KAN-630's grace).
@@ -249,6 +250,19 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=VehicleStockHolding,
         source_row_id_column=VehicleStockHolding.id,
         source_fk_column=VehicleStockHolding.tenant_id,
+    ),
+    # KAN-1379: the contract whose plate the row remembers.
+    contract_reference_check(
+        label="vehicle_sale_plate.contract_id -> sales_contract.id",
+        source_model=VehicleSalePlate,
+        source_row_id_column=VehicleSalePlate.id,
+        source_fk_column=VehicleSalePlate.contract_id,
+    ),
+    dealership_reference_check(
+        label="vehicle_sale_plate.tenant_id -> dealership.id",
+        source_model=VehicleSalePlate,
+        source_row_id_column=VehicleSalePlate.id,
+        source_fk_column=VehicleSalePlate.tenant_id,
     ),
     # --- PR-7 additions: every cross-context GUID column PR-1 through
     # PR-6 introduced, none of which had a check before this PR. ---
