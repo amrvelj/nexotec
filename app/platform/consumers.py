@@ -80,11 +80,20 @@ staging delivers the inbox but never a push. `app/consumer_registry.py`
   for a cancellation or a no-show, and not to an advisor who no longer works
   in the Betrieb. The inbox row commits with the processed-event row.
 
+- `worktime.absence.requested`, `.approved`, `.changed`, `.cancelled` ->
+  `platform.absence_notification_on_{requested,approved,changed,cancelled}`
+  (`handle_absence_message`, KAN-1873, FR-Z-15 to FR-Z-19): a request, and an absence that needed
+  none, to who decides for the person (`list_superiors_of`); the decision, and what somebody else
+  entered, changed or cancelled, to the person. The fact's `occasion` says which; any other tells
+  nobody. No notification names the category (Z-RULE-4).
+
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
 """
 
+import datetime as dt
 import uuid
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -92,6 +101,7 @@ from app.core.outbox_model import OutboxMessage
 from app.platform.identity.models.notification import Notification, NotificationFamily
 from app.platform.identity.services import (
     connected_account,
+    identity_refs,
     notification_catalogue,
     notifications,
     push_subscriptions,
@@ -475,3 +485,58 @@ def handle_service_order_booking_release_decided_message(db: Session, message: O
             "count": len(payload.get("bookingIds") or []),
         },
     )
+
+
+def _absence_occasion(payload: dict) -> str:
+    """The occasion as the SPA words it: a change that asks for the absence to fall away is a
+    cancellation (`cancellation_requested`, `_approved`, `_refused`)."""
+
+    occasion = str(payload["occasion"])
+    return occasion.replace("change_", "cancellation_", 1) if payload["changeCancels"] else occasion
+
+
+def handle_absence_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1873: worktime's fact about an absence becomes the `assignment` notification of who has to
+    know: who decides for the person, or the person. Both are looked up now, not when it was stated:
+    a request of somebody whose superior has left since reaches the managers. Nobody is told of
+    their own act, nor somebody who no longer works in the Betrieb.
+
+    The payload is trusted for ids, the two names, the days and the occasion. It also holds the
+    category, which goes no further: a notification is read on a locked phone (Z-RULE-4)."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    occasion = str(payload["occasion"])
+    person_id = uuid.UUID(payload["userId"])
+    absence_id = uuid.UUID(payload["absenceId"])
+    subject = notifications.NotificationSubject(type="absence", id=absence_id, link=f"/time?absence={absence_id}")
+    period = payload["period"]
+    days = {
+        "occasion": _absence_occasion(payload),
+        **{key: f"{dt.date.fromisoformat(period[key]):%d.%m.%Y}" for key in ("firstDay", "lastDay")},
+        "weekly": period["weekdays"] is not None,
+    }
+
+    told: dict[str, Any] = {"subject": subject, "dealership_id": dealership_id}
+    if occasion in ("requested", "change_requested", "reported"):
+        told["params"] = {**days, "personLabel": _bounded(str(payload["personLabel"]))}
+        for superior in identity_refs.list_superiors_of(db, dealership_id=dealership_id, user_id=person_id):
+            if occasion == "reported":
+                notifications.notify(db, NotificationEventCode.ABSENCE_REPORTED, user_id=superior.id, **told)
+            else:
+                notifications.notify(db, NotificationEventCode.ABSENCE_REQUESTED, user_id=superior.id, **told)
+        return
+
+    if payload["actorId"] is None or uuid.UUID(payload["actorId"]) == person_id:
+        return
+    if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person_id) is None:
+        return
+    told["params"] = {**days, "actorName": _bounded(str(payload["actorName"]))}
+    if occasion in ("approved", "change_approved"):
+        notifications.notify(db, NotificationEventCode.ABSENCE_APPROVED, user_id=person_id, **told)
+    elif occasion in ("refused", "change_refused"):
+        notifications.notify(db, NotificationEventCode.ABSENCE_REFUSED, user_id=person_id, **told)
+    elif occasion in ("entered", "changed", "cancelled"):
+        notifications.notify(db, NotificationEventCode.ABSENCE_CHANGED, user_id=person_id, **told)

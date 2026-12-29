@@ -37,7 +37,8 @@ decision 56), from `aftersales.service_order_position.done`. Its fourth: somebod
 else corrected the person's clock (KAN-814 part 3b, decision 81), from
 `aftersales.service_order_clock.corrected`. Its fifth: a quality check of an order
 the person clocked on failed (KAN-815, decision 58), from
-`aftersales.service_order_quality_check.failed`.
+`aftersales.service_order_quality_check.failed`. And the five of an absence (KAN-1873), from
+worktime's `worktime.absence.*` facts: none of them names the category (Z-RULE-4).
 """
 
 import dataclasses
@@ -107,6 +108,14 @@ class NotificationEventCode(str, enum.Enum):
     # released planner bookings of an order the person is the responsible advisor of.
     # Raised by `consumers.handle_service_order_booking_release_decided_message`.
     WORKSHOP_BOOKINGS_RELEASED = "assignment.workshop_bookings_released"
+    # KAN-1873 (FR-Z-15 to FR-Z-19; ADR-172). To who decides for the person: a request, or an
+    # absence that needed none. To the person: the decision, and what somebody else did to their
+    # absences. Raised by `consumers.handle_absence_message`.
+    ABSENCE_REQUESTED = "assignment.absence_requested"
+    ABSENCE_REPORTED = "assignment.absence_reported"
+    ABSENCE_APPROVED = "assignment.absence_approved"
+    ABSENCE_REFUSED = "assignment.absence_refused"
+    ABSENCE_CHANGED = "assignment.absence_changed"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -403,6 +412,56 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Entrées du planning libérées",
             "it": "Voci del planner liberate",
             "en": "Planner bookings released",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.ABSENCE_REQUESTED,
+        "absenceRequested",
+        {
+            "de": "Ein Absenzantrag wartet auf Sie",
+            "fr": "Une demande d'absence vous attend",
+            "it": "Una richiesta di assenza la attende",
+            "en": "An absence request is waiting for you",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.ABSENCE_REPORTED,
+        "absenceReported",
+        {
+            "de": "Eine Absenz wurde gemeldet",
+            "fr": "Une absence a été annoncée",
+            "it": "È stata segnalata un'assenza",
+            "en": "An absence was reported",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.ABSENCE_APPROVED,
+        "absenceApproved",
+        {
+            "de": "Ihr Absenzantrag ist bewilligt",
+            "fr": "Votre demande d'absence est approuvée",
+            "it": "La sua richiesta di assenza è approvata",
+            "en": "Your absence request is approved",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.ABSENCE_REFUSED,
+        "absenceRefused",
+        {
+            "de": "Ihr Absenzantrag ist abgelehnt",
+            "fr": "Votre demande d'absence est refusée",
+            "it": "La sua richiesta di assenza è rifiutata",
+            "en": "Your absence request is refused",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.ABSENCE_CHANGED,
+        "absenceChanged",
+        {
+            "de": "Ihre Absenzen wurden geändert",
+            "fr": "Vos absences ont été modifiées",
+            "it": "Le sue assenze sono state modificate",
+            "en": "Your absences were changed",
         },
     ),
 )

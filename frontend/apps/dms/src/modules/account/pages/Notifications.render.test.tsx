@@ -9,7 +9,7 @@ import type { NotificationPreferenceRead, NotificationRead } from '../../../api/
 import { NotificationsPage } from './NotificationsPage'
 import { AccountLayout } from './AccountLayout'
 import { AccountNotificationsPage } from './AccountNotificationsPage'
-import { useUnreadNotificationCount } from '../../../shared/useNotifications'
+import { notificationBody, useUnreadNotificationCount } from '../../../shared/useNotifications'
 import i18n from '../../../i18n'
 
 // KAN-216 — the inbox (FR-A-50: every notification, read/unread, a link to
@@ -255,6 +255,87 @@ describe('the inbox (KAN-216)', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/wurde die Gruppe «Bremsen vorne» gestoppt\./)).toBeInTheDocument()
     expect(screen.getAllByText('Planeinträge freigegeben')).toHaveLength(2)
+  })
+
+  it('KAN-1873: an absence is worded per occasion, with its days, and never says which kind', async () => {
+    const about = (id: string, key: string, params: Record<string, string | boolean>) =>
+      notification({
+        id,
+        eventCode: `assignment.absence_${key.toLowerCase()}`,
+        family: 'assignment',
+        titleKey: `notifications.events.absence${key}.title`,
+        bodyKey: `notifications.events.absence${key}.body`,
+        params: { firstDay: '06.05.2027', lastDay: '07.05.2027', weekly: false, ...params },
+        link: '/time?absence=absence-1',
+      })
+    const marco = { personLabel: 'Marco Rossi' }
+    const sandra = { actorName: 'Sandra Meier' }
+    renderInbox([
+      {
+        method: 'GET',
+        match: /\/me\/notifications$/,
+        handler: () => ({
+          items: [
+            about('a-1', 'Requested', { ...marco, occasion: 'requested' }),
+            about('a-2', 'Requested', { ...marco, occasion: 'cancellation_requested' }),
+            about('a-3', 'Reported', { ...marco, occasion: 'reported', lastDay: '06.05.2027' }),
+            about('a-4', 'Approved', { ...sandra, occasion: 'approved' }),
+            about('a-5', 'Refused', { ...sandra, occasion: 'change_refused' }),
+            about('a-6', 'Changed', { ...sandra, occasion: 'entered', weekly: true }),
+          ],
+          nextCursor: null,
+        }),
+      },
+    ])
+
+    for (const text of [
+      'Marco Rossi beantragt eine Absenz vom 06.05.2027 bis 07.05.2027. Bewilligen Sie sie oder lehnen Sie sie ab.',
+      'Marco Rossi möchte die bewilligte Absenz vom 06.05.2027 bis 07.05.2027 absagen. Bewilligen Sie die Absage oder lehnen Sie sie ab.',
+      'Marco Rossi hat eine Absenz am 06.05.2027 gemeldet. Sie braucht keine Bewilligung.',
+      'Sandra Meier hat Ihre Absenz vom 06.05.2027 bis 07.05.2027 bewilligt.',
+      'Sandra Meier hat Ihre Änderung abgelehnt. Ihre Absenz vom 06.05.2027 bis 07.05.2027 bleibt, wie sie ist. Den Grund sehen Sie bei der Absenz.',
+      'Sandra Meier hat für Sie eine Absenz jede Woche vom 06.05.2027 bis 07.05.2027 eingetragen.',
+    ]) {
+      expect(await screen.findByText(text)).toBeInTheDocument()
+    }
+    expect(screen.getByText('Ihr Absenzantrag ist bewilligt')).toBeInTheDocument()
+  })
+
+  it.each(['de', 'fr', 'it', 'en'])('KAN-1873: every occasion of an absence has its own sentence in %s', async (language) => {
+    await i18n.changeLanguage(language)
+    const t = i18n.getFixedT(language)
+    expect(i18n.exists('notifications.absencePeriod.day', { lng: language, fallbackLng: [] })).toBe(true)
+    const occasions = {
+      Requested: ['requested', 'change_requested', 'cancellation_requested'],
+      Reported: ['reported'],
+      Approved: ['approved', 'change_approved', 'cancellation_approved'],
+      Refused: ['refused', 'change_refused', 'cancellation_refused'],
+      Changed: ['entered', 'changed', 'cancelled'],
+    }
+    const said = Object.entries(occasions).flatMap(([key, words]) =>
+      words.map((occasion) =>
+        notificationBody(
+          t,
+          notification({
+            eventCode: `assignment.absence_${key.toLowerCase()}`,
+            bodyKey: `notifications.events.absence${key}.body`,
+            params: {
+              occasion,
+              firstDay: '06.05.2027',
+              lastDay: '07.05.2027',
+              weekly: false,
+              ...(key === 'Requested' || key === 'Reported' ? { personLabel: 'WHO' } : { actorName: 'WHO' }),
+            },
+          }),
+        ),
+      ),
+    )
+    expect(new Set(said).size).toBe(13)
+    await i18n.changeLanguage('de')
+    for (const text of said) {
+      expect(text).toMatch(/WHO.*06\.05\.2027.*07\.05\.2027/)
+      expect(text).not.toContain('{{')
+    }
   })
 
   it('KAN-1121: a technician told about an addition job reads «Ergänzung n: <name>», the accepted job its name', async () => {

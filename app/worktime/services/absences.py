@@ -328,7 +328,15 @@ def _written(
         before=before,
         after=after,
     )
-    publish_absence(db, row, category, occasion)
+    publish_absence(
+        db,
+        row,
+        category,
+        occasion,
+        actor_id=actor.user_id,
+        actor_name=actor_name,
+        change_cancels=asked.cancels if asked is not None else None,
+    )
 
 
 def _note(entry: AbsenceEntry) -> str | None:

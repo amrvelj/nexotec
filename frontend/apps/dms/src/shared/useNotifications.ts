@@ -58,6 +58,13 @@ function interpolation(t: TFunction, notification: NotificationRead): Record<str
   if (notification.eventCode === 'assignment.workshop_bookings_released' && typeof params.cause === 'string') {
     params.context = params.cause
   }
+  // KAN-1873: an absence is worded per occasion (`body_change_requested`, …), its days in the reader's
+  // language. The parameters never name its category.
+  if (notification.eventCode.startsWith('assignment.absence_')) {
+    params.context = params.occasion
+    const days = params.weekly ? 'weekly' : params.firstDay === params.lastDay ? 'day' : 'range'
+    params.period = t(`notifications.absencePeriod.${days}`, { firstDay: params.firstDay, lastDay: params.lastDay })
+  }
   return params
 }
 

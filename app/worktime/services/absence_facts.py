@@ -9,12 +9,17 @@ one is told by `version`:
 - `categoryLabel` (`name`, `nameTranslations`, `colour`) for who may see it, and `everyoneLabel`, the
   same or null: null when only «Abwesend» may be shown to everybody else (Z-D-11);
 - `enteredBy`, `enteredByName`, `decidedBy`, `decidedByName`: ids and names, the last two may be null;
-- `occasion`: what happened. A consumer of the state never reads it; it says whom to tell.
+- `occasion`: what happened, with `actorId` and `actorName`, who did it, both null when only the category
+  changed, and `changeCancels`: whether the change that is asked for or decided is that the absence falls
+  away, null when the fact is about no such change. A consumer of the state reads none of them; they say
+  whom to tell, and what.
 
 Neither the note nor the reason of a refusal is stated.
 """
 
 import datetime as dt
+import uuid
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
@@ -49,6 +54,16 @@ _EVENT_OF = {
 }
 
 
+@dataclass(frozen=True)
+class Act:
+    """Who did what to the absence. Without a person: its category changed, nobody touched the absence."""
+
+    occasion: str
+    actor_id: uuid.UUID | None = None
+    actor_name: str | None = None
+    change_cancels: bool | None = None
+
+
 def _label(category: WorktimeAbsenceCategory) -> dict[str, Any]:
     return {
         "name": category.name,
@@ -57,14 +72,17 @@ def _label(category: WorktimeAbsenceCategory) -> dict[str, Any]:
     }
 
 
-def _payload(absence: WorktimeAbsence, category: WorktimeAbsenceCategory, occasion: str) -> dict[str, Any]:
+def _payload(absence: WorktimeAbsence, category: WorktimeAbsenceCategory, act: Act) -> dict[str, Any]:
     return {
         "absenceId": str(absence.id),
         "userId": str(absence.user_id),
         "personLabel": absence.user_label,
         "version": absence.version,
         "state": absence.state.value,
-        "occasion": occasion,
+        "occasion": act.occasion,
+        "actorId": str(act.actor_id) if act.actor_id is not None else None,
+        "actorName": act.actor_name,
+        "changeCancels": act.change_cancels,
         "categoryLabel": _label(category),
         "everyoneLabel": _label(category) if category.visible_to_all else None,
         "period": stated_period(period_of(absence)),
@@ -76,7 +94,7 @@ def _payload(absence: WorktimeAbsence, category: WorktimeAbsenceCategory, occasi
 
 
 def _publish(
-    db: Session, event_type: str, absence: WorktimeAbsence, category: WorktimeAbsenceCategory, occasion: str
+    db: Session, event_type: str, absence: WorktimeAbsence, category: WorktimeAbsenceCategory, act: Act
 ) -> None:
     publish(
         db,
@@ -86,13 +104,20 @@ def _publish(
             producer="worktime",
             aggregate_type="absence",
             aggregate_id=absence.id,
-            payload=_payload(absence, category, occasion),
+            payload=_payload(absence, category, act),
         ),
     )
 
 
 def publish_absence(
-    db: Session, absence: WorktimeAbsence, category: WorktimeAbsenceCategory, occasion: AbsenceOccasion
+    db: Session,
+    absence: WorktimeAbsence,
+    category: WorktimeAbsenceCategory,
+    occasion: AbsenceOccasion,
+    *,
+    actor_id: uuid.UUID,
+    actor_name: str,
+    change_cancels: bool | None = None,
 ) -> None:
     """Adds and flushes; the caller's commit makes the write and its fact land together."""
 
@@ -100,7 +125,7 @@ def publish_absence(
         event_type = ABSENCE_CANCELLED_EVENT
     else:
         event_type = _EVENT_OF.get(occasion, ABSENCE_CHANGED_EVENT)
-    _publish(db, event_type, absence, category, occasion.value)
+    _publish(db, event_type, absence, category, Act(occasion.value, actor_id, actor_name, change_cancels))
 
 
 def restate_absences_of(db: Session, category: WorktimeAbsenceCategory) -> int:
@@ -124,5 +149,5 @@ def restate_absences_of(db: Session, category: WorktimeAbsenceCategory) -> int:
         row.version += 1
     db.flush()
     for row in rows:
-        _publish(db, ABSENCE_CHANGED_EVENT, row, category, LABEL_CHANGED)
+        _publish(db, ABSENCE_CHANGED_EVENT, row, category, Act(LABEL_CHANGED))
     return len(rows)

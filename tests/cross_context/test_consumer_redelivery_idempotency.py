@@ -2015,6 +2015,45 @@ def _person_hours_on_pattern_changed(db_session, engine, monkeypatch):
     return _message(db_session, PATTERN_CHANGED_EVENT, person.id), copies
 
 
+def _absence_told(event_type: str) -> Fixture:
+    """KAN-1873: an absence's fact from its real producer, Sandra being the only manager: she is told of
+    Marco's request, he of what she did, each once."""
+
+    def fixture(db_session, engine, monkeypatch):
+        from app.platform.identity.models.notification import Notification
+        from app.worktime.models.absence import AbsenceOccasion
+        from app.worktime.services.absence_facts import publish_absence
+        from tests.workshop_job_stopped_support import technician
+        from tests.worktime_support import absence, category
+
+        dealership = _dealership(db_session)
+        sandra = technician(db_session, dealership.id, name="Sandra")
+        sandra.is_dealer_manager = True
+        marco = technician(db_session, dealership.id, name="Marco")
+        asked = event_type == "worktime.absence.requested"
+        occasion, actor, told = {
+            "worktime.absence.requested": (AbsenceOccasion.REQUESTED, marco, sandra),
+            "worktime.absence.approved": (AbsenceOccasion.ENTERED, sandra, marco),
+            "worktime.absence.changed": (AbsenceOccasion.CHANGED, sandra, marco),
+            "worktime.absence.cancelled": (AbsenceOccasion.CANCELLED, sandra, marco),
+        }[event_type]
+        kind = category(dealership.id, needs_approval=asked)
+        db_session.add(kind)
+        db_session.flush()
+        row = absence(kind, marco.id, dt.date(2027, 5, 6))
+        db_session.add(row)
+        db_session.flush()
+        publish_absence(db_session, row, kind, occasion, actor_id=actor.id, actor_name="Wer es tat")
+        db_session.commit()
+
+        def notices(db: Session) -> int:
+            return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == told.id))
+
+        return _message(db_session, event_type, row.id), notices
+
+    return fixture
+
+
 def _absence_category_names_on_dealership_updated(db_session, engine, monkeypatch):
     """KAN-1873 (KAN-841's rule) — the Betrieb's correspondence language changed: its absence
     categories that are still samples renamed once (one `starting_set_renamed` audit row)."""
@@ -2138,6 +2177,10 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.assignment_notification_on_workshop_clock_added": _workshop_clock_added,
     "platform.assignment_notification_on_quality_check_failed": _workshop_quality_check_failed,
     "platform.assignment_notification_on_bookings_released": _bookings_released,
+    "platform.absence_notification_on_requested": _absence_told("worktime.absence.requested"),
+    "platform.absence_notification_on_approved": _absence_told("worktime.absence.approved"),
+    "platform.absence_notification_on_changed": _absence_told("worktime.absence.changed"),
+    "platform.absence_notification_on_cancelled": _absence_told("worktime.absence.cancelled"),
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,
     "integration.connections_disabled_on_offboarded": _connections_disabled_on_offboarded,
     "integration.marketplace_connections_disabled_on_withdrawn": _marketplace_connections_disabled_on_withdrawn,

@@ -64,6 +64,10 @@ def test_a_cancellation_that_is_approved_ends_the_absence(garage, approved):
     row = garage.act(absences.decide_change, garage.boss, row, approve=True)
     assert (row.state.value, row.first_day, row.decided_by_name) == ("withdrawn", THU, "Sandra Meier")
     assert garage.stated()[-1] == ("cancelled", "change_approved", "withdrawn", 4)
+    assert [fact.payload["changeCancels"] for fact in garage.facts()] == [None, None, True, True]
+    assert (garage.facts()[-1].payload["actorId"], garage.facts()[-1].payload["actorName"]) == (
+        str(garage.boss_id), garage.history()[-1].actor_name
+    )
     # The days are free again.
     assert garage.enter(garage.marco).state.value == "requested"
 

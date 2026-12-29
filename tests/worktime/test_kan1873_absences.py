@@ -58,6 +58,7 @@ def test_marco_asks_and_his_superior_approves(garage):
             "firstDay": "2027-05-06", "lastDay": "2027-05-07", "weekdays": None, "excludedDays": [], "part": "whole",
             "startsAt": None, "endsAt": None,
         },
+        "actorId": str(garage.sandra.user_id), "actorName": "Sandra Meier", "changeCancels": None,
         "enteredBy": str(garage.marco.user_id), "enteredByName": "Marco Rossi",
         "decidedBy": str(garage.sandra.user_id), "decidedByName": "Sandra Meier",
     }
@@ -430,6 +431,7 @@ def test_a_label_that_changes_is_stated_for_every_absence_still_of_use(garage):
     for fact in new:
         assert fact.event_type == "worktime.absence.changed"
         assert (fact.payload["occasion"], fact.payload["version"]) == ("label_changed", 2)
+        assert (fact.payload["actorId"], fact.payload["actorName"]) == (None, None)
         assert fact.payload["everyoneLabel"] == {"name": "Militär", "nameTranslations": {}, "colour": "grey"}
 
     # Closed to the others: the copy must not go on naming it.
