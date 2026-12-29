@@ -2015,6 +2015,29 @@ def _sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
 
 
+def _person_hours_on_pattern_changed(db_session, engine, monkeypatch):
+    """KAN-1872 (ADR-522) — a person's working pattern entered: the planner holds one copy of it."""
+
+    from app.planning.models.person_hours import PersonHours
+    from app.worktime.services.pattern_facts import PATTERN_CHANGED_EVENT, publish_pattern_changed
+    from tests.worktime_support import add_pattern, add_person
+
+    dealership = _dealership(db_session)
+    person = add_person(db_session, dealership.id, uuid.uuid4())
+    add_pattern(db_session, person)
+    publish_pattern_changed(db_session, person)
+    db_session.commit()
+
+    def copies(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(PersonHours).where(
+                PersonHours.tenant_id == dealership.id, PersonHours.user_id == person.user_id
+            )
+        )
+
+    return _message(db_session, PATTERN_CHANGED_EVENT, person.id), copies
+
+
 def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     """KAN-963 (ruling 174; KAN-841's rule) — the Betrieb's correspondence language changed:
     its units that are still samples renamed once (one `starting_set_renamed` audit row of
@@ -2202,6 +2225,7 @@ _FIXTURES: dict[str, Fixture] = {
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,
+    "planning.person_hours_on_pattern_changed": _person_hours_on_pattern_changed,
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
 }
 

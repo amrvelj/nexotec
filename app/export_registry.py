@@ -26,6 +26,7 @@ from app.reporting.public import ReportingExporter
 from app.sales.public import SalesExporter
 from app.valuation.public import ValuationExporter
 from app.vehicle.public import VehicleExporter
+from app.worktime.public import WorktimeExporter
 
 STUB_CONTEXTS = ("finance", "compliance")
 
@@ -34,6 +35,7 @@ def register_exporters() -> None:
     for exporter in (
         CoreExporter(),
         PlatformExporter(),
+        WorktimeExporter(),
         PlanningExporter(),
         IntegrationExporter(),
         VehicleExporter(),

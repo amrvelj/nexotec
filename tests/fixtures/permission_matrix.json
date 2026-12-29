@@ -348,6 +348,18 @@
       "write": []
     },
     {
+      "label": "Breaks, pattern templates, absence categories, stamping screens",
+      "key": "worktime_settings",
+      "read": [],
+      "write": []
+    },
+    {
+      "label": "A user's pattern and holiday days",
+      "key": "working_patterns",
+      "read": [],
+      "write": []
+    },
+    {
       "label": "Planner resources",
       "key": "planner_resources",
       "read": [

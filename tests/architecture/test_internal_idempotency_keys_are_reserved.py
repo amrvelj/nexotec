@@ -20,7 +20,7 @@ new internal key that falls outside the grammar, or one built in a way this
 test cannot read, fails here.
 
 It also pins the grammar's list of contexts to the packages under `app/`, so
-a thirteenth context cannot be left out of it.
+a fourteenth context cannot be left out of it.
 """
 
 from __future__ import annotations
@@ -191,7 +191,7 @@ def test_the_grammar_names_exactly_the_contexts_under_app():
     }
 
     assert set(RESERVED_KEY_CONTEXTS) == packages - _NOT_A_CONTEXT
-    assert len(RESERVED_KEY_CONTEXTS) == 13
+    assert len(RESERVED_KEY_CONTEXTS) == 14
 
 
 def test_a_rebound_or_local_idempotency_key_is_not_taken_as_forwarded():

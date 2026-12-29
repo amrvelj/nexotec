@@ -134,13 +134,17 @@
     "days_other": "{{count, number}} jours de travail",
     "days_many": "{{count, number}} jours de travail",
     "notEntered": "Non saisis",
+    "startsOn": "Dès le {{date}}",
     "none": "Aucun horaire de travail n'est saisi pour cette personne.",
+    "notYet": "Aucun horaire de travail ne s'applique encore aujourd'hui. Le premier commence le {{date}}.",
+    "thisWeek": "Les horaires de travail de cette semaine.",
+    "next": "Un nouvel horaire de travail s'applique dès le {{date}}.",
+    "open": "Ouvrir l'horaire de travail de l'utilisateur",
     "startsAt": "Début",
     "endsAt": "Fin",
     "secondStartsAt": "Début après la pause",
     "secondEndsAt": "Fin après la pause",
-    "off": "Non travaillé",
-    "invalid": "Les heures du {{day}} ne concordent pas : chaque plage se termine après son début, et la deuxième commence après la fin de la première."
+    "off": "Non travaillé"
   },
   "missing": {
     "name": "Saisissez un nom.",

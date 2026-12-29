@@ -3,6 +3,7 @@ import { Button, Group, Paper, Select, Stack, Table, Text, Title } from '@mantin
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { LocationRead, QualificationRead, ResourceRead, TechnicianTypeRead, WorkplaceTypeRead } from '../../../../api/types'
+import { formatDateOnly } from '../../../../shared/format'
 import { entryName } from './refusal'
 
 const ALL = '__all__'
@@ -173,8 +174,10 @@ export function ResourcesSection({
                                 aria-label={t('plannerResources.hours.openNamed', { name })}
                                 onClick={() => onWorkingHours(resource)}
                               >
-                                {resource.workingHours.length === 0
-                                  ? t('plannerResources.hours.notEntered')
+                                {resource.workingHoursValidFrom === null
+                                  ? resource.workingHoursNextFrom === null
+                                    ? t('plannerResources.hours.notEntered')
+                                    : t('plannerResources.hours.startsOn', { date: formatDateOnly(resource.workingHoursNextFrom) })
                                   : t('plannerResources.hours.days', { count: resource.workingHours.length })}
                               </Button>
                             ) : (

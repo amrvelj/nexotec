@@ -7,6 +7,11 @@ mechanism; a finding is reported, never repaired.
 - an active person resource whose user is deactivated: the planner still
   offers someone who has left (the manager deactivates the resource);
 - a booking's release and an overruled warning name a user that exists;
+- the copy of a person's working hours says what worktime, their owner, says (KAN-1872), and every
+  planner person whose hours worktime knows has a copy. Both wait until worktime's last write of the
+  person is an hour old, because its fact may still be on its way; a copy whose person worktime does
+  not know at all is reported at once. Hours missing for somebody who is no planner person are not
+  reported: nothing reads them until the person joins the planner, and then they are;
 - the actor columns of every table that has them (KAN-243).
 
 A booking's caller references (an order, a job, a car) belong to contexts
@@ -14,18 +19,19 @@ above planning, which planning cannot read: the caller's own reconciliation
 checks them through a planning.public builder (ADR-221 T6).
 """
 
+import datetime as dt
+import uuid
+from collections.abc import Sequence
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.base import utcnow
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
-from app.planning.models.resource import (
-    Resource,
-    ResourceDepartment,
-    ResourceKind,
-    ResourceQualification,
-    WorkingHours,
-)
+from app.planning.models.person_hours import PersonHours
+from app.planning.models.resource import Resource, ResourceDepartment, ResourceKind, ResourceQualification
 from app.planning.models.starting_set import StartingSet
 from app.platform.public import (
     actor_reference_checks,
@@ -34,6 +40,7 @@ from app.platform.public import (
     user_is_deactivated,
     user_reference_check,
 )
+from app.worktime.public import PatternState, pattern_states
 
 CONTEXT = "planning"
 
@@ -56,7 +63,7 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
             Resource,
             ResourceQualification,
             ResourceDepartment,
-            WorkingHours,
+            PersonHours,
             Booking,
             BookingResource,
             OverruledWarning,
@@ -65,7 +72,60 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
     ]
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+# How long `worktime.pattern.changed` may be on its way, counted from the owner's last write.
+_OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
+
+
+def _owned_hours(db: Session) -> dict[tuple[uuid.UUID, uuid.UUID], PatternState]:
+    """Worktime's state per Betrieb and user. Read after planning's rows, so a change in between is
+    a fresh one and left out."""
+
+    return {(state.tenant_id, state.user_id): state for state in pattern_states(db)}
+
+
+def _settled(state: PatternState) -> bool:
+    return state.changed_at < utcnow() - _OUTBOX_LAG_GRACE
+
+
+def _hours_unlike_the_owners(db: Session) -> Sequence[uuid.UUID]:
+    copies = db.execute(
+        select(
+            PersonHours.id,
+            PersonHours.tenant_id,
+            PersonHours.user_id,
+            PersonHours.source_version,
+            PersonHours.patterns,
+        )
+    ).all()
+    owned = _owned_hours(db)
+    found: list[uuid.UUID] = []
+    for row_id, tenant_id, user_id, version, patterns in copies:
+        state = owned.get((tenant_id, user_id))
+        if state is None or (_settled(state) and (state.version, state.patterns) != (version, patterns)):
+            found.append(row_id)
+    return found
+
+
+def _people_without_their_hours(db: Session) -> Sequence[uuid.UUID]:
+    """The planner persons with no copy at all: there is no copy's row to report, so the finding is
+    the person's resource."""
+
+    people = db.execute(
+        select(Resource.id, Resource.tenant_id, Resource.user_id)
+        .outerjoin(
+            PersonHours, (PersonHours.tenant_id == Resource.tenant_id) & (PersonHours.user_id == Resource.user_id)
+        )
+        .where(Resource.kind == ResourceKind.PERSON, PersonHours.id.is_(None))
+    ).all()
+    owned = _owned_hours(db)
+    return [
+        resource_id
+        for resource_id, tenant_id, user_id in people
+        if (state := owned.get((tenant_id, user_id))) is not None and _settled(state)
+    ]
+
+
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     *_tenant_checks(),
     location_reference_check(
         label="planning_resource.location_id -> location.id",
@@ -92,6 +152,22 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=OverruledWarning,
         source_row_id_column=OverruledWarning.id,
         source_fk_column=OverruledWarning.overruled_by,
+    ),
+    user_reference_check(
+        label="planning_person_hours.user_id -> user.id",
+        source_model=PersonHours,
+        source_row_id_column=PersonHours.id,
+        source_fk_column=PersonHours.user_id,
+    ),
+    RowsCheck(
+        label="planning_person_hours differs from worktime's patterns",
+        source_model=PersonHours,
+        find=_hours_unlike_the_owners,
+    ),
+    RowsCheck(
+        label="person resource without the working hours worktime knows",
+        source_model=Resource,
+        find=_people_without_their_hours,
     ),
     StateCheck(
         label="active person resource whose user is deactivated",

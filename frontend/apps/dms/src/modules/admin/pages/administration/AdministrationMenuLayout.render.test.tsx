@@ -76,7 +76,7 @@ const german = (key: string) => i18n.getFixedT('de')(key)
 
 describe('the menus with several tabs', () => {
   it.each([
-    ['business', 'Betrieb', ['Adresse und Kontakt', 'Standorte', 'Benutzer', 'Leserechte', 'Kontaktgruppen', 'Standardtexte']],
+    ['business', 'Betrieb', ['Adresse und Kontakt', 'Standorte', 'Benutzer', 'Arbeitszeit', 'Leserechte', 'Kontaktgruppen', 'Standardtexte']],
     ['workshop', 'Werkstatt', ['Stundenansätze', 'Servicekatalog', 'Planer-Ressourcen', 'Artikelgruppen', 'Teile']],
   ])('«%s» owns the one title and shows its tabs as links, the open one marked', async (id, title, labels) => {
     const menu = ADMINISTRATION_MENUS.find((m) => m.id === id)!

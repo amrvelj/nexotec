@@ -79,6 +79,8 @@ from app.labour_rate_agreement_merge import (
 )
 from app.parts import consumers as parts_consumers
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
+from app.planning.consumers import PERSON_HOURS_CONSUMER_NAME as PLANNING_PERSON_HOURS_CONSUMER
+from app.planning.consumers import PERSON_HOURS_EVENT_TYPE as PLANNING_PERSON_HOURS_EVENT
 from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE_NAMES_CONSUMER
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
 from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
@@ -91,6 +93,9 @@ from app.planning.consumers import (
 )
 from app.planning.consumers import (
     handle_order_vehicle_identified_message as move_bookings_on_order_vehicle_identified,
+)
+from app.planning.consumers import (
+    handle_pattern_changed_message as keep_person_hours_on_pattern_changed,
 )
 from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
 from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
@@ -609,6 +614,12 @@ def _planning(transport: InProcessTransport) -> None:
         SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
         consumer_name=PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER,
         handler=move_bookings_on_order_vehicle_identified,
+    )
+    # KAN-1872 (ADR-522) — a person's working patterns changed: the planner's copy of them follows.
+    transport.register(
+        PLANNING_PERSON_HOURS_EVENT,
+        consumer_name=PLANNING_PERSON_HOURS_CONSUMER,
+        handler=keep_person_hours_on_pattern_changed,
     )
     # KAN-939 — a vehicle merge moves the planner's bookings of the merged record to the record the
     # car lives on (composed in app/planning_vehicle_merge.py: vehicle is above planning).

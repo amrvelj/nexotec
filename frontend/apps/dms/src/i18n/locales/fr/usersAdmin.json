@@ -99,6 +99,7 @@
     "action": "Réinitialiser"
   },
   "rowMenu": {
+    "open": "Ouvrir",
     "edit": "Modifier",
     "resendInvitation": "Renvoyer l'invitation",
     "resendInvitationDisabled": "Uniquement pour un utilisateur qui n'a pas encore accepté son invitation",
@@ -235,5 +236,16 @@
     "notYours": "Vous n'êtes pas Betriebs-Admin de cette entreprise : vous ne pouvez pas y modifier l'accès.",
     "failed": "L'accès n'a pas pu être modifié. Veuillez réessayer.",
     "targetMissing": "Choisissez l'entreprise à laquelle l'accès est accordé."
+  },
+  "detail": {
+    "tabs": {
+      "access": "Accès",
+      "workingTime": "Temps de travail"
+    },
+    "superior": "Supérieur : {{name}}",
+    "elsewhere": "Le compte utilisateur est géré dans une autre entreprise. Vous voyez ici le temps de travail dans cette entreprise.",
+    "notFound": "Cet utilisateur n'existe pas dans cette entreprise.",
+    "loadError": "L'utilisateur n'a pas pu être chargé.",
+    "contact": "Contact"
   }
 }

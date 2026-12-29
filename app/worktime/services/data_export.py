@@ -1,0 +1,29 @@
+"""Worktime's export declaration (KAN-218; FR-A-44): people with their patterns, the Betrieb's
+templates and its fixed breaks. Every table carries `tenant_id`, so each is scoped by it."""
+
+from collections.abc import Sequence
+
+from app.core.export import ExportedTable, TableExporter, table_of
+from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
+from app.worktime.models.person import WorktimePerson
+from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
+
+
+def _tenant(model) -> ExportedTable:
+    table = table_of(model)
+    return ExportedTable(table=table, scope=lambda scope: table.c.tenant_id == scope.dealership_id)
+
+
+class WorktimeExporter(TableExporter):
+    context = "worktime"
+
+    def exported_tables(self) -> Sequence[ExportedTable]:
+        return (
+            _tenant(WorktimePerson),
+            _tenant(WorktimePattern),
+            _tenant(WorktimePatternDay),
+            _tenant(WorktimeTemplate),
+            _tenant(WorktimeTemplateDay),
+            _tenant(WorktimeBreak),
+        )

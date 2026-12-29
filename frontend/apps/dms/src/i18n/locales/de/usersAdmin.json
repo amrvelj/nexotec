@@ -99,6 +99,7 @@
     "action": "Zurücksetzen"
   },
   "rowMenu": {
+    "open": "Öffnen",
     "edit": "Bearbeiten",
     "resendInvitation": "Einladung erneut senden",
     "resendInvitationDisabled": "Nur für Benutzer, die ihre Einladung noch nicht angenommen haben",
@@ -235,5 +236,16 @@
     "notYours": "In diesem Betrieb sind Sie nicht Betriebs-Admin – den Zugang dort können Sie nicht ändern.",
     "failed": "Der Zugang konnte nicht geändert werden. Bitte erneut versuchen.",
     "targetMissing": "Wählen Sie den Betrieb, zu dem der Zugang gewährt wird."
+  },
+  "detail": {
+    "tabs": {
+      "access": "Zugriff",
+      "workingTime": "Arbeitszeit"
+    },
+    "superior": "Vorgesetzter: {{name}}",
+    "elsewhere": "Das Benutzerkonto wird in einem anderen Betrieb verwaltet. Hier sehen Sie die Arbeitszeit in diesem Betrieb.",
+    "notFound": "Diesen Benutzer gibt es in diesem Betrieb nicht.",
+    "loadError": "Der Benutzer konnte nicht geladen werden.",
+    "contact": "Kontakt"
   }
 }

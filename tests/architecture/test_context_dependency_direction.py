@@ -13,14 +13,18 @@ which is what ADR-015's «extraction is triggered, not scheduled» assumes.
 `public` of a context with a LOWER rank, never one with the same or a higher
 rank:
 
-    core · platform · planning · integration · vehicle · contact ·
+    core · platform · worktime · planning · integration · vehicle · contact ·
     valuation · inventory (parts beside it) · sales (aftersales beside it) ·
     finance · reporting and compliance (on top, consuming events only)
 
-`planning` (KAN-804, amending ADR-131) sits directly above `platform`: Sales,
+`worktime` (KAN-1872, ADR-522) sits directly above `platform` and calls it
+only; planning judges bookings from its own copy of it, fed by facts.
+
+`planning` (KAN-804, amending ADR-131) sits directly above `worktime`: Sales,
 Aftersales and Stock all book people, workplaces and cars, and a planner
 inside one of the peers could not be called by the other. It calls
-`platform` only.
+`platform`, and of `worktime` only the fact's name (its consumer) and one read
+(its reconciliation), never in a request.
 
 `contact` sits above `vehicle`: `VehicleParty` is contact-owned data about a
 vehicle, and vehicle master data serves every context above it (ADR-131 gives
@@ -65,18 +69,19 @@ _APP_ROOT = _REPO_ROOT / "app"
 _RANK: dict[str, int] = {
     "core": 0,
     "platform": 1,
-    "planning": 2,
-    "integration": 3,
-    "vehicle": 4,
-    "contact": 5,
-    "valuation": 6,
-    "inventory": 7,
-    "parts": 7,
-    "sales": 8,
-    "aftersales": 8,
-    "finance": 9,
-    "reporting": 10,
-    "compliance": 10,
+    "worktime": 2,
+    "planning": 3,
+    "integration": 4,
+    "vehicle": 5,
+    "contact": 6,
+    "valuation": 7,
+    "inventory": 8,
+    "parts": 8,
+    "sales": 9,
+    "aftersales": 9,
+    "finance": 10,
+    "reporting": 11,
+    "compliance": 11,
 }
 
 # Top-level modules of app/ and what they count as. The composition roots
@@ -236,8 +241,8 @@ def test_no_upward_import_outside_the_debt_list() -> None:
     found = _scan()
     new = {key: where for key, where in found.items() if key not in _DEBT}
     assert not new, (
-        "A context imports a context at its own rank or above it (ADR-131 as amended by KAN-804: calls go down the "
-        "layer order core · platform · planning · integration · vehicle · contact · valuation · inventory/parts · "
+        "A context imports a context at its own rank or above it (ADR-131 as amended by ADR-211 and ADR-522: calls go down "
+        "the layer order core · platform · worktime · planning · integration · vehicle · contact · valuation · inventory/parts · "
         "sales/aftersales · finance · reporting/compliance). Carry the fact in an event and keep a local "
         "projection, or have the higher context pass it in the call. Do not add to the debt list:\n"
         + "\n".join(f"  {w}  imports {key[2] or key[1]} from {key[1]}" for key, ws in new.items() for w in ws)
@@ -309,10 +314,10 @@ def test_reader_exempts_only_the_context_reconciliation_module() -> None:
     assert _upward_in("vehicle/services/reconciliation.py", source) == [("app.sales.public", "f", "vehicle", "sales")]
 
 
-def test_planning_calls_platform_only_and_everything_above_may_call_planning() -> None:
-    """KAN-804 (Decision A, amending ADR-131): planning sits directly above
-    platform. It calls platform and nothing else; every context above it may
-    book through planning.public, platform may not."""
+def test_planning_calls_nothing_above_it_and_everything_above_may_call_planning() -> None:
+    """KAN-804 (Decision A, amending ADR-131; ADR-522): planning sits above
+    platform and worktime. It calls none of the contexts above it; every one
+    of them may book through planning.public, platform and worktime may not."""
 
     assert _upward_in("planning/services/x.py", "from app.platform.public import f\n") == []
     for higher in ("integration", "vehicle", "contact", "inventory", "sales", "aftersales"):
@@ -322,4 +327,23 @@ def test_planning_calls_platform_only_and_everything_above_may_call_planning() -
         assert _upward_in(f"{higher}/services/x.py", "from app.planning.public import f\n") == []
     assert _upward_in("platform/services/x.py", "from app.planning.public import f\n") == [
         ("app.planning.public", "f", "platform", "planning")
+    ]
+    assert _upward_in("worktime/services/x.py", "from app.planning.public import f\n") == [
+        ("app.planning.public", "f", "worktime", "planning")
+    ]
+
+
+def test_worktime_calls_platform_only_and_everything_above_may_call_worktime() -> None:
+    """KAN-1872 (ADR-522 (1)): worktime sits directly above platform, below planning."""
+
+    assert _upward_in("worktime/services/x.py", "from app.platform.public import f\n") == []
+    higher_contexts = sorted(set(_RANK) - {"core", "platform", "worktime"})
+    assert len(higher_contexts) == 12
+    for higher in higher_contexts:
+        assert _upward_in("worktime/services/x.py", f"from app.{higher}.public import f\n") == [
+            (f"app.{higher}.public", "f", "worktime", higher)
+        ]
+        assert _upward_in(f"{higher}/services/x.py", "from app.worktime.public import f\n") == []
+    assert _upward_in("platform/services/x.py", "from app.worktime.public import f\n") == [
+        ("app.worktime.public", "f", "platform", "worktime")
     ]

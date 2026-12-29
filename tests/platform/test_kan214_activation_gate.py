@@ -98,8 +98,8 @@ def test_within_the_grace_the_manager_is_prompted_not_held(client, db_session, m
 def test_only_administration_routes_pass_the_activation_gate():
     """The gate is judged by the route's endpoint module: every platform route,
     the Betrieb's integration connections, the agreed labour rate (KAN-806) and the planner's resources
-    (KAN-808, S7), the service catalogue (KAN-818, S1) and Parts' units, article groups and reasons (KAN-963)
-    pass; no other module route does."""
+    (KAN-808, S7), the service catalogue (KAN-818, S1) Parts' units, article groups and reasons (KAN-963)
+    and the breaks, pattern templates and users' patterns (KAN-1872) pass; no other module route does."""
 
     allowed, gated = set(), set()
     for path, route in api_routes(app.routes):
@@ -107,7 +107,7 @@ def test_only_administration_routes_pass_the_activation_gate():
             continue
         module = route.endpoint.__module__
         (allowed if module.startswith(_ADMINISTRATION_MODULE_PREFIXES) else gated).add(module.split(".")[1])
-    assert allowed == {"platform", "integration", "api", "planning", "aftersales", "parts", "valuation"}
+    assert allowed == {"platform", "integration", "api", "planning", "aftersales", "parts", "valuation", "worktime"}
     # The one composition-root route of Dealer Administration (KAN-806: an agreed labour rate,
     # composed at the root because it reads the contact).
     assert {
@@ -123,6 +123,13 @@ def test_only_administration_routes_pass_the_activation_gate():
         if route.endpoint.__module__.startswith("app.planning.")
         and route.endpoint.__module__.startswith(_ADMINISTRATION_MODULE_PREFIXES)
     } == {"app.planning.api.resources"}
+    # Of worktime, the breaks, the pattern templates and the users' patterns (KAN-1872), each by its own module: a router
+    # for presences or absences is no administration and is not let through by the package's name.
+    assert {prefix for prefix in _ADMINISTRATION_MODULE_PREFIXES if prefix.startswith("app.worktime")} == {
+        "app.worktime.api.breaks",
+        "app.worktime.api.patterns",
+        "app.worktime.api.templates",
+    }
     # Of Parts, only the lists of Verwaltung › Werkstatt (KAN-963).
     assert {
         route.endpoint.__module__

@@ -1863,6 +1863,10 @@
             "value": "labour_rates"
           },
           {
+            "labelKey": "staffChanges.area.working_time",
+            "value": "working_time"
+          },
+          {
             "labelKey": "staffChanges.area.planner",
             "value": "planner"
           },

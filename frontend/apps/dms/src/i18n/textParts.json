@@ -91,6 +91,7 @@
       "partsAdmin",
       "business",
       "usersAdmin",
+      "workingTime",
       "readAccess",
       "integrationsList",
       "publishing",
