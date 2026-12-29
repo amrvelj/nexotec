@@ -1,4 +1,4 @@
-import type { WorktimeBreakList, WorktimePersonPatternsRead, WorktimeTemplateList } from '../../../../api/types'
+import type { WorktimeAbsenceCategoryList, WorktimeBreakList, WorktimePersonPatternsRead, WorktimeTemplateList } from '../../../../api/types'
 import { api } from '../../../../api/client'
 
 /** One prefix for all of it: a changed break changes what a template's week and a person's come to. */
@@ -14,6 +14,13 @@ export const breaksQuery = (dealershipId: string) => ({
 export const templatesQuery = (dealershipId: string) => ({
   queryKey: [...workingTimeKey(dealershipId), 'templates'],
   queryFn: () => api.get<WorktimeTemplateList>(`${worktimePath(dealershipId)}/templates`),
+  enabled: dealershipId !== '',
+})
+
+export const absenceCategoriesPath = (dealershipId: string) => `${worktimePath(dealershipId)}/absence-categories`
+export const absenceCategoriesQuery = (dealershipId: string) => ({
+  queryKey: [...workingTimeKey(dealershipId), 'absence-categories'],
+  queryFn: () => api.get<WorktimeAbsenceCategoryList>(absenceCategoriesPath(dealershipId)),
   enabled: dealershipId !== '',
 })
 

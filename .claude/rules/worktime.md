@@ -40,9 +40,12 @@ a line). Written by KAN-1872 (2026-12-28). -->
   interval to none); one that says what is stored writes nothing. The session guard names
   these modules and `api/patterns.py`, never the package: a router for presences or absences is work and must not pass
   there.
-- **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`). The week
+- **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`, `?list=categories`). The week
   form (`WeekFields`, `weekForm.ts`) is one for templates and patterns: it holds a time it cannot read as typed, and
   a refused day is named at the day. No sentence there promises stamping or absences before they are built.
+- **«Absenzarten» (Z.09, `AbsenceCategoriesSection`):** the switches of one row are sent one after the other, each with
+  the version of the answer before. A category in use is deactivated, never deleted. Its colour is a name; the shades
+  are the kit's `category` tokens, which tell entries apart and mean nothing by themselves.
 - **A person's screen (Z.10):** the user's own page, `?tab=worktime` (`PersonWorkingTime`). The pattern in force is text,
   never fields: a change is «Neues Modell ab …»; only one that has not started (`mayChange`) has a row menu. Its
   template is matched by name. Somebody of a sister Betrieb, no user of this one (404), has this tab alone.

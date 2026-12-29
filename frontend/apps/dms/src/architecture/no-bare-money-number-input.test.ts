@@ -45,6 +45,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('plannerResources.entryDialog.rank')", // a rank, 1–99 (KAN-808)
   "t('plannerResources.entryDialog.factor')", // a counted-time factor, 0.01–9.99 (KAN-808)
   "t('plannerResources.resourceDialog.sortOrder')", // a position in the planner (KAN-808)
+  "t('workingTime.categories.sortOrder')", // a place in the list of absence types (KAN-1873)
   "t('partsAdmin.entryDialog.markup')", // an article group's markup, a percentage (KAN-963)
   "t('serviceOrder.positionDialog.quantity')", // an article line's quantity in the article's unit (KAN-964 PR-5)
   "t('serviceCatalogue.dialog.quantity')", // a package article's quantity in the article's unit (KAN-964 PR-6)

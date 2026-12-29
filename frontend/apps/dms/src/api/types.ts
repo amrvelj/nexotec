@@ -674,6 +674,11 @@ export type WorktimeTemplateWrite = Schemas['WorktimeTemplateWrite']
 export type WorktimePatternRead = Schemas['WorktimePatternRead']
 export type WorktimePatternWrite = Schemas['WorktimePatternWrite']
 export type WorktimePersonPatternsRead = Schemas['WorktimePersonPatternsRead']
+// KAN-1873 — the Betrieb's absence categories
+export type AbsenceColour = Schemas['AbsenceColour']
+export type WorktimeAbsenceCategoryList = Schemas['WorktimeAbsenceCategoryList']
+export type WorktimeAbsenceCategoryRead = Schemas['WorktimeAbsenceCategoryRead']
+export type WorktimeAbsenceCategoryWrite = Schemas['WorktimeAbsenceCategoryWrite']
 // KAN-809 — the planner page (PL1, PL2, PL4)
 export type PersonDayRead = Schemas['PersonDayRead']
 export type PlannerDayRead = Schemas['PlannerDayRead']
