@@ -24,8 +24,10 @@ The rules a handler lives by (ADR-427, amendment of 27.12.2026):
   worker killed after a handler sent a mail but before the commit — so a handler with an effect
   outside the database makes that effect safe to repeat.
 - **A failing row never blocks the rows behind it.** It is retried after a growing pause (1 min,
-  doubled, at most 1 h); the third failure moves it to the dead-letter list (`state = dead`) with
-  an ERROR line, which Sentry turns into an alarm (rule 10). Meanwhile the rows behind it run.
+  then 2 min; the doubling is capped at 1 h should `MAX_ATTEMPTS` ever grow); the third failure moves it to the dead-letter list (`state = dead`) with
+  an ERROR line, which Sentry turns into an alarm (rule 10). Meanwhile the rows behind it run. A
+  failure after the handler (marking the row done, the commit) counts as the handler's: its work
+  goes back with it and the attempt is counted in a transaction of its own.
 
 Monitored (rule 10): the worker's heartbeat records `dms.due_work.lag_seconds` (how late the
 oldest pending row is) and `dms.due_work.dead_count`; each handled row logs how late it ran.
@@ -41,11 +43,14 @@ import uuid
 from collections.abc import Callable
 
 from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.base import utcnow
 from app.core.correlation import correlation_scope
 from app.core.due_work_model import DueState, DueWork, WorkerHeartbeat
+from app.core.uuid7 import uuid7
 
 logger = logging.getLogger("app.core.due_work")
 
@@ -177,9 +182,58 @@ def _pause_after(failed_attempts: int) -> dt.timedelta:
     return pause
 
 
-def _set_statement_timeout(db: Session, budget: dt.timedelta) -> None:
-    if db.get_bind().dialect.name == "postgresql":
+def _set_statement_timeout(db: Session, budget: dt.timedelta | None) -> None:
+    """The handler's budget on each of its statements (Postgres); `None` gives the session back its
+    own limit, so the harness's bookkeeping after the handler never runs under the handler's."""
+
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    if budget is None:
+        db.execute(text("SET LOCAL statement_timeout TO DEFAULT"))
+    else:
         db.execute(text(f"SET LOCAL statement_timeout = {max(1, int(budget.total_seconds() * 1000))}"))
+
+
+def _record_failure(
+    session_factory: sessionmaker, row_id: uuid.UUID, now: dt.datetime, exc: BaseException, result: DueRunResult
+) -> None:
+    """A failed attempt, in a transaction of its own: whatever the handler or the done-marking left
+    behind was rolled back, so the row is read again under its lock and its attempt counted."""
+
+    with session_factory() as db:
+        row = db.scalars(
+            select(DueWork)
+            .where(DueWork.id == row_id, DueWork.state == DueState.PENDING)
+            .with_for_update(skip_locked=True)
+        ).first()
+        if row is None:  # withdrawn, or another worker took it once our lock was gone
+            db.rollback()
+            return
+        label = f"{row.handler_name}:{row.key}"
+        row.attempts += 1
+        row.last_error = f"{type(exc).__name__}: {exc}"[:_ERROR_LENGTH]
+        extra: dict[str, object] = {
+            "handler": row.handler_name,
+            "dueKey": row.key,
+            "dueWorkId": str(row.id),
+            "attempts": row.attempts,
+        }
+        if row.attempts >= MAX_ATTEMPTS:
+            row.state = DueState.DEAD
+            db.commit()
+            logger.error("due work dead-lettered after its last attempt", exc_info=exc, extra=extra)
+            result.dead.append(label)
+        else:
+            pause = _pause_after(row.attempts)
+            # From the cycle's own clock, the one that found the row due.
+            row.next_attempt_at = now + pause
+            db.commit()
+            logger.warning(
+                "due work failed, will retry",
+                exc_info=exc,
+                extra={**extra, "retryInSeconds": pause.total_seconds()},
+            )
+            result.retried.append(label)
 
 
 def _handle_one(session_factory: sessionmaker, row_id: uuid.UUID, now: dt.datetime, result: DueRunResult) -> None:
@@ -209,39 +263,21 @@ def _handle_one(session_factory: sessionmaker, row_id: uuid.UUID, now: dt.dateti
             with db.begin_nested():
                 _set_statement_timeout(db, registration.budget)
                 registration.handler(db, item)
-        except Exception as exc:
+            took = time.monotonic() - started
+            # The savepoint's release keeps a SET LOCAL: the marking is not the handler's to time.
+            _set_statement_timeout(db, None)
+            finished = utcnow()
+            row.state = DueState.DONE
             row.attempts += 1
-            row.last_error = f"{type(exc).__name__}: {exc}"[:_ERROR_LENGTH]
-            extra: dict[str, object] = {
-                "handler": row.handler_name,
-                "dueKey": row.key,
-                "dueWorkId": str(row.id),
-                "attempts": row.attempts,
-            }
-            if row.attempts >= MAX_ATTEMPTS:
-                row.state = DueState.DEAD
-                db.commit()
-                logger.exception("due work dead-lettered after its last attempt", extra=extra)
-                result.dead.append(label)
-            else:
-                pause = _pause_after(row.attempts)
-                # From the cycle's own clock, the one that found the row due.
-                row.next_attempt_at = now + pause
-                db.commit()
-                logger.warning(
-                    "due work failed, will retry",
-                    exc_info=True,
-                    extra={**extra, "retryInSeconds": pause.total_seconds()},
-                )
-                result.retried.append(label)
+            row.done_at = finished
+            row.last_error = None
+            db.commit()
+        except Exception as exc:  # noqa: BLE001 - any failure of a handler or of its marking is the harness's to count
+            # The handler's work and the done-marking go back together: the row is not done, and
+            # its failure is counted in a transaction of its own (a broken one cannot count it).
+            db.rollback()
+            _record_failure(session_factory, row_id, now, exc, result)
             return
-        took = time.monotonic() - started
-        finished = utcnow()
-        row.state = DueState.DONE
-        row.attempts += 1
-        row.done_at = finished
-        row.last_error = None
-        db.commit()
         result.done.append(label)
         logger.info(
             "due work done",
@@ -289,7 +325,12 @@ def run_due_work(
         if time.monotonic() - started >= cycle_budget.total_seconds():
             break
         with correlation_scope():
-            _handle_one(session_factory, row_id, now, result)
+            try:
+                _handle_one(session_factory, row_id, now, result)
+            except Exception:
+                # Even the failure's own bookkeeping failed (the database went away): this row
+                # stays pending as it was, and the rows behind it still get their turn.
+                logger.exception("due work row could not be handled", extra={"dueWorkId": str(row_id)})
     return result
 
 
@@ -319,11 +360,10 @@ def record_worker_heartbeat(db: Session, *, now: dt.datetime | None = None, proc
     """The worker says it is alive (flushed; the caller commits)."""
 
     now = now or utcnow()
-    row = db.scalars(select(WorkerHeartbeat).where(WorkerHeartbeat.process == process).with_for_update()).first()
-    if row is None:
-        db.add(WorkerHeartbeat(process=process, beat_at=now))
-    else:
-        row.beat_at = now
+    # One statement, so two workers starting on a fresh database cannot both insert the row.
+    insert = postgresql_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    statement = insert(WorkerHeartbeat).values(id=uuid7(), process=process, beat_at=now)
+    db.execute(statement.on_conflict_do_update(index_elements=["process"], set_={"beat_at": now}))
     db.flush()
 
 

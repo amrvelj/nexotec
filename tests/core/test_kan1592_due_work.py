@@ -14,7 +14,7 @@ import threading
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core import due_work
@@ -37,7 +37,7 @@ from app.core.due_work import (
 from app.core.due_work_model import DueState, DueWork
 from tests.identity_support import platform_admin_headers
 from tests.membership_support import create_dealership, create_user, manager_of
-from tests.postgres_only import ROW_LOCKS
+from tests.postgres_only import POSTGRES_SQL, ROW_LOCKS
 from tests.race_support import hold_until_released
 
 NOW = dt.datetime(2026, 12, 29, 17, 0, tzinfo=dt.UTC)
@@ -296,6 +296,88 @@ def test_the_lag_is_how_late_the_oldest_pending_row_is(factory):
         assert oldest_due_lag_seconds(db, now=NOW) == 600.0
 
 
+# --- Review of 29.12.2026: what fails after the handler, the loop's wiring ---------------------
+
+
+def test_a_failure_after_the_handler_counts_as_an_attempt_and_never_blocks_the_rows_behind_it(factory, monkeypatch):
+    """Marking the row done (or the commit) fails after the handler succeeded: the handler's work
+    goes back with it, the attempt is counted and retried, and the next row still runs."""
+
+    from app.core.due_work_model import WorkerHeartbeat
+
+    def write_something(db, item):  # the handler's own work, which must go back with the marking
+        db.add(WorkerHeartbeat(process=f"probe-{item.key}", beat_at=NOW))
+        db.flush()
+
+    register_due_handler("demo.reminder", write_something)
+    _schedule(factory, key="first", due_at=NOW - dt.timedelta(minutes=2))
+    _schedule(factory, key="second", due_at=NOW - dt.timedelta(minutes=1))
+    calls = {"n": 0}
+    real_utcnow = due_work.utcnow
+
+    def failing_once():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("the marking failed")
+        return real_utcnow()
+
+    monkeypatch.setattr(due_work, "utcnow", failing_once)
+    result = run_due_work(factory, now=NOW)
+
+    assert (result.retried, result.done) == (["demo.reminder:first"], ["demo.reminder:second"])
+    first = _row(factory, "first")
+    assert (first.state, first.attempts, first.next_attempt_at) == (DueState.PENDING, 1, NOW + RETRY_PAUSE_FIRST)
+    assert "the marking failed" in (first.last_error or "")
+    with factory() as db:
+        probes = set(db.scalars(select(WorkerHeartbeat.process)))
+    assert probes == {"probe-second"}  # the first row's work went back with its marking
+
+
+@POSTGRES_SQL
+def test_the_handlers_time_budget_does_not_govern_the_harnesss_own_bookkeeping(factory, monkeypatch):
+    sessions: list = []
+    register_due_handler("demo.reminder", lambda db, item: sessions.append(db), budget=dt.timedelta(milliseconds=7))
+    _schedule(factory)
+    seen: list[str] = []
+    real_utcnow = due_work.utcnow
+
+    def reading_the_limit():  # called right before the row is marked done
+        seen.append(sessions[0].execute(text("SHOW statement_timeout")).scalar_one())
+        return real_utcnow()
+
+    monkeypatch.setattr(due_work, "utcnow", reading_the_limit)
+    assert run_due_work(factory, now=NOW).done == ["demo.reminder:k1"]
+    assert seen and seen[0] != "7ms"
+
+
+def test_the_worker_loop_runs_due_work(factory, monkeypatch):
+    """`run()` itself hands each cycle to the due pass: a row due in the past is done after one
+    iteration of the real loop (the other passes are not this test's)."""
+
+    from app import worker
+
+    register_due_handler("demo.reminder", lambda db, item: None)
+    _schedule(factory, due_at=due_work.utcnow() - dt.timedelta(minutes=1))
+    monkeypatch.setattr(worker, "SessionLocal", factory)
+    monkeypatch.setattr(worker, "poll_once", lambda db, transport: _NoClaims())
+    monkeypatch.setattr(worker, "run_due_daily_jobs", lambda db: [])
+    monkeypatch.setattr(worker, "send_due_marketplace_feeds", lambda factory: 0)
+    monkeypatch.setattr(worker, "_heartbeat", lambda db, transport: None)
+    for name in ("register_daily_jobs", "register_process_registries"):
+        monkeypatch.setattr(worker, name, lambda: None)
+    monkeypatch.setattr(worker, "register_handlers", lambda transport: None)
+    monkeypatch.setattr(worker, "register_mail_grant_revokers", lambda factory: None)
+    monkeypatch.setattr(worker, "freeze_start_up_heap", lambda: 0)  # KAN-1226: not the test process's heap
+
+    worker.run(max_iterations=1)
+
+    assert (_row(factory).state, _row(factory).attempts) == (DueState.DONE, 1)
+
+
+class _NoClaims:
+    claimed = published = retried = dead = 0
+
+
 # --- The heartbeat ------------------------------------------------------------------------------
 
 
@@ -310,6 +392,38 @@ def test_the_worker_runs_while_its_heartbeat_is_fresh(factory):
         assert worker_state(db, now=NOW + dt.timedelta(minutes=1)).running is True
         stale = worker_state(db, now=NOW + dt.timedelta(seconds=31) + HEARTBEAT_STALE_AFTER)
         assert (stale.running, stale.last_beat_at) == (False, NOW + dt.timedelta(seconds=30))
+
+
+@ROW_LOCKS
+def test_two_workers_beating_first_on_a_fresh_database_keep_one_row(factory):
+    """The first beat of two workers at once: the second waits for the first and moves its row,
+    where an insert of its own would hit the unique key and end that worker's process."""
+
+    from app.core.due_work_model import WorkerHeartbeat
+
+    first = factory()
+    errors: list[BaseException] = []
+
+    def second_worker():
+        try:
+            with factory() as db:
+                record_worker_heartbeat(db, now=NOW + dt.timedelta(seconds=1))
+                db.commit()
+        except BaseException as exc:  # noqa: BLE001 - reported below
+            errors.append(exc)
+
+    try:
+        record_worker_heartbeat(first, now=NOW)  # not committed yet
+        other = threading.Thread(target=second_worker)
+        other.start()
+        other.join(timeout=0.5)  # it waits on the first's row
+        first.commit()
+        other.join(timeout=60)
+    finally:
+        first.close()
+    assert errors == []
+    with factory() as db:
+        assert list(db.scalars(select(WorkerHeartbeat.beat_at))) == [NOW + dt.timedelta(seconds=1)]
 
 
 def test_the_workers_heartbeat_writes_the_beat(db_session, monkeypatch):

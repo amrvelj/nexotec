@@ -49,7 +49,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
   it), takes it back with `withdraw_due`, and registers a handler (`register_due_handler`, with a time budget, Postgres's
   `statement_timeout`). The worker's loop runs `run_due_work` each cycle: each row locked `SKIP LOCKED`, its handler in a
   savepoint of that transaction, marked done before the commit; the handler re-checks its condition and makes an effect
-  outside the database safe to repeat. A failure retries after 1 min doubling to 1 h; the third goes `dead` with an ERROR.
+  outside the database safe to repeat. A failure retries after 1 min, then 2 min; the third goes `dead` with an ERROR. A failure after the handler (the done-marking, the commit) counts as the handler's: both roll back, the attempt is counted in its own transaction.
   Gauges `dms.due_work.lag_seconds`, `dms.due_work.dead_count`. The worker's heartbeat (`worker_heartbeat`, every 30 s)
   is read by `worker_state` — `/platform/status` shows it (`GET /v1/platform/worker-status`, staff).
 - The worker reports ERROR lines to Sentry and exports the heartbeat's gauges over OTLP, each
@@ -103,4 +103,4 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
   worker» notice's button; 403 in production) by a platform admin or, since KAN-962 PR-6, the manager of
   the active test Betrieb (`is_test_dealership`; `platform.public.on_demand_delivery`, which the session's
   `mayDeliverEventsOnDemand` asks too). No daily job; then
-  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`).
+  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`). Due rows (KAN-1592) are not run by the drain yet: KAN-1912.
