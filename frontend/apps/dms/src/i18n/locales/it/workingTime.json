@@ -76,7 +76,7 @@
     "endsAt": "mattina alle",
     "secondStartsAt": "pomeriggio dalle",
     "secondEndsAt": "pomeriggio alle",
-    "invalid": "{{day}}: ogni periodo finisce dopo il suo inizio, e il pomeriggio comincia dopo la fine della mattina."
+    "invalid": "{{day}}: gli orari sono incompleti o non coincidono. Ogni periodo deve finire dopo il suo inizio, e il pomeriggio deve cominciare dopo la fine della mattina."
   },
   "missing": {
     "name": "Inserisca un nome.",

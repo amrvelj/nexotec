@@ -76,7 +76,7 @@
     "endsAt": "Vormittag bis",
     "secondStartsAt": "Nachmittag von",
     "secondEndsAt": "Nachmittag bis",
-    "invalid": "{{day}}: Jede Zeit endet nach ihrem Beginn, und der Nachmittag beginnt nach dem Ende des Vormittags."
+    "invalid": "{{day}}: Die Zeiten sind unvollständig oder passen nicht zusammen. Jede Zeit muss nach ihrem Beginn enden, und der Nachmittag muss nach dem Vormittag beginnen."
   },
   "missing": {
     "name": "Geben Sie einen Namen ein.",

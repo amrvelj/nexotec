@@ -76,7 +76,7 @@
     "endsAt": "morning to",
     "secondStartsAt": "afternoon from",
     "secondEndsAt": "afternoon to",
-    "invalid": "{{day}}: each time ends after it starts, and the afternoon starts after the morning ends."
+    "invalid": "{{day}}: the times are incomplete or do not fit together. Each time must end after it starts, and the afternoon must start after the morning ends."
   },
   "missing": {
     "name": "Enter a name.",

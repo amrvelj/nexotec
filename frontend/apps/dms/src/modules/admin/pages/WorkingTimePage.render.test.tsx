@@ -212,6 +212,14 @@ describe('the fixed breaks', () => {
   })
 })
 
+describe('a list that does not load', () => {
+  it.each(['breaks', 'templates'])('says so for %s', async (list) => {
+    install({ extra: [{ method: 'GET', match: at(list), handler: () => status(500, { error: { code: 'internal', message: 'boom', details: null } }) }] })
+    open(`?list=${list}`)
+    expect(await screen.findByText(t('workingTime.loadError'))).toBeInTheDocument()
+  })
+})
+
 describe('the pattern templates', () => {
   const grid = () => screen.findByRole('table', { name: t('workingTime.templates.title') })
 
@@ -261,8 +269,8 @@ describe('the pattern templates', () => {
     await user.clear(end)
     await user.type(end, '07:00')
     await user.click(save(dialog))
-    expect(second.getByText(t('workingTime.week.invalid', { day: 'Samstag' }))).toBeInTheDocument()
-    expect(within(within(dialog).getByRole('table', { name: 'Woche 1' })).queryByText(/Jede Zeit endet/)).not.toBeInTheDocument()
+    expect(second.getByText(/^Samstag: Die Zeiten sind unvollständig oder passen nicht zusammen\./)).toBeInTheDocument()
+    expect(within(within(dialog).getByRole('table', { name: 'Woche 1' })).queryByText(/passen nicht zusammen/)).not.toBeInTheDocument()
     expect(backend.callsTo(at('templates'), 'POST')).toHaveLength(0)
 
     await user.clear(end)

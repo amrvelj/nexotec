@@ -76,7 +76,7 @@
     "endsAt": "matin à",
     "secondStartsAt": "après-midi de",
     "secondEndsAt": "après-midi à",
-    "invalid": "{{day}} : chaque période finit après son début, et l'après-midi commence après la fin du matin."
+    "invalid": "{{day}} : les heures sont incomplètes ou ne concordent pas. Chaque période doit finir après son début, et l'après-midi doit commencer après la fin du matin."
   },
   "missing": {
     "name": "Saisissez un nom.",

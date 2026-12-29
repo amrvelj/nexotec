@@ -95,6 +95,26 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('what does not load', () => {
+  it('says so for the working time and asks again', async () => {
+    let broken = true
+    const user = userEvent.setup()
+    install({ extra: [{ method: 'GET', match: PATTERNS, handler: () => (broken ? status(500, { error: { code: 'internal', message: 'boom', details: null } }) : person()) }] })
+    open()
+    expect(await screen.findByText(t('workingTime.person.loadError'))).toBeInTheDocument()
+    broken = false
+    await user.click(await screen.findByRole('button', { name: 'Erneut versuchen' }))
+    await waitFor(() => expect(screen.queryByText(t('workingTime.person.loadError'))).not.toBeInTheDocument())
+  })
+
+  it('says so for the user, and not that there is none', async () => {
+    install({ extra: [{ method: 'GET', match: /\/users\/u-1$/, handler: () => status(500, { error: { code: 'internal', message: 'boom', details: null } }) }] })
+    open()
+    expect(await screen.findByText(t('usersAdmin.detail.loadError'))).toBeInTheDocument()
+    expect(screen.queryByText(t('usersAdmin.detail.notFound'))).not.toBeInTheDocument()
+  })
+})
+
 describe('a user’s own page', () => {
   it('names the person, their role, state and superior, and what they may do', async () => {
     install()
