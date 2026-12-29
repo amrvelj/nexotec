@@ -11,14 +11,17 @@ from sqlalchemy import func, select
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.outbox_model import OutboxMessage
-from app.core.permissions import ModuleCode
+from app.core.permissions import CONFIGURABLE_READ_ROLES, ModuleCode
+from app.platform.organisation.models.dealership import DealerGroup
 from app.valuation.models.deduction_preset import ValuationDeductionPreset
 from app.valuation.models.valuation import ValuationDeduction
 from app.valuation.services import deduction_presets
+from tests.identity_support import create_dealership as create_trading_dealership
 from tests.platform.test_kan872_role_read_access import _betrieb, _headers, _manager, _set
 from tests.platform_tenant_support import create_staff, staff_session_headers
 from tests.postgres_only import ROW_LOCKS
 from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock, wait_until_paused
+from tests.token_support import dealer_group_of
 
 TOKEN = "/v1/valuations/deduction-presets"
 SCRATCH, DENT, TYRES = "Kratzer, Lackschaden", "Delle", "Reifen abgefahren"
@@ -239,7 +242,7 @@ def test_two_adds_at_49_rows_give_one_row_and_one_refusal(client, engine, db_ses
 def test_only_the_manager_writes_and_a_technician_does_not_read(presets):
     row = presets.add(SCRATCH, "600.00")
     manager = presets.headers
-    for role in (AccessRole.SALES, AccessRole.INVENTORY, AccessRole.FINANCE, AccessRole.AUDITOR, AccessRole.AFTERSALES):
+    for role in (role for role in CONFIGURABLE_READ_ROLES if role is not AccessRole.TECHNICIAN):
         presets.headers = _headers(presets.engine, presets.dealership_id, role)
         assert presets.items()[0]["amount"] == "600.00", role
         for response in (presets.post(label=DENT), presets.patch(row, amount="1"), presets.delete(row)):
@@ -250,16 +253,39 @@ def test_only_the_manager_writes_and_a_technician_does_not_read(presets):
     assert presets.items() == [row]
 
 
-def test_another_betriebs_list_is_not_there_and_no_module_no_list(client, engine, presets):
+@pytest.mark.parametrize("sister", [False, True], ids=["another-group", "same-group"])
+@pytest.mark.parametrize("in_path", [False, True], ids=["by-token", "by-path"])
+def test_another_betriebs_list_is_not_there(client, engine, db_session, dealership_id, in_path, sister):
+    """Also inside a group whose Betriebe read each other's stock (ADR-029)."""
+    presets = Presets(client, engine, dealership_id, in_path=in_path)
     row = presets.add(SCRATCH, "600.00")
-    other = Presets(client, engine, _betrieb(client, engine, "Garage Anders AG"), in_path=False)
+    of_the_group = {}
+    if sister:
+        group = db_session.get(DealerGroup, dealer_group_of(dealership_id))
+        group.group_read_enabled = True
+        db_session.commit()
+        of_the_group = {"dealerGroupId": str(group.id)}
+    other_id = create_trading_dealership(client, legalName="Garage Anders AG", **of_the_group)
+    assert (dealer_group_of(other_id) == dealer_group_of(dealership_id)) is sister
+    other = Presets(client, engine, other_id, in_path=in_path)
+
     assert other.items() == []
     assert other.patch(row, amount="1").status_code == 404
     assert other.delete(row).status_code == 404
-    # The first Betrieb's address, asked by the other's manager.
-    if presets.base != TOKEN:
-        assert client.get(presets.base, headers=other.headers).status_code == 404
-        assert client.post(presets.base, json={"label": DENT}, headers=other.headers).status_code == 404
+    if in_path:  # the first Betrieb's address, asked by the other's manager
+        other.base = presets.base
+        calls = (
+            client.get(other.base, headers=other.headers),
+            other.post(label=DENT),
+            other.patch(row, amount="1"),
+            other.delete(row),
+        )
+        assert [response.status_code for response in calls] == [404] * 4
+    assert presets.items() == [row]
+
+
+def test_without_the_module_there_is_no_list(engine, client, presets):
+    row = presets.add(SCRATCH, "600.00")
 
     presets.headers = _headers(
         engine, presets.dealership_id, AccessRole.SALES, manager=True, entitlements={ModuleCode.AFTERSALES.value}
@@ -282,8 +308,8 @@ def test_staff_keep_the_list_by_the_betriebs_address_only(client, engine, dealer
 
     assert by_path.change(row, amount="650.00")["amount"] == "650.00"
     # Their own token names Nexotec's tenant, which values no car.
-    assert client.get(TOKEN, headers=staff).status_code in (403, 404)
-    assert client.post(TOKEN, json={"label": DENT}, headers=staff).status_code in (403, 404)
+    assert client.get(TOKEN, headers=staff).status_code == 404
+    assert client.post(TOKEN, json={"label": DENT}, headers=staff).status_code == 404
 
 
 def test_a_reader_without_prices_gets_the_names_without_amounts(client, engine, presets):
@@ -302,7 +328,9 @@ def test_a_reader_without_prices_gets_the_names_without_amounts(client, engine, 
 
 def test_the_read_setting_of_bewertungen_closes_the_list(client, engine, presets):
     presets.add(SCRATCH)
-    stored = _set(client, presets.dealership_id, presets.headers, "auditor", "valuations", may_read=False, with_prices=False)
+    stored = _set(
+        client, presets.dealership_id, presets.headers, "auditor", "valuations", may_read=False, with_prices=False
+    )
     assert stored.status_code == 200, stored.text
 
     auditor = _headers(engine, presets.dealership_id, AccessRole.AUDITOR)
@@ -319,7 +347,9 @@ def test_every_write_is_audited_and_none_is_published(presets, db_session):
     presets.delete(row)
 
     rows = db_session.scalars(
-        select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(row["id"])).order_by(AuditEvent.created_at, AuditEvent.id)
+        select(AuditEvent)
+        .where(AuditEvent.entity_id == uuid.UUID(row["id"]))
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()
     before = {"label": SCRATCH, "amount": "600.00", "sortIndex": 0}
     after = {"label": "Kratzer", "amount": None, "sortIndex": 1}
@@ -328,7 +358,9 @@ def test_every_write_is_audited_and_none_is_published(presets, db_session):
         ("deduction_preset_changed", before, after),
         ("deduction_preset_deleted", after, None),
     ]
-    assert {entry.entity_type for entry in rows} == {"valuation_deduction_preset"} and all(entry.actor_id for entry in rows)
+    assert {entry.entity_type for entry in rows} == {"valuation_deduction_preset"} and all(
+        entry.actor_id for entry in rows
+    )
     assert db_session.scalar(select(func.count()).select_from(OutboxMessage)) == facts
 
 
