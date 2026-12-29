@@ -335,6 +335,16 @@ def test_the_same_statement_again_leaves_the_assignment_alone(db_session, today)
     assert _history(db_session, car) == [(RIGHT, today, today - A_DAY)]
 
 
+def test_the_same_plate_stated_for_another_car_moves_there(db_session, today):
+    car, other, contract = _car(db_session), _car(db_session), uuid.uuid4()
+    _apply(db_session, _fact(contract, car, 1, _plate(RIGHT, today)))
+
+    _apply(db_session, _fact(contract, other, 2, _plate(RIGHT, today), replaces=_plate(RIGHT, today)))
+
+    assert _history(db_session, car) == [(RIGHT, today, today - A_DAY)]
+    assert _history(db_session, other) == [(RIGHT, today, None)]
+
+
 @pytest.mark.parametrize("first_day", [-5, 0, 5])
 def test_no_reader_of_the_register_finds_a_voided_assignment(db_session, today, first_day):
     """Each way the register is read, but for the car's own history, which shows it as never valid."""

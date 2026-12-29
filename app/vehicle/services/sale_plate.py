@@ -22,8 +22,9 @@ after the user agreed to the move.
 
 `record_plate_on_invoice_requested` (`plate_handover.py`) keeps serving the facts published before
 KAN-1379, which carried the plate; `remember_first_plate` is its half here. Such a contract's first
-numbered statement already replaces one: `invoiceRequestedAt` tells its assignment from an entry made
-in Vehicles, which was there before the request (`_replaced_assignment`).
+numbered statement (`revision` 1) already replaces one: its `invoiceRequestedAt`, a time with its
+offset, tells the sale's assignment from an entry made in Vehicles, which was there before the request
+(`_replaced_assignment`).
 """
 
 from __future__ import annotations
@@ -153,7 +154,7 @@ def apply_sale_plate(db: Session, fact: SalePlateFact) -> None:
         # Merged away while this waited for the locks: the next attempt names the survivor.
         raise ConflictError("The vehicle record was merged meanwhile.", details={"reason": "vehicle_merged"})
 
-    if replaced is not None and stated is not None and _says(replaced, stated):
+    if replaced is not None and stated is not None and _says(replaced, vehicle_id, stated):
         # Stated again as it stands: nothing was typed wrong.
         row.plate_id, row.revision, row.updated_at = replaced.id, fact.revision, utcnow()
         db.flush()
@@ -209,10 +210,10 @@ def _replaced_assignment(
     )
 
 
-def _says(assignment: VehiclePlate, stated: StatedPlate) -> bool:
-    return assignment.valid_to is None and (assignment.plate, assignment.canton, assignment.valid_from) == (
-        stated.plate, stated.canton, stated.valid_from
-    )
+def _says(assignment: VehiclePlate, vehicle_id: uuid.UUID, stated: StatedPlate) -> bool:
+    return assignment.valid_to is None and (
+        assignment.vehicle_id, assignment.plate, assignment.canton, assignment.valid_from
+    ) == (vehicle_id, stated.plate, stated.canton, stated.valid_from)
 
 
 def _stated(source: dict) -> StatedPlate | None:
