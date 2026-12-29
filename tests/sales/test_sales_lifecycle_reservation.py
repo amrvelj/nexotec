@@ -295,7 +295,8 @@ def test_confirmation_transaction_scope_is_separate_from_reserve(db_session, eng
     """The actual thing distinguishing Pattern B from the shared-transaction
     anti-pattern: force the sales-side write to fail AFTER reserve()
     already committed, and prove — via a THIRD session's worth of direct
-    querying — that the compensating release() ran.
+    querying — that the reservation stands on its own. KAN-1588 (ADR-420): it
+    stays, because the contract is still pending and a pending one holds its car.
     """
 
     dealership = _dealership(db_session)
@@ -314,9 +315,10 @@ def test_confirmation_transaction_scope_is_separate_from_reserve(db_session, eng
     db_session.rollback()
     db_session.expire_all()
     refreshed_item = get_stock_item_or_404(db_session, dealership.id, item.id)
-    assert refreshed_item.reservation_state == ReservationState.NONE
     refreshed_contract = db_session.get(type(contract), contract.id)
     assert refreshed_contract.status == ContractStatus.PENDING
+    assert refreshed_item.reserved_by_contract_id == contract.id
+    assert refreshed_item.active_reservation_id == refreshed_contract.reservation_id
 
 
 def test_credit_block_stops_the_contract(db_session, engine):
@@ -482,7 +484,8 @@ def test_confirm_contract_with_no_contact_is_refused(db_session, engine):
     buyer. Before, the contact gates lived inside `if contract.contact_id
     is not None`, so a contract with none (from an offer without a contact,
     or started from a stock car) was confirmed as it stood — the gap KAN-276
-    left open. Now it is a 409 `missing_contact`, and nothing is reserved."""
+    left open. Now it is a 409 `missing_contact`; the car stays the pending
+    contract's, as before the attempt (KAN-1588)."""
 
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
@@ -501,7 +504,7 @@ def test_confirm_contract_with_no_contact_is_refused(db_session, engine):
     db_session.refresh(contract)
     db_session.refresh(item)
     assert contract.status == ContractStatus.PENDING
-    assert item.reservation_state == ReservationState.NONE
+    assert (item.reserved_by_contract_id, item.active_reservation_id) == (contract.id, contract.reservation_id)
 
 
 def test_offer_for_a_contact_with_no_usable_address_still_succeeds(db_session):
@@ -661,7 +664,7 @@ def test_confirm_contract_with_no_offer_still_confirms_once_a_vehicle_and_price_
 # cancelling it then 404'd on the stale reservation.
 
 
-def test_a_retry_after_a_compensated_confirmation_reserves_the_car_again(db_session, engine):
+def test_a_retry_after_a_failed_confirmation_signs_on_the_same_reservation(db_session, engine):
     from unittest.mock import patch
 
     dealership = _dealership(db_session)
@@ -676,7 +679,8 @@ def test_a_retry_after_a_compensated_confirmation_reserves_the_car_again(db_sess
         confirm_contract(db_session, contract=contract, group_id=group_id, actor_id=uuid.uuid4(), session_factory=factory)
     db_session.rollback()
     db_session.expire_all()
-    assert get_stock_item_or_404(db_session, dealership.id, item.id).reservation_state == ReservationState.NONE
+    # KAN-1588 (ADR-420): the contract is still open, so its car stays reserved for it.
+    assert get_stock_item_or_404(db_session, dealership.id, item.id).reserved_by_contract_id == contract.id
 
     contract = db_session.get(type(contract), contract.id)
     confirmed = confirm_contract(db_session, contract=contract, group_id=group_id, actor_id=uuid.uuid4(), session_factory=factory)
@@ -694,10 +698,9 @@ def test_a_retry_after_a_compensated_confirmation_reserves_the_car_again(db_sess
     assert get_stock_item_or_404(db_session, dealership.id, item.id).reservation_state == ReservationState.NONE
 
 
-def test_two_compensated_failures_in_a_row_leave_the_car_free(db_session, engine):
-    """Each retry makes a new reservation, so each compensation must release
-    its own: one release key per contract would be refused on the second
-    failure, leaving the car reserved by a contract that is still pending."""
+def test_two_failed_confirmations_in_a_row_leave_the_car_with_its_contract(db_session, engine):
+    """KAN-1588 (ADR-420): a pending contract holds its car, so a confirmation that fails gives
+    nothing back, however often it is tried; the reservation stays the one of its creation."""
 
     from unittest.mock import patch
 
@@ -715,10 +718,10 @@ def test_two_compensated_failures_in_a_row_leave_the_car_free(db_session, engine
         db_session.rollback()
         db_session.expire_all()
         refreshed_item = get_stock_item_or_404(db_session, dealership.id, item.id)
-        assert refreshed_item.reservation_state == ReservationState.NONE
-        assert refreshed_item.reserved_by_contract_id is None
         contract = db_session.get(type(contract), contract.id)
         assert contract.status == ContractStatus.PENDING
+        assert refreshed_item.reserved_by_contract_id == contract.id
+        assert refreshed_item.active_reservation_id == contract.reservation_id
 
     confirmed = confirm_contract(db_session, contract=contract, group_id=group_id, actor_id=uuid.uuid4(), session_factory=factory)
     db_session.expire_all()

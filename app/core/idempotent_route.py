@@ -43,9 +43,9 @@ duplicate is that context's promise, not this module's.
 Client keys and the server's own keys share one table — its key is
 ``(idempotency_key, tenant_id)`` — so a client key shaped like an internal
 one is refused with the standard 422 validation body (KAN-264, Anto
-2026-10-12): sent as ``Idempotency-Key: sales.contract.confirm:<id>`` on any
-POST, it would otherwise take the key Sales confirms that contract under and
-block the confirmation with a 409. The shape is ``RESERVED_KEY_PATTERN``:
+2026-10-12): sent as ``Idempotency-Key: sales.contract.reserve:<contract
+id>:<car id>`` on any POST, it would otherwise take the key Sales reserves
+that contract's car under and block the reservation with a 409. The shape is ``RESERVED_KEY_PATTERN``:
 one of the thirteen context names, a dot, an action (dotted segments of
 lowercase letters, digits, ``_`` and ``-``), a colon. A key that merely
 contains a dot or a colon (``abc:def``, ``my.key``) is the client's. Every
@@ -129,7 +129,7 @@ RESERVED_KEY_CONTEXTS = (
     "compliance",
 )
 # KAN-264 — the shape of every key the server writes itself, e.g.
-# `sales.contract.confirm:<contract id>` or
+# `sales.contract.reserve:<contract id>:<car id>` or
 # `inventory.reservation_sweep:<reservation id>`: `<context>.<action>:` and
 # then anything. A client's Idempotency-Key of this shape is refused (422).
 _ACTION_SEGMENT = r"[a-z][a-z0-9_-]*"

@@ -163,13 +163,19 @@ def update_contract(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     # KAN-657: a new buyer's attach lock comes before the contract's row lock.
     lock_contact_for_attach(db, body.contact_id)
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     check_version(contract.version, if_match, entity_name="SalesContract")
     contract = contract_service.update_contract(
-        db, contract=contract, group_id=principal.group_id, data=body, actor_id=principal.user_id
+        db,
+        contract=contract,
+        group_id=principal.group_id,
+        data=body,
+        actor_id=principal.user_id,
+        session_factory=session_factory,
     )
     return _contract_read(contract)
 

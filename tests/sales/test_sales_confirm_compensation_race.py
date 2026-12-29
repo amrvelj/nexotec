@@ -1,10 +1,10 @@
-"""KAN-192: two confirmations of one contract. The first fails its own
-commit, ends its transaction (which releases the contract's row lock) and
-then compensates; the second takes the lock in that gap, is handed the same
-reservation (reserve_for_contract is idempotent by item and contract) and
-commits CONFIRMED with it. The first one's compensation must not then
-release it: a confirmed contract on a car that is no longer reserved is the
-double sale ADR-054's reservation axis exists to prevent.
+"""KAN-192, KAN-1588: two requests of one contract at once. A pending contract's change of car
+reserves the new car, fails its own commit, ends its transaction (which releases the contract's row
+lock) and then gives the car back; the second request takes the lock in that gap, is handed the same
+reservation (reserve_for_contract is idempotent by item and contract) and commits with it. The first
+one's compensation must not then release it: a contract on a car that is no longer reserved is the
+double sale ADR-054's reservation axis exists to prevent. And a confirmation Stock refuses answers at
+once, whoever waits for the contract.
 
 Row-lock interleaving needs Postgres; SQLite has no row locks.
 """
@@ -19,12 +19,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-import app.sales.services.contract as contract_module
-import app.sales.services.contract_compensation as compensation_module
+import app.sales.services.contract_reservation as reservation_module
 from app.core.errors import ConflictError
 from app.inventory.models.stock_item import ReservationState, StockItem
+from app.inventory.public import release
 from app.sales.models.contract import ContractStatus, SalesContract
-from app.sales.services.contract import confirm_contract, get_contract_or_404
+from app.sales.schemas.contract import ContractUpdate
+from app.sales.services.contract import confirm_contract, get_contract_or_404, update_contract
 from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import (
     _contact_born_contract,
@@ -60,79 +61,126 @@ def _blocked_on_a_lock_or_done(engine, other: threading.Thread, timeout: float =
     return "timeout"
 
 
-def test_a_failed_confirmations_compensation_never_releases_what_a_concurrent_one_committed(db_session, engine):
-    dealership = _dealership(db_session)
-    group_id = uuid.uuid4()
-    item = _stock_item(db_session, dealership.id, with_option=False)
-    contract = _edit(
-        db_session, _contact_born_contract(db_session, dealership.id, group_id),
-        vehicle_source="stock", stock_item_id=item.id, vehicle_label=item.vehicle_label,
-    )
-    contract_id, item_id = contract.id, item.id
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+class _Change:
+    """A pending contract without a car, and two requests that both give it this one."""
 
-    def session_factory():
-        return factory()
+    def __init__(self, db_session, engine):
+        self.dealership_id, self.group_id = _dealership(db_session).id, uuid.uuid4()
+        item = _stock_item(db_session, self.dealership_id, with_option=False)
+        self.item_id, self.label = item.id, item.vehicle_label
+        self.contract_id = _contact_born_contract(db_session, self.dealership_id, self.group_id).id
+        self.factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+        self.answer: dict[str, object] = {}
+        self.second_holds_the_lock = threading.Event()
+        self.second = threading.Thread(target=self._second)
 
-    second: dict[str, object] = {}
+    def name_the_car(self, session, session_factory, *, locked=lambda: None) -> SalesContract:
+        held = get_contract_or_404(session, self.dealership_id, self.contract_id, for_update=True)
+        locked()
+        return update_contract(
+            session, contract=held, group_id=self.group_id, actor_id=uuid.uuid4(), session_factory=session_factory,
+            data=ContractUpdate(vehicle_source="stock", stock_item_id=self.item_id, vehicle_label=self.label),
+        )
 
-    def second_confirmation() -> None:
-        session = factory()
+    def _second(self) -> None:
+        session = self.factory()
         try:
-            held = get_contract_or_404(session, dealership.id, contract_id, for_update=True)
-            second["status"] = confirm_contract(
-                session, contract=held, group_id=group_id, actor_id=uuid.uuid4(), session_factory=session_factory,
+            self.answer["status"] = self.name_the_car(
+                session, lambda: self.factory(), locked=self.second_holds_the_lock.set
             ).status
         except BaseException as exc:  # noqa: BLE001 — asserted below, never swallowed
-            second["error"] = exc
+            self.answer["error"] = exc
         finally:
             session.close()
 
-    other = threading.Thread(target=second_confirmation)
+    def is_reserved_for_the_contract(self, db_session) -> None:
+        assert not self.second.is_alive()
+        assert "error" not in self.answer, self.answer.get("error")
+        assert self.answer["status"] == ContractStatus.PENDING
+        db_session.expire_all()
+        contract = db_session.get(SalesContract, self.contract_id)
+        car = db_session.get(StockItem, self.item_id)
+        assert contract.stock_item_id == self.item_id and contract.reservation_id is not None
+        assert car.reservation_state == ReservationState.RESERVED
+        assert car.reserved_by_contract_id == self.contract_id
+        assert car.active_reservation_id == contract.reservation_id
+
+
+def test_a_failed_change_never_gives_back_the_car_a_concurrent_one_committed(db_session, engine):
+    change = _Change(db_session, engine)
     seen: list[str] = []
-
-    real_upsert = contract_module.upsert_deal_projection
-    real_release = compensation_module.release
-
-    def upsert_failing_the_first_commit(*args, **kwargs):
-        if other.ident is None:  # only the first confirmation, before the second exists
-            raise RuntimeError("the first confirmation's commit fails")
-        return real_upsert(*args, **kwargs)
+    real_release = reservation_module.release
 
     def release_after_letting_the_second_run(*args, **kwargs):
-        if other.ident is None:
-            other.start()
-            seen.append(_blocked_on_a_lock_or_done(engine, other))
+        if change.second.ident is None:
+            change.second.start()
+            seen.append(_blocked_on_a_lock_or_done(engine, change.second))
         return real_release(*args, **kwargs)
 
-    first = factory()
+    first = change.factory()
     try:
         with (
-            patch.object(contract_module, "upsert_deal_projection", side_effect=upsert_failing_the_first_commit),
-            patch.object(compensation_module, "release", side_effect=release_after_letting_the_second_run),
+            patch.object(first, "commit", side_effect=RuntimeError("the first change's commit fails")),
+            patch.object(reservation_module, "release", side_effect=release_after_letting_the_second_run),
         ):
-            held = get_contract_or_404(first, dealership.id, contract_id, for_update=True)
-            with pytest.raises(RuntimeError):
-                confirm_contract(
-                    first, contract=held, group_id=group_id, actor_id=uuid.uuid4(), session_factory=session_factory,
-                )
-            other.join(LOCK_WAIT_SECONDS)
+            with pytest.raises(RuntimeError, match="the first change's commit fails"):
+                change.name_the_car(first, lambda: change.factory())
+            change.second.join(LOCK_WAIT_SECONDS)
     finally:
         first.close()
 
-    assert not other.is_alive()
-    assert "error" not in second, second.get("error")
-    assert second["status"] == ContractStatus.CONFIRMED
-    db_session.expire_all()
-    signed = db_session.get(SalesContract, contract_id)
-    car = db_session.get(StockItem, item_id)
-    assert signed.status == ContractStatus.CONFIRMED and signed.reservation_id is not None
-    # The contract is confirmed only with its car reserved — by it.
-    assert car.reservation_state == ReservationState.RESERVED
-    assert car.active_reservation_id == signed.reservation_id
-    # The second confirmation waited on the contract's lock, held by the
-    # compensation, instead of committing in between.
+    change.is_reserved_for_the_contract(db_session)
+    # The second change waited on the contract's lock, held by the compensation, instead of
+    # committing in between.
     assert seen == ["blocked"]
+
+
+def test_a_change_queued_behind_a_failing_one_commits_and_the_compensation_undoes_nothing(db_session, engine):
+    """The likelier order: the second change already waits on the contract's row lock when the first
+    one fails its commit. The first one's rollback hands the lock to the second, which is given the
+    same reservation and commits with it. The compensation then waits for the lock, finds that the
+    contract names the car and releases nothing."""
+
+    change = _Change(db_session, engine)
+    first_sessions: list[object] = []
+    seen: list[str] = []
+    released: list[object] = []
+    real_release = reservation_module.release
+
+    def first_session_factory():
+        # The first change's sessions: its reservation, then the compensation's guard. The guard
+        # waits until the second change holds the contract's lock, so the order the test is about
+        # never depends on which waiter Postgres wakes first.
+        first_sessions.append(None)
+        if len(first_sessions) >= 2:
+            assert change.second_holds_the_lock.wait(LOCK_WAIT_SECONDS), "the second never took the contract's lock"
+        return change.factory()
+
+    def commit_failing_once_the_second_waits():
+        change.second.start()
+        seen.append(_blocked_on_a_lock_or_done(engine, change.second))
+        raise RuntimeError("the first change's commit fails")
+
+    def recording_release(*args, **kwargs):
+        released.append(kwargs.get("reservation_id"))
+        return real_release(*args, **kwargs)
+
+    first = change.factory()
+    try:
+        with (
+            patch.object(first, "commit", side_effect=commit_failing_once_the_second_waits),
+            patch.object(reservation_module, "release", side_effect=recording_release),
+        ):
+            with pytest.raises(RuntimeError, match="the first change's commit fails"):
+                change.name_the_car(first, first_session_factory)
+            change.second.join(LOCK_WAIT_SECONDS)
+    finally:
+        change.second_holds_the_lock.set()
+        first.close()
+
+    assert seen == ["blocked"]  # the second change was queued on the lock before the first failed
+    assert released == []  # the compensation found the contract on this car and undid nothing
+    change.is_reserved_for_the_contract(db_session)
 
 
 def _stock_contract(db_session):
@@ -144,96 +192,6 @@ def _stock_contract(db_session):
         vehicle_source="stock", stock_item_id=item.id, vehicle_label=item.vehicle_label,
     )
     return dealership.id, group_id, contract, item.id
-
-
-def test_a_confirmation_queued_behind_a_failing_one_commits_and_the_compensation_undoes_nothing(db_session, engine):
-    """The likelier order: the second confirmation is already waiting on the
-    contract's row lock when the first one fails its commit. The first one's
-    rollback hands the lock to the second, which is given the same
-    reservation (reserve_for_contract is idempotent by item and contract)
-    and commits CONFIRMED with it. The compensation then waits for the lock,
-    finds the contract signed and releases nothing; without that check it
-    released the reservation the signed contract points at."""
-
-    dealership_id, group_id, contract, item_id = _stock_contract(db_session)
-    contract_id = contract.id
-    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
-    second_holds_the_lock = threading.Event()
-    first_sessions: list[object] = []
-
-    def session_factory():
-        return factory()
-
-    def first_session_factory():
-        # The first confirmation's sessions: its reservation, then the
-        # compensation's guard. The guard waits until the second
-        # confirmation holds the contract's lock, so the order the test is
-        # about never depends on which waiter Postgres wakes first.
-        first_sessions.append(None)
-        if len(first_sessions) >= 2:
-            assert second_holds_the_lock.wait(LOCK_WAIT_SECONDS), "the second confirmation never took the contract's lock"
-        return factory()
-
-    second: dict[str, object] = {}
-
-    def second_confirmation() -> None:
-        session = factory()
-        try:
-            held = get_contract_or_404(session, dealership_id, contract_id, for_update=True)
-            second_holds_the_lock.set()
-            second["contract"] = confirm_contract(
-                session, contract=held, group_id=group_id, actor_id=uuid.uuid4(), session_factory=session_factory,
-            )
-        except BaseException as exc:  # noqa: BLE001 — asserted below, never swallowed
-            second["error"] = exc
-        finally:
-            session.close()
-
-    other = threading.Thread(target=second_confirmation)
-    seen: list[str] = []
-    released: list[object] = []
-    real_upsert = contract_module.upsert_deal_projection
-    real_release = compensation_module.release
-
-    def upsert_failing_once_the_second_waits(*args, **kwargs):
-        if other.ident is None:
-            other.start()
-            seen.append(_blocked_on_a_lock_or_done(engine, other))
-            raise RuntimeError("the first confirmation's commit fails")
-        return real_upsert(*args, **kwargs)
-
-    def recording_release(*args, **kwargs):
-        released.append(kwargs.get("reservation_id"))
-        return real_release(*args, **kwargs)
-
-    first = factory()
-    try:
-        with (
-            patch.object(contract_module, "upsert_deal_projection", side_effect=upsert_failing_once_the_second_waits),
-            patch.object(compensation_module, "release", side_effect=recording_release),
-        ):
-            held = get_contract_or_404(first, dealership_id, contract_id, for_update=True)
-            with pytest.raises(RuntimeError):
-                confirm_contract(
-                    first, contract=held, group_id=group_id, actor_id=uuid.uuid4(),
-                    session_factory=first_session_factory,
-                )
-            other.join(LOCK_WAIT_SECONDS)
-    finally:
-        second_holds_the_lock.set()
-        first.close()
-
-    assert seen == ["blocked"]  # the second confirmation was queued on the lock before the first failed
-    assert not other.is_alive()
-    assert "error" not in second, second.get("error")
-    assert released == []  # the compensation found the contract signed and undid nothing
-
-    db_session.expire_all()
-    signed = db_session.get(SalesContract, contract_id)
-    car = db_session.get(StockItem, item_id)
-    assert signed.status == ContractStatus.CONFIRMED and signed.reservation_id is not None
-    assert car.reservation_state == ReservationState.RESERVED
-    assert car.active_reservation_id == signed.reservation_id
 
 
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine")
@@ -254,7 +212,7 @@ def test_a_refused_reservation_through_the_route_answers_at_once(client, db_sess
     def confirm() -> None:
         result["response"] = client.post(f"/v1/sales/contracts/{contract.id}/confirm", headers=headers)
 
-    with patch.object(contract_module, "reserve_for_contract", side_effect=refused):
+    with patch.object(reservation_module, "reserve_for_contract", side_effect=refused):
         sender = threading.Thread(target=confirm, daemon=True)
         sender.start()
         sender.join(LOCK_WAIT_SECONDS)
@@ -280,6 +238,9 @@ def test_two_confirmations_of_a_car_held_elsewhere_are_both_refused_promptly(cli
     from tests.sales.test_sales_lifecycle_reservation import _session_factory
 
     dealership_id, group_id, contract, item_id = _stock_contract(db_session)
+    # The first contract lost its hold and another one took the car (KAN-1588: neither can happen
+    # through Sales, whose contracts hold their car from their creation on).
+    release(db_session, tenant_id=dealership_id, reservation_id=contract.reservation_id, idempotency_key="lost")
     holder = _edit(
         db_session, _contact_born_contract(db_session, dealership_id, group_id),
         vehicle_source="stock", stock_item_id=item_id, vehicle_label="VW Golf GTI",
@@ -296,7 +257,7 @@ def test_two_confirmations_of_a_car_held_elsewhere_are_both_refused_promptly(cli
 
     second = threading.Thread(target=confirm, args=("second",), daemon=True)
     seen: list[str] = []
-    real_reserve = contract_module.reserve_for_contract
+    real_reserve = reservation_module.reserve_for_contract
 
     def reserve_once_the_second_is_queued(*args, **kwargs):
         if second.ident is None:
@@ -304,7 +265,7 @@ def test_two_confirmations_of_a_car_held_elsewhere_are_both_refused_promptly(cli
             seen.append(_blocked_on_a_lock_or_done(engine, second))
         return real_reserve(*args, **kwargs)
 
-    with patch.object(contract_module, "reserve_for_contract", side_effect=reserve_once_the_second_is_queued):
+    with patch.object(reservation_module, "reserve_for_contract", side_effect=reserve_once_the_second_is_queued):
         first = threading.Thread(target=confirm, args=("first",), daemon=True)
         first.start()
         first.join(LOCK_WAIT_SECONDS)

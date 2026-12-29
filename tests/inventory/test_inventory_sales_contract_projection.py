@@ -267,6 +267,31 @@ def test_a_lost_invoice_request_is_reported(db_session, engine):
     assert _findings(db_session).get(_DIFFERS) == {_row(db_session, contract.id).id}
 
 
+def test_a_lost_change_of_car_is_reported(db_session):
+    """KAN-1588: Stock's sweep frees a car no open contract names, so a copy that names another car than
+    the contract is a finding; one that does not know the car yet is not."""
+
+    tenant_id = uuid.uuid4()
+    contract = _contract_for(db_session, tenant_id, _item(db_session, tenant_id))
+    feed_projection(db_session)
+    _age(db_session, contract.id)
+    assert _DIFFERS not in _findings(db_session)
+    row_id = _row(db_session, contract.id).id
+
+    def copy_says(*, known: bool, stock_item_id: uuid.UUID | None) -> None:
+        db_session.execute(
+            update(InventorySalesContract)
+            .where(InventorySalesContract.id == row_id)
+            .values(named_stock_item_known=known, named_stock_item_id=stock_item_id)
+        )
+        db_session.commit()
+
+    copy_says(known=True, stock_item_id=_item(db_session, tenant_id).id)
+    assert _findings(db_session).get(_DIFFERS) == {row_id}
+    copy_says(known=False, stock_item_id=None)
+    assert _DIFFERS not in _findings(db_session)
+
+
 def test_a_contract_the_projection_never_received_is_reported(db_session, engine):
     tenant_id = uuid.uuid4()
     contract = _confirmed(db_session, engine, tenant_id, _item(db_session, tenant_id))

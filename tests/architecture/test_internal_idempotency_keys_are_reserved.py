@@ -167,11 +167,10 @@ def test_every_internal_key_has_the_reserved_shape():
             literal_prefixes.append(prefix)
 
     assert refused == [], "\n".join(refused)
-    # Not vacuous: the internal keys known when KAN-264 was built are seen.
+    # Not vacuous: Sales' and Stock's own keys are seen.
     assert {
-        "sales.contract.confirm:",
-        "sales.contract.confirm-compensate:",
-        "sales.contract.cancel:",
+        "sales.contract.reserve:",
+        "sales.contract.release:",
         "inventory.reservation_sweep:",
     } <= set(literal_prefixes)
 

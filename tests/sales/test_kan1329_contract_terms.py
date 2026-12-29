@@ -219,6 +219,8 @@ def test_a_switched_off_fixed_text_refuses_the_print_and_the_signing(client, db_
     """Always on the contract (Anto, 2026-12-22): never a Kaufvertrag without it, silently."""
 
     contract, headers, dealership = _pending(db_session)
+    held = contract.reservation_id
+    assert held is not None  # since its creation (KAN-1588), and a refusal does not take the car away
     off = _own_text(
         db_session, dealership, code=f"contract.{slot.value}.standard", slot=slot, body="x", active=False,
     )
@@ -231,7 +233,7 @@ def test_a_switched_off_fixed_text_refuses_the_print_and_the_signing(client, db_
         assert response.json()["error"]["details"] == {"reason": "contract_text_missing", "slot": slot.value}
     db_session.expire_all()
     stored = db_session.get(SalesContract, contract.id)
-    assert (stored.status.value, stored.reservation_id) == ("pending", None)
+    assert (stored.status.value, stored.reservation_id) == ("pending", held)
     assert _versions(db_session) == written
 
     db_session.delete(db_session.get(StandardText, off.id))
@@ -336,8 +338,9 @@ def test_a_contract_signed_before_the_texts_prints_none(client, db_session):
     assert _terms(client, old, headers) == {}
 
 
-def test_a_text_that_cannot_print_refuses_the_signing_before_anything_is_reserved(client, db_session):
+def test_a_text_that_cannot_print_refuses_the_signing_and_the_contract_keeps_its_car(client, db_session):
     contract, headers, dealership = _pending(db_session)
+    held = contract.reservation_id
     db_session.execute(update(SalesContract).where(SalesContract.id == contract.id).values(owner_label=None))
     db_session.commit()
     _own_text(
@@ -348,7 +351,8 @@ def test_a_text_that_cannot_print_refuses_the_signing_before_anything_is_reserve
     assert refused.status_code == 422, refused.text
     assert refused.json()["error"]["details"]["reason"] == "standard_text_placeholder_unresolved"
     db_session.expire_all()
-    assert db_session.get(SalesContract, contract.id).reservation_id is None
+    stored = db_session.get(SalesContract, contract.id)
+    assert held is not None and (stored.status.value, stored.reservation_id) == ("pending", held)
 
 
 # --- the list -------------------------------------------------------------------------
