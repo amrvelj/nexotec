@@ -58,7 +58,7 @@ def readyz(db: Session = Depends(get_db)) -> JSONResponse:
     # can name the host, port, database and user; it goes to the log only, never into the answer.
     try:
         db.execute(text("SELECT 1"))
-    except Exception:  # noqa: BLE001 — any DB failure means not ready, whatever the driver raises
+    except Exception:  # any DB failure means not ready, whatever the driver raises
         logger.exception("readiness check failed: the database did not answer")
         return JSONResponse(status_code=503, content={"status": "not_ready"})
     return JSONResponse(status_code=200, content={"status": "ready"})
