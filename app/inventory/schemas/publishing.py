@@ -17,7 +17,9 @@ class BlockingCondition(CamelModel):
     # KAN-225: a stable code the SPA renders in the dealer's words, when the
     # refusal is not a marketplace field (the website's publishing-profile
     # items, `publishingValidation.<code>`; `message` then carries only the
-    # location's name, if any).
+    # location's name, if any), or when one field has more than one reason
+    # (KAN-1665: «Aufbau» with `body_style_not_worded`, a body the channel
+    # cannot word).
     code: str | None = None
 
 
