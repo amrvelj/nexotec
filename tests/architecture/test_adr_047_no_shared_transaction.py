@@ -411,6 +411,8 @@ _READS = {
     "app.integration.public.resolve_adapter",
     # KAN-925: whether a marketplace refuses a vehicle kind; a constant table, no session.
     "app.integration.public.marketplace_refuses_vehicle_kind",
+    # KAN-1665: whether a marketplace's file has a word for a body code; a constant table, no session.
+    "app.integration.public.marketplace_lacks_body_style_word",
     # KAN-42: the identification waterfall asks whether VIN decode is entitled.
     "app.integration.public.vin_decode_granted",
     # KAN-552: the valuation's provider quote asks whether the `bewertung` option is granted; a SELECT only.
