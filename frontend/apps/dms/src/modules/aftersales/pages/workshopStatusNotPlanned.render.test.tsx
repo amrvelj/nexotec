@@ -92,7 +92,7 @@ function renderOrder(search = '') {
 afterEach(() => window.localStorage.clear())
 
 describe('the workshop order list: «Nicht eingeplant» (KAN-950)', () => {
-  it('reads «Nicht eingeplant» in grey like «Geplant»; a cancelled order whose car never came has no workshop badge', async () => {
+  it('reads «Nicht eingeplant» in grey like «Eingeplant»; a cancelled order whose car never came has no workshop badge', async () => {
     installList()
     renderWithProviders(<ServiceOrdersListPage />, { route: '/aftersales' })
     await screen.findByText('WA-2026-0406')
@@ -141,8 +141,13 @@ describe('the workshop order page: «Nicht eingeplant» (KAN-950)', () => {
     installOrder(order({ state: 'cancelled', workshopStatus: null }))
     renderOrder()
     expect((await screen.findAllByText(t('serviceOrder.state.cancelled'))).length).toBeGreaterThan(0)
-    // The two statuses of a car that is not here; «Fahrzeug ist da» is also the page's own action.
-    for (const status of ['not_planned', 'planned']) expect(screen.queryByText(t(`serviceOrder.workshopStatus.${status}`)), status).toBeNull()
+    // The two statuses of a car that is not here; «Fahrzeug ist da» is also the page's own action. The
+    // progress line's step «Eingeplant» is the same word as the status (KAN-1901): it is no badge.
+    const progress = screen.getByRole('list', { name: t('serviceOrderPage.progress.label') })
+    for (const status of ['not_planned', 'planned']) {
+      const outsideTheLine = screen.queryAllByText(t(`serviceOrder.workshopStatus.${status}`)).filter((el) => !progress.contains(el))
+      expect(outsideTheLine, status).toEqual([])
+    }
   })
 
   it('the planning tab says of a group without a booking that no work is planned for it', async () => {
