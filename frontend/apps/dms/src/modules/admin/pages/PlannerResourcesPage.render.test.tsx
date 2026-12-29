@@ -55,6 +55,8 @@ const resource = (id: string, extra: Record<string, unknown>) => ({
   technicianTypeId: null,
   qualificationIds: [],
   workingHours: [],
+  workingHoursValidFrom: null,
+  workingHoursNextFrom: null,
   isActive: true,
   sortOrder: 0,
   version: 1,
@@ -70,6 +72,7 @@ const RESOURCES = [
     technicianTypeId: 'tt-2',
     qualificationIds: ['q-1'],
     workingHours: [{ weekday: 1, startsAt: '07:30:00', endsAt: '12:00:00', secondStartsAt: '13:00:00', secondEndsAt: '17:00:00' }],
+    workingHoursValidFrom: '2026-01-01',
     version: 3,
   }),
   resource('r-2', { userId: 'user-8', userLabel: 'Marco Rossi', personActsHere: false }),
@@ -131,6 +134,7 @@ function install(options: { canWrite?: boolean; extra?: FakeRoute[] } = {}) {
         activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
         memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
         entitlements: ALL_ENTITLEMENTS,
+        isActiveDealershipManager: canWrite,
         // An aftersales role reads the row; only the manager writes it.
         writableCapabilities: canWrite
           ? ALL_GATED_CAPABILITIES
@@ -376,47 +380,56 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     })
   })
 
-  it('replaces a person’s working week as a PUT with If-Match, a second interval included', async () => {
-    const backend = install({
-      extra: [{ method: 'PUT', match: new RegExp(`${PLANNING}/resources/r-1/working-hours$`), handler: () => RESOURCES[0] }],
-    })
-    render()
-    const hauptsitz = await resourcesAt('Hauptsitz')
-    const lea = within(hauptsitz).getByRole('row', { name: (n) => n.includes('Lea Meier') })
-    await userEvent.click(within(lea).getByRole('button', { name: i18n.t('plannerResources.hours.openNamed', { name: 'Lea Meier' }) }))
-    const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Lea Meier' }) })
-    const tuesday = i18n.t('locations.hours.weekdays.2')
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: tuesday }))
-    const end = within(dialog).getByLabelText(`${tuesday} ${i18n.t('plannerResources.hours.endsAt')}`)
-    await userEvent.clear(end)
-    await userEvent.type(end, '12:00')
-    await userEvent.type(within(dialog).getByLabelText(`${tuesday} ${i18n.t('plannerResources.hours.secondStartsAt')}`), '13:00')
-    await userEvent.type(within(dialog).getByLabelText(`${tuesday} ${i18n.t('plannerResources.hours.secondEndsAt')}`), '16:30')
-    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
-    await waitFor(() => expect(calls(backend, 'PUT', /\/working-hours$/)).toHaveLength(1))
-    const put = calls(backend, 'PUT', /\/working-hours$/)[0]
-    expect(put.headers.get('If-Match')).toBe('3')
-    expect(put.body).toEqual({
-      days: [
-        { weekday: 1, startsAt: '07:30', endsAt: '12:00', secondStartsAt: '13:00', secondEndsAt: '17:00' },
-        { weekday: 2, startsAt: '07:30', endsAt: '12:00', secondStartsAt: '13:00', secondEndsAt: '16:30' },
-      ],
-    })
-  })
-
-  it('names a day whose times cannot be true and sends nothing', async () => {
-    const backend = install()
+  // KAN-1872 (ADR-522): the hours are entered in the person's working patterns.
+  it('shows a person’s hours without inputs, also to the manager', async () => {
+    install()
     render()
     const hauptsitz = await resourcesAt('Hauptsitz')
     await userEvent.click(
       within(hauptsitz).getByRole('button', { name: i18n.t('plannerResources.hours.openNamed', { name: 'Lea Meier' }) }),
     )
     const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Lea Meier' }) })
-    const monday = i18n.t('locations.hours.weekdays.1')
-    await userEvent.clear(within(dialog).getByLabelText(`${monday} ${i18n.t('plannerResources.hours.secondEndsAt')}`))
-    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
-    expect(await within(dialog).findByText(i18n.t('plannerResources.hours.invalid', { day: monday }))).toBeInTheDocument()
-    expect(calls(backend, 'PUT', /\/working-hours$/)).toEqual([])
+    const monday = within(dialog).getByRole('row', { name: (n) => n.startsWith(i18n.t('locations.hours.weekdays.1')) })
+    expect(monday).toHaveTextContent('07:3012:0013:0017:00')
+    expect(within(dialog).queryByRole('textbox')).toBeNull()
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+    expect(within(dialog).getByText('Die Arbeitszeiten dieser Woche.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Arbeitszeit beim Benutzer öffnen' })).toHaveAttribute(
+      'href',
+      '/administration/business/users/user-9?tab=worktime',
+    )
+  })
+
+  it('says from which day hours apply that have not started, or replace the ones of today', async () => {
+    const rows = RESOURCES.map((r) => (r.kind === 'person' ? { ...r, workingHoursNextFrom: '2027-01-11' } : r))
+    install({ extra: [{ method: 'GET', match: new RegExp(`${PLANNING}/resources(\\?|$)`), handler: () => ({ items: rows }) }] })
+    render()
+    const hauptsitz = await resourcesAt('Hauptsitz')
+    const open = (name: string) => within(hauptsitz).getByRole('button', { name: i18n.t('plannerResources.hours.openNamed', { name }) })
+    expect(open('Marco Rossi')).toHaveTextContent('Ab 11.01.2027')
+    await userEvent.click(open('Marco Rossi'))
+    const marco = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Marco Rossi' }) })
+    expect(within(marco).getByText('Heute gilt noch keine Arbeitszeit. Die erste beginnt am 11.01.2027.')).toBeInTheDocument()
+    expect(within(marco).queryByRole('table')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(open('Lea Meier'))
+    const lea = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Lea Meier' }) })
+    expect(within(lea).getByText('Die Arbeitszeiten dieser Woche. Ab 11.01.2027 gilt eine neue Arbeitszeit.')).toBeInTheDocument()
+  })
+
+  it('tells a person who does not work from one whose hours are not entered', async () => {
+    const rows = RESOURCES.map((r) => (r.id === 'r-1' ? { ...r, workingHours: [], workingHoursValidFrom: '2026-01-01' } : r))
+    install({ extra: [{ method: 'GET', match: new RegExp(`${PLANNING}/resources(\\?|$)`), handler: () => ({ items: rows }) }] })
+    render()
+    const hauptsitz = await resourcesAt('Hauptsitz')
+    const row = (name: string) => within(hauptsitz).getByRole('row', { name: (n) => n.includes(name) })
+    expect(row('Marco Rossi')).toHaveTextContent(i18n.t('plannerResources.hours.notEntered'))
+    expect(row('Lea Meier')).toHaveTextContent(i18n.t('plannerResources.hours.days', { count: 0 }))
+    await userEvent.click(within(row('Lea Meier')).getByRole('button', { name: i18n.t('plannerResources.hours.openNamed', { name: 'Lea Meier' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Lea Meier' }) })
+    expect(within(dialog).getAllByText(i18n.t('plannerResources.hours.off'))).toHaveLength(7)
   })
 
   it('marks a person who no longer works in the Betrieb, groups by location and filters one', async () => {
@@ -529,6 +542,8 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(within(dialog).getByText('07:30')).toBeInTheDocument()
     expect(within(dialog).queryByRole('textbox')).toBeNull()
     expect(within(dialog).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+    // The user's page is Verwaltung's: whoever may not open it gets no link.
+    expect(within(dialog).queryByRole('link')).toBeNull()
     // The candidates are read under the write row: a reader never asks.
     expect(calls(backend, 'GET', /\/person-candidates$/)).toEqual([])
   })

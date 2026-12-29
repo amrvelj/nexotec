@@ -99,6 +99,7 @@
     "action": "Reimposta"
   },
   "rowMenu": {
+    "open": "Apri",
     "edit": "Modifica",
     "resendInvitation": "Reinvia l'invito",
     "resendInvitationDisabled": "Solo per un utente che non ha ancora accettato l'invito",
@@ -235,5 +236,16 @@
     "notYours": "Non è Betriebs-Admin di questa azienda: non può modificarne l'accesso.",
     "failed": "Non è stato possibile modificare l'accesso. Riprovi.",
     "targetMissing": "Scelga l'azienda a cui concedere l'accesso."
+  },
+  "detail": {
+    "tabs": {
+      "access": "Accesso",
+      "workingTime": "Orario di lavoro"
+    },
+    "superior": "Superiore: {{name}}",
+    "elsewhere": "L'account utente è gestito in un'altra azienda. Qui vede l'orario di lavoro in questa azienda.",
+    "notFound": "Questo utente non esiste in questa azienda.",
+    "loadError": "Non è stato possibile caricare l'utente.",
+    "contact": "Contatto"
   }
 }

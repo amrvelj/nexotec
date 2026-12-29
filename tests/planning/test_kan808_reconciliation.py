@@ -4,19 +4,23 @@ location or user names nothing, a row of a Betrieb that does not exist, an
 active person whose user was deactivated and an actor naming no user are
 each reported, never repaired."""
 
+import datetime as dt
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.reconciliation import ReconciliationAlarm
 from app.planning import reconciliation
+from app.planning.models.person_hours import PersonHours
 from app.planning.models.resource import Resource
 from app.planning.services import lists, resources
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import Location
+from app.worktime.models.person import WorktimePerson
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
+from tests.planning_support import LONG_AGO, give_hours
 
 
 @pytest.fixture()
@@ -84,3 +88,65 @@ def test_an_actor_naming_no_user_is_reported(db_session, planned):
     db_session.get(Resource, workplace_id).updated_by = uuid.uuid4()
     db_session.commit()
     assert _findings(db_session) == {("planning_resource.updated_by -> user.id", workplace_id)}
+
+
+# --- the copy of the working hours (KAN-1872) -------------------------------------------------------
+
+_DIFFERS = "planning_person_hours differs from worktime's patterns"
+_MISSING = "person resource without the working hours worktime knows"
+
+
+@pytest.fixture()
+def with_hours(db_session, planned):
+    """The person's hours, entered in worktime two hours ago and taken over by planning."""
+
+    dealership_id, _, person_id, colleague = planned
+    give_hours(db_session, dealership_id, colleague, LONG_AGO)
+    _changed(db_session, hours_ago=2)
+    return person_id, db_session.scalar(select(PersonHours.id))
+
+
+def _changed(db, *, hours_ago: float, **values) -> None:
+    moment = dt.datetime.now(dt.UTC) - dt.timedelta(hours=hours_ago)
+    db.execute(update(WorktimePerson).values(updated_at=moment, **values))
+    db.commit()
+
+
+def test_a_copy_like_the_owners_is_no_finding(db_session, with_hours):
+    assert reconciliation.run(db_session).orphans_found == 0
+
+
+@pytest.mark.parametrize("damage", [{"patterns": []}, {"source_version": 7}])
+def test_a_copy_unlike_the_owners_is_reported(db_session, with_hours, damage):
+    _, copy_id = with_hours
+    db_session.execute(update(PersonHours).values(**damage))
+    db_session.commit()
+    assert _findings(db_session) == {(_DIFFERS, copy_id)}
+
+
+def test_a_change_not_delivered_is_reported_after_an_hour(db_session, with_hours):
+    _, copy_id = with_hours
+    _changed(db_session, hours_ago=0.5, version=2)
+    assert reconciliation.run(db_session).orphans_found == 0
+    _changed(db_session, hours_ago=1.5)
+    assert _findings(db_session) == {(_DIFFERS, copy_id)}
+
+
+def test_a_copy_the_owner_knows_nothing_of_is_reported(db_session, planned):
+    dealership_id, _, _, colleague = planned
+    copy = PersonHours(tenant_id=dealership_id, user_id=colleague, source_version=1, patterns=[])
+    db_session.add(copy)
+    db_session.commit()
+    assert _findings(db_session) == {(_DIFFERS, copy.id)}
+
+
+def test_a_planner_person_whose_hours_never_arrived_is_reported(db_session, with_hours):
+    """No copy, so no copy's row to report: the finding is the person's resource."""
+
+    person_id, copy_id = with_hours
+    db_session.delete(db_session.get(PersonHours, copy_id))
+    db_session.commit()
+    _changed(db_session, hours_ago=0.5)
+    assert reconciliation.run(db_session).orphans_found == 0
+    _changed(db_session, hours_ago=1.5)
+    assert _findings(db_session) == {(_MISSING, person_id)}

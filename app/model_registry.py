@@ -101,7 +101,8 @@ from app.parts.models.stock import StockMovement as PartsStockMovement
 from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
-from app.planning.models.resource import Resource, ResourceDepartment, ResourceQualification, WorkingHours
+from app.planning.models.person_hours import PersonHours
+from app.planning.models.resource import Resource, ResourceDepartment, ResourceQualification
 from app.planning.models.starting_set import StartingSet
 from app.platform.administration.models.dealership_reset import TestDealershipReset
 from app.platform.administration.models.export_job import ExportJob
@@ -196,6 +197,10 @@ from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
+from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
+from app.worktime.models.person import WorktimePerson
+from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 
 __all__ = [
     "ArticleGroup",
@@ -297,6 +302,7 @@ __all__ = [
     "PartsStock",
     "PartsStockMovement",
     "PartsSupplier",
+    "PersonHours",
     "PlateLookupCacheEntry",
     "PlatformStatusIncident",
     "ProcessedEvent",
@@ -417,6 +423,11 @@ __all__ = [
     "VehicleParty",
     "VehiclePlate",
     "VehicleStockHolding",
-    "WorkingHours",
     "WorkplaceType",
+    "WorktimeBreak",
+    "WorktimePattern",
+    "WorktimePatternDay",
+    "WorktimePerson",
+    "WorktimeTemplate",
+    "WorktimeTemplateDay",
 ]

@@ -1,7 +1,7 @@
 /**
  * KAN-809 — the planner's time, always Europe/Zurich, whatever the browser's
- * own zone: the API's instants are UTC, a person's working hours and the day
- * the page shows are Zurich wall-clock (planning.md). Intl does the zone
+ * own zone: the API's instants are UTC, the day the page shows is Zurich
+ * wall-clock (planning.md). Intl does the zone
  * arithmetic; no library.
  */
 
@@ -61,13 +61,6 @@ export function shiftDay(day: string, days: number): string {
   const mm = String(moved.getUTCMonth() + 1).padStart(2, '0')
   const dd = String(moved.getUTCDate()).padStart(2, '0')
   return `${moved.getUTCFullYear()}-${mm}-${dd}`
-}
-
-/** ISO weekday of a YYYY-MM-DD day: 1 = Monday … 7 = Sunday (working hours' convention). */
-export function isoWeekday(day: string): number {
-  const [y, m, d] = day.split('-').map(Number)
-  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
-  return weekday === 0 ? 7 : weekday
 }
 
 /** An instant as the planner shows it: «dd.MM.yyyy HH:mm», Zurich time (the

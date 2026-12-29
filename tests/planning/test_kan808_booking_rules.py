@@ -20,9 +20,11 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.outbox_model import OutboxMessage
 from app.planning import public as planning
 from app.planning.models.booking import Booking, OverruledWarning
-from app.planning.models.resource import WorkingHours
+from app.planning.models.person_hours import PersonHours
+from app.planning.models.resource import Resource
 from app.planning.services import resources as resource_service
 from app.planning.services.booking_rules import outside_working_hours
+from app.planning.services.person_hours import HoursDay, HoursPattern
 from app.platform.organisation.models.dealership import Location
 from tests import planning_support as p
 from tests.identity_support import create_dealership
@@ -200,7 +202,9 @@ def test_the_lunch_break_is_outside_and_the_afternoon_inside(db_session, shop):
 
 
 def test_a_person_without_working_hours_gets_no_warning(db_session, shop):
-    assert _count(db_session, WorkingHours) == 5  # Lea's week; Max has none
+    [hours] = db_session.scalars(select(PersonHours))  # Lea's week; Max has none
+    assert hours.user_id == db_session.get(Resource, shop.lea).user_id
+    assert [len(pattern["days"]) for pattern in hours.patterns] == [5]
     p.work(db_session, shop, starts_at=p.at(5), ends_at=p.at(6), resources=[shop.lift_1, shop.max])
 
 
@@ -264,11 +268,16 @@ def test_a_warning_of_a_confirmed_code_that_appears_between_the_two_calls_refuse
     }
 
 
+def _pattern(valid_from: dt.date, *days: HoursDay, two_weeks: bool = False) -> HoursPattern:
+    monday = valid_from - dt.timedelta(days=valid_from.weekday())
+    return HoursPattern(valid_from=valid_from, week_one_starts_on=monday, two_weeks=two_weeks, days=days)
+
+
 def test_working_hours_are_split_per_local_day_on_a_daylight_saving_day():
     """2027-03-28 is 23 hours long in Zurich: 08:00 local is 06:00 UTC that day."""
 
     sunday = dt.date(2027, 3, 28)
-    week = [WorkingHours(weekday=7, starts_at=dt.time(8), ends_at=dt.time(12))]
+    week = [_pattern(p.LONG_AGO, HoursDay(1, 7, dt.time(8), dt.time(12)))]
     utc = dt.UTC
     assert not outside_working_hours(week, dt.datetime(2027, 3, 28, 6, tzinfo=utc), dt.datetime(2027, 3, 28, 10, tzinfo=utc))
     # 07:00 UTC the day before is 08:00 local (winter time): inside; but Saturday has no hours.
@@ -278,6 +287,41 @@ def test_working_hours_are_split_per_local_day_on_a_daylight_saving_day():
     # Before the change 08:00 local was 07:00 UTC; on the day it is 06:00 UTC, so 05:30 UTC is outside.
     assert outside_working_hours(week, dt.datetime(2027, 3, 28, 5, 30, tzinfo=utc), dt.datetime(2027, 3, 28, 7, tzinfo=utc))
     assert not outside_working_hours([], p.at(0, day=sunday), p.at(23, day=sunday))
+
+
+def test_the_pattern_in_force_on_the_day_decides():
+    """KAN-1872: before the first pattern the hours are unknown and nothing warns; from its day on it holds,
+    until the next one's; one without days is a person who does not work."""
+
+    monday, day = p.MONDAY, dt.timedelta(days=1)
+    mornings = [HoursDay(1, weekday, dt.time(8), dt.time(12)) for weekday in range(1, 8)]
+    patterns = [_pattern(monday, *mornings), _pattern(monday + 3 * day)]
+
+    def outside(on: dt.date, start: int = 13, end: int = 14, until: dt.date | None = None) -> bool:
+        return outside_working_hours(patterns, p.at(start, day=on), p.at(end, day=until or on))
+
+    assert not outside(monday - day), "unknown the day before"
+    assert outside(monday) and not outside(monday, 8, 12)
+    assert outside(monday + 3 * day, 8, 12) and outside(monday + 30 * day, 8, 12), "does not work any more"
+    # A booking from the last unknown day into the first known one is asked for the known piece only.
+    assert outside(monday - day, 22, 1, until=monday)
+    assert not outside_working_hours([_pattern(monday + day, *mornings)], p.at(22), p.at(23))
+
+
+def test_the_second_week_of_a_pattern_has_hours_of_its_own():
+    """Week 1 is the week the pattern starts in, whatever day that is; also across a year's end."""
+
+    wednesday = dt.date(2026, 12, 16)
+    days = (HoursDay(1, 5, dt.time(8), dt.time(12)), HoursDay(2, 5, dt.time(13), dt.time(17)))
+    patterns = [_pattern(wednesday, *days, two_weeks=True)]
+    friday = dt.date(2026, 12, 18)
+    mornings = [
+        not outside_working_hours(patterns, p.at(8, day=on), p.at(12, day=on))
+        for on in (friday + dt.timedelta(weeks=n) for n in range(5))
+    ]
+    assert mornings == [True, False, True, False, True]
+    second = friday + dt.timedelta(weeks=1)
+    assert not outside_working_hours(patterns, p.at(13, day=second), p.at(17, day=second))
 
 
 # --- drop-off and pick-up -------------------------------------------------------------------

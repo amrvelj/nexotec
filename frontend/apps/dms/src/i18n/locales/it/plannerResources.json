@@ -134,13 +134,17 @@
     "days_other": "{{count, number}} giorni lavorativi",
     "days_many": "{{count, number}} giorni lavorativi",
     "notEntered": "Non inseriti",
+    "startsOn": "Dal {{date}}",
     "none": "Per questa persona non sono inseriti orari di lavoro.",
+    "notYet": "Oggi non vale ancora nessun orario di lavoro. Il primo inizia il {{date}}.",
+    "thisWeek": "Gli orari di lavoro di questa settimana.",
+    "next": "Dal {{date}} vale un nuovo orario di lavoro.",
+    "open": "Apri l'orario di lavoro dell'utente",
     "startsAt": "Inizio",
     "endsAt": "Fine",
     "secondStartsAt": "Inizio dopo la pausa",
     "secondEndsAt": "Fine dopo la pausa",
-    "off": "Libero",
-    "invalid": "Gli orari di {{day}} non concordano: ogni fascia termina dopo il suo inizio e la seconda inizia dopo la fine della prima."
+    "off": "Libero"
   },
   "missing": {
     "name": "Inserisca un nome.",

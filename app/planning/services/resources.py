@@ -5,7 +5,7 @@ each at one location.
   person resource per user per Betrieb (Anto, 2026-11-25): 409
   `planning_person_already_a_resource` for a second one, a deactivated one
   included — reactivate it instead. A person has a technician type,
-  qualifications and working hours (`working_hours.py`).
+  qualifications; the working hours are worktime's.
 - A workplace has a name, unique at its location ignoring case (409
   `planning_workplace_name_taken`), and a workplace type; it may be a parking
   place (`is_parking_place`, a place where a car only stands; ADR-518).

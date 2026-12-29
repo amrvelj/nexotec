@@ -132,13 +132,17 @@
     "days_one": "{{count, number}} Arbeitstag",
     "days_other": "{{count, number}} Arbeitstage",
     "notEntered": "Nicht erfasst",
+    "startsOn": "Ab {{date}}",
     "none": "Für diese Person sind keine Arbeitszeiten erfasst.",
+    "notYet": "Heute gilt noch keine Arbeitszeit. Die erste beginnt am {{date}}.",
+    "thisWeek": "Die Arbeitszeiten dieser Woche.",
+    "next": "Ab {{date}} gilt eine neue Arbeitszeit.",
+    "open": "Arbeitszeit beim Benutzer öffnen",
     "startsAt": "Beginn",
     "endsAt": "Ende",
     "secondStartsAt": "Beginn nach der Pause",
     "secondEndsAt": "Ende nach der Pause",
-    "off": "Arbeitsfrei",
-    "invalid": "Die Zeiten am {{day}} passen nicht: Jede Zeit endet nach ihrem Beginn, und die zweite beginnt nach dem Ende der ersten."
+    "off": "Arbeitsfrei"
   },
   "missing": {
     "name": "Geben Sie einen Namen ein.",

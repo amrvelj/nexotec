@@ -9,6 +9,7 @@ import { api } from '../../../api/client'
 import type {
   BookingRead,
   LocationList,
+  PersonDayRead,
   PlannerDayRead,
   ResourceList,
   ResourceRead,
@@ -23,7 +24,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { BASE_VALUES_PATH } from '../../../shared/settingScreens'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
 import { BookingDialog, type PlannerOption } from '../components/BookingDialog'
-import { clockOf, isoWeekday, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
+import { clockOf, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
 import { bookedJobTitle } from '../bookedJob'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
@@ -37,19 +38,17 @@ function entryName(entry: { name: string; nameTranslations: Record<string, strin
   return translated && translated.trim() !== '' ? translated : entry.name
 }
 
-/** The hatched spans of a person on a weekday: outside the hours entered. A person with no hours
- * entered at all is shown without any (the server warns for none either, planning.md). */
-function offDuty(resource: ResourceRead, weekday: number): DayGridSpan[] {
-  if (resource.kind !== 'person' || resource.workingHours.length === 0) return []
-  const day = resource.workingHours.find((d) => d.weekday === weekday)
-  if (!day) return [{ startMinute: 0, endMinute: DAY_MINUTES }]
-  const spans: DayGridSpan[] = [{ startMinute: 0, endMinute: minutesOf(day.startsAt) }]
-  if (day.secondStartsAt && day.secondEndsAt) {
-    spans.push({ startMinute: minutesOf(day.endsAt), endMinute: minutesOf(day.secondStartsAt) })
-    spans.push({ startMinute: minutesOf(day.secondEndsAt), endMinute: DAY_MINUTES })
-  } else {
-    spans.push({ startMinute: minutesOf(day.endsAt), endMinute: DAY_MINUTES })
+/** The hatched spans of a person: the day outside the hours the server gives for this date. With no
+ * hours known there is none (the server warns for none either, planning-hours.md). */
+function offDuty(person: PersonDayRead | undefined, day: string): DayGridSpan[] {
+  if (!person?.hoursKnown) return []
+  const spans: DayGridSpan[] = []
+  let endMinute = 0
+  for (const interval of person.intervals) {
+    spans.push({ startMinute: endMinute, endMinute: minuteOfDay(interval.startsAt, day) })
+    endMinute = minuteOfDay(interval.endsAt, day)
   }
+  spans.push({ startMinute: endMinute, endMinute: DAY_MINUTES })
   return spans.filter((s) => s.endMinute > s.startMinute)
 }
 
@@ -144,7 +143,7 @@ export function PlannerDayPage() {
     return labels
   }, [resources.data, plannerDay.data])
 
-  const weekday = isoWeekday(day)
+  const personDays = new Map((plannerDay.data?.people ?? []).map((p) => [p.resourceId, p]))
   const bookings = plannerDay.data?.bookings ?? []
   const itemOf = (booking: BookingRead, row: string): DayGridItem => {
     const startMinute = Math.max(0, minuteOfDay(booking.startsAt, day))
@@ -178,7 +177,7 @@ export function PlannerDayPage() {
       id: resource.id,
       title,
       subtitle,
-      unavailable: offDuty(resource, weekday),
+      unavailable: offDuty(personDays.get(resource.id), day),
       // A booking on several resources shows in each of their rows, its name saying which row.
       items: bookings.filter((b) => b.resources.some((r) => r.resourceId === resource.id)).map((b) => itemOf(b, title)),
     }
@@ -205,10 +204,9 @@ export function PlannerDayPage() {
   // The axis: 07:00–18:00, widened to every booking and working hour of the day, in whole hours.
   const edges = [
     ...groups.flatMap((g) => g.rows.flatMap((r) => r.items.flatMap((i) => [i.startMinute, i.endMinute]))),
-    ...people.flatMap((r) => {
-      const d = r.workingHours.find((h) => h.weekday === weekday)
-      return d ? [minutesOf(d.startsAt), minutesOf(d.secondEndsAt ?? d.endsAt)] : []
-    }),
+    ...people.flatMap((r) =>
+      (personDays.get(r.id)?.intervals ?? []).flatMap((i) => [minuteOfDay(i.startsAt, day), minuteOfDay(i.endsAt, day)]),
+    ),
   ]
   const fromMinute = Math.floor(Math.min(7 * 60, ...edges) / 60) * 60
   const toMinute = Math.min(DAY_MINUTES, Math.ceil(Math.max(18 * 60, ...edges) / 60) * 60)

@@ -164,11 +164,13 @@ def test_a_resource_is_created_in_the_departments_named_and_never_in_none(client
 
 
 def test_the_service_never_writes_an_empty_set(db_session, client, shop):
+    from app.planning.models.resource import Resource
     from app.planning.services import resources as service
 
+    version = db_session.get(Resource, shop.lea).version
     with pytest.raises(ValueError, match="one department at least"):
         service.change_resource(
-            db_session, dealership_id=shop.dealership_id, resource_id=shop.lea, expected_version=2,
+            db_session, dealership_id=shop.dealership_id, resource_id=shop.lea, expected_version=version,
             actor_id=shop.actor_id, changes={"departments": []},
         )
     db_session.rollback()

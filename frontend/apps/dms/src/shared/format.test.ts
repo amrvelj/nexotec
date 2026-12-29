@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatNumber, formatStammnummer, todayLocalIsoDate } from './format'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatHoursMinutes, formatNumber, formatStammnummer, todayLocalIsoDate } from './format'
 
 // First real test in this workspace — establishes the vitest lane (WP-1,
 // Gap G-14b). Exercises FR-13's fixed Swiss dd.MM.yyyy convention, which is
@@ -141,5 +141,11 @@ describe('calendarWeek (KAN-1265 PR 9a: «Liefertermin KW 4»)', () => {
     expect(calendarWeek('2027-01-01', IN_2026)).toBe('53')
     expect(calendarWeek('2027-01-01', IN_2027)).toBe('53/2026')
     expect(calendarWeek('2025-12-29', IN_2026)).toBe('1')
+  })
+})
+
+describe('formatHoursMinutes', () => {
+  it('writes working time as hours and minutes, past a day too', () => {
+    expect([0, 20, 65, 1960].map(formatHoursMinutes)).toEqual(['0:00', '0:20', '1:05', '32:40'])
   })
 })

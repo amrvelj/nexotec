@@ -23,11 +23,12 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _APP_ROOT = _REPO_ROOT / "app"
 
-# The thirteen bounded contexts (CLAUDE.md). test_adr_047_no_shared_transaction.py
+# The fourteen bounded contexts (CLAUDE.md). test_adr_047_no_shared_transaction.py
 # fails when app/ gains a package that is neither one of these nor declared
 # wiring; this test relies on that and repeats only the names.
 _CONTEXTS = (
     "platform",
+    "worktime",
     "planning",
     "contact",
     "vehicle",

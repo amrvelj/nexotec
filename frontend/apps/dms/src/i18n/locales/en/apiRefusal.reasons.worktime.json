@@ -1,0 +1,11 @@
+{
+  "worktime_break_invalid": "The break is not valid: it ends after it starts and holds on at least one weekday.",
+  "worktime_full_week_empty": "A pattern that counts as full time needs at least one working day.",
+  "worktime_name_taken": "A working time pattern of this name already exists.",
+  "worktime_pattern_date_taken": "Another pattern already starts on this day.",
+  "worktime_pattern_frozen": "This pattern is already in force and can no longer be changed. Add a new pattern from today or later.",
+  "worktime_pattern_invalid": "The working hours do not fit together: each time ends after it starts, the second starts after the first ends, and each weekday appears once per week.",
+  "worktime_pattern_starts_before_today": "A further pattern starts today at the earliest.",
+  "worktime_person_not_in_dealership": "Working hours are kept only for people who work in this business.",
+  "worktime_template_unknown": "This template no longer exists. Choose another one."
+}
