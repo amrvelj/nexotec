@@ -378,6 +378,9 @@ const REASON_KEYS: Record<string, string> = {
       'unknown_fields',
       'unrecognised_identifier',
       'use_deactivate_endpoint',
+      // KAN-1435 — the Betrieb's own list of deductions.
+      'valuation_deduction_preset_label_taken',
+      'valuation_deduction_preset_limit',
       'valuation_expired',
       // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
       'valuation_has_contact',

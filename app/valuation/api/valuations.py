@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
@@ -21,6 +21,12 @@ from app.core.permissions import (
 from app.db import get_db
 from app.valuation.models.contract_carry import ContractCarryState
 from app.valuation.models.valuation import Valuation, ValuationProviderQuote
+from app.valuation.schemas.deduction_preset import (
+    DeductionPresetCreate,
+    DeductionPresetList,
+    DeductionPresetRead,
+    DeductionPresetUpdate,
+)
 from app.valuation.schemas.valuation import (
     DeductionRead,
     ProviderQuoteRead,
@@ -31,9 +37,9 @@ from app.valuation.schemas.valuation import (
     ValuationRead,
     ValuationRevertUse,
 )
+from app.valuation.services import deduction_presets, valuation_grid
 from app.valuation.services import provider_quote as provider_quote_service
 from app.valuation.services import valuation as valuation_service
-from app.valuation.services import valuation_grid
 from app.valuation.services.contract_carry import carry_states
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -180,6 +186,64 @@ def list_valuations(
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
+    )
+
+
+# KAN-1435 (FR-V-19): the Betrieb's own deductions, by the token: what whoever values a car reads.
+# Verwaltung keeps the list by the Betrieb's id (`deduction_presets_admin.py`); one service writes for
+# both. Declared before `/valuations/{valuation_id}`, which would read the word as an id.
+
+
+@router.get("/valuations/deduction-presets", response_model=DeductionPresetList)
+def list_deduction_presets(
+    principal: Principal = Depends(require_read("valuation_deduction_presets")), db: Session = Depends(get_db)
+):
+    items = deduction_presets.presets_of(db, principal.tenant_id)
+    return DeductionPresetList.model_validate({"items": items}, from_attributes=True)
+
+
+@router.post("/valuations/deduction-presets", response_model=DeductionPresetRead, status_code=201)
+def add_deduction_preset(
+    body: DeductionPresetCreate,
+    principal: Principal = Depends(require_write("valuation_deduction_presets")),
+    db: Session = Depends(get_db),
+):
+    """409 `valuation_deduction_preset_label_taken`, `valuation_deduction_preset_limit`."""
+
+    return deduction_presets.add_preset(
+        db, tenant_id=principal.tenant_id, label=body.label, amount=body.amount, actor_id=principal.user_id
+    )
+
+
+@router.patch("/valuations/deduction-presets/{preset_id}", response_model=DeductionPresetRead)
+def change_deduction_preset(
+    preset_id: uuid.UUID,
+    body: DeductionPresetUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("valuation_deduction_presets")),
+    db: Session = Depends(get_db),
+):
+    """Name, amount, place. 409 `valuation_deduction_preset_label_taken`."""
+
+    return deduction_presets.change_preset(
+        db,
+        tenant_id=principal.tenant_id,
+        preset_id=preset_id,
+        if_match=if_match,
+        changes=body.model_dump(exclude_unset=True),
+        actor_id=principal.user_id,
+    )
+
+
+@router.delete("/valuations/deduction-presets/{preset_id}", status_code=204, response_class=Response)
+def remove_deduction_preset(
+    preset_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("valuation_deduction_presets")),
+    db: Session = Depends(get_db),
+):
+    deduction_presets.remove_preset(
+        db, tenant_id=principal.tenant_id, preset_id=preset_id, if_match=if_match, actor_id=principal.user_id
     )
 
 

@@ -252,6 +252,7 @@ def test_the_money_rows_exclude_the_technician_and_no_one_else():
         "commercial_figures",
         "valuations",
         "valuation_use_reversal",
+        "valuation_deduction_presets",
     ):
         assert CAPABILITY_MATRIX[row].read_roles == every_other_role, row
     for row in ("contacts", "vehicle_mdm", "configurations"):

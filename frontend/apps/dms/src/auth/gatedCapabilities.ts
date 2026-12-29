@@ -50,6 +50,8 @@ export const GATED_CAPABILITIES = [
   'stock_items',
   'stock_vin_correction',
   'ui_translations',
+  // KAN-1435: the Betrieb's own list «Abzüge».
+  'valuation_deduction_presets',
   'valuation_use_reversal',
   // KAN-928: «Kontakt zuordnen» on a valuation.
   'valuations',

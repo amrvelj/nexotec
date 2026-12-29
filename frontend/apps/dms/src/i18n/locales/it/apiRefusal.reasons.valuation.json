@@ -13,5 +13,7 @@
   "valuation_has_contact": "Questa valutazione indica già un contatto; non è possibile assegnargliene un altro.",
   "valuation_used": "Questa valutazione è utilizzata da un contratto firmato; il suo contatto viene da quel contratto.",
   "open_contract_carries_it": "Un contratto aperto riporta questa valutazione come permuta; il suo contatto verrà da quel contratto alla firma.",
-  "vin_differs_from_configuration": "Il VIN differisce da quello della configurazione. Una valutazione creata da una configurazione ne riprende il VIN."
+  "vin_differs_from_configuration": "Il VIN differisce da quello della configurazione. Una valutazione creata da una configurazione ne riprende il VIN.",
+  "valuation_deduction_preset_label_taken": "Questa detrazione esiste già.",
+  "valuation_deduction_preset_limit": "Al massimo 50 detrazioni."
 }

@@ -102,6 +102,12 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
   under the contact's lock; KAN-1557), said at the create dialog's contact.
   `ValuationCreateDialog` marks VIN, make and model required; its submit is never held back — it says
   what is missing and sends nothing (KAN-847). Its «Marke» is the vehicle module's `BrandField` (`vehicle-catalogue-browse.md`).
+- **The Betrieb's own list «Abzüge»** (KAN-1435; FR-V-19, FR-A-67, ADR-409 (3)): `valuation_deduction_preset`, name, an
+  optional amount, an order without holes; Nexotec ships no row. A valuation stores a copy of name and amount, never a
+  reference: changing the list changes no valuation. One service (`services/deduction_presets.py`), two doors: the token's
+  Betrieb (`/valuations/deduction-presets`, for whoever values a car) and Verwaltung's by the Betrieb's id
+  (`api/deduction_presets_admin.py`, `platform-commissioning.md`). Read by who reads valuations, written by the
+  Betriebs-Admin and staff (`valuation_deduction_presets`). No screen of a valuation offers the list yet (KAN-1553).
 - **«Wert nach Abzügen»**, never «Nettowert» (Anto, KAN-948; `valueAfterDeductions.ts`): the detail's card always reads
   Rohwert, each deduction (none: «Abzüge keine»), the value after deductions, the offer; the dialog shows it above the
   offer and never copies it there. No figure (a lone «-» is none): «—», and the hint naming it is left out.

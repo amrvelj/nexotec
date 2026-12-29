@@ -4103,6 +4103,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/valuations/deduction-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Administered Deduction Presets */
+        get: operations["list_administered_deduction_presets_v1_dealerships__dealership_id__valuations_deduction_presets_get"];
+        put?: never;
+        /**
+         * Add Administered Deduction Preset
+         * @description 409 `valuation_deduction_preset_label_taken`, `valuation_deduction_preset_limit`.
+         */
+        post: operations["add_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/valuations/deduction-presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Administered Deduction Preset */
+        delete: operations["remove_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Administered Deduction Preset
+         * @description Name, amount, place. 409 `valuation_deduction_preset_label_taken`.
+         */
+        patch: operations["change_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__patch"];
+        trace?: never;
+    };
     "/v1/document-links/current": {
         parameters: {
             query?: never;
@@ -8595,6 +8637,48 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/valuations/deduction-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Deduction Presets */
+        get: operations["list_deduction_presets_v1_valuations_deduction_presets_get"];
+        put?: never;
+        /**
+         * Add Deduction Preset
+         * @description 409 `valuation_deduction_preset_label_taken`, `valuation_deduction_preset_limit`.
+         */
+        post: operations["add_deduction_preset_v1_valuations_deduction_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/valuations/deduction-presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Deduction Preset */
+        delete: operations["remove_deduction_preset_v1_valuations_deduction_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Deduction Preset
+         * @description Name, amount, place. 409 `valuation_deduction_preset_label_taken`.
+         */
+        patch: operations["change_deduction_preset_v1_valuations_deduction_presets__preset_id__patch"];
         trace?: never;
     };
     "/v1/valuations/grid-schema": {
@@ -14188,6 +14272,43 @@ export interface components {
             amount: string;
             /** Label */
             label: string;
+        };
+        /** DeductionPresetCreate */
+        DeductionPresetCreate: {
+            /** Amount */
+            amount?: string | null;
+            /** Label */
+            label: string;
+        };
+        /** DeductionPresetList */
+        DeductionPresetList: {
+            /** Items */
+            items: components["schemas"]["DeductionPresetRead"][];
+        };
+        /** DeductionPresetRead */
+        DeductionPresetRead: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sortindex */
+            sortIndex: number;
+            /** Version */
+            version: number;
+        };
+        /** DeductionPresetUpdate */
+        DeductionPresetUpdate: {
+            /** Amount */
+            amount?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Sortindex */
+            sortIndex?: number | null;
         };
         /** DeductionRead */
         DeductionRead: {
@@ -22501,7 +22622,7 @@ export interface components {
          * @description The part of the Verwaltung a change was made in, as the screens name it.
          * @enum {string}
          */
-        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
+        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "valuations" | "ai_prompts" | "integrations" | "other";
         /**
          * StaffChangeField
          * @description One field of the write, by the name the audit log keeps (camelCase). A value is given where it is
@@ -37121,6 +37242,158 @@ export interface operations {
             };
         };
     };
+    list_administered_deduction_presets_v1_dealerships__dealership_id__valuations_deduction_presets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_document_link_v1_document_links_current_get: {
         parameters: {
             query?: never;
@@ -47455,6 +47728,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deduction_presets_v1_valuations_deduction_presets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_deduction_preset_v1_valuations_deduction_presets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_deduction_preset_v1_valuations_deduction_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_deduction_preset_v1_valuations_deduction_presets__preset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
                 };
             };
             /** @description Validation Error */

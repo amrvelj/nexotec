@@ -123,6 +123,7 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.platform.organisation.models.dealership import Location
     from app.sales.models.document import DocumentOwnerType, SalesDocument
     from app.sales.services.offer import create_offer
+    from app.valuation.models.deduction_preset import ValuationDeductionPreset
     from app.valuation.models.valuation import Valuation, ValuationSource
     from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
     from app.vehicle.schemas.configuration import ConfigurationCreate
@@ -175,6 +176,7 @@ def _seed(client, engine, dealership_id, headers, manager):
                 is_draft=False,
             )
         )
+        session.add(ValuationDeductionPreset(tenant_id=tenant, label="Kratzer", sort_index=0))
         seed_manual_coded_lists(session)
         configuration_service.create_configuration(
             session,
@@ -268,6 +270,7 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("vehicle", "vehicle_configuration"): 1,
         ("integration", "integration_connection"): 1,
         ("valuation", "valuation"): 1,
+        ("valuation", "valuation_deduction_preset"): 1,
         ("planning", "planning_workplace_type"): 1,
         ("planning", "planning_resource"): 1,
         ("parts", "parts_article_group"): 1,
