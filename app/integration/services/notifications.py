@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app.core import outbox
 from app.core.base import utcnow
 from app.core.notifications import Notification, get_notification_sender
+from app.core.relative_dates import session_zone, today_in_session_zone
 from app.integration.models.connection import IntegrationConnection
 from app.integration.models.notification import IntegrationNotification, NotificationKind
 from app.integration.models.provider import IntegrationProvider
@@ -92,8 +93,15 @@ def _send_and_record(
     return row
 
 
+def swiss_day(at: dt.datetime) -> dt.date:
+    """The calendar day `at` falls on in Switzerland (the session zone). A notice's day — `sent_date`, the
+    days a warning counts down — is the day the manager reads, never the UTC clock's (KAN-1795)."""
+
+    return at.astimezone(session_zone()).date()
+
+
 def check_and_send_expiry_warnings(db: Session, *, today: dt.date | None = None) -> list[IntegrationNotification]:
-    today = today or utcnow().date()
+    today = today or today_in_session_zone(utcnow())[0]
     sent: list[IntegrationNotification] = []
     connections = db.scalars(
         select(IntegrationConnection).where(
@@ -107,7 +115,7 @@ def check_and_send_expiry_warnings(db: Session, *, today: dt.date | None = None)
             continue  # platform-scope — no dealer manager to notify
         if connection.expires_at is None:  # SQL-filtered above; narrows the type for mypy
             continue
-        days_remaining = (connection.expires_at.date() - today).days
+        days_remaining = (swiss_day(connection.expires_at) - today).days
         if days_remaining not in EXPIRY_WARNING_THRESHOLDS_DAYS:
             continue
         if _expiry_warning_already_sent(db, connection_id=connection.id, threshold_days=days_remaining, sent_date=today):
@@ -210,7 +218,7 @@ def _notify_break_glass(
     recipients = list_dealer_manager_emails(db, dealership_id=tenant_id)
     return _send_and_record(
         db, connection=connection, tenant_id=tenant_id, kind=NotificationKind.BREAK_GLASS_ACCESS,
-        threshold_days=None, sent_date=utcnow().date(), subject="Integration data accessed by Nexotec support",
+        threshold_days=None, sent_date=today_in_session_zone(utcnow())[0], subject="Integration data accessed by Nexotec support",
         summary=summary, recipients=recipients,
     )
 
@@ -226,7 +234,7 @@ def send_daily_support_digest(
     never double-send).
     """
 
-    today = today or utcnow().date()
+    today = today or today_in_session_zone(utcnow())[0]
     already_sent = (
         db.scalar(
             select(IntegrationNotification.id).where(

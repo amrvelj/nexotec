@@ -49,6 +49,7 @@ from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
+from app.core.relative_dates import today_in_session_zone
 from app.core.uuid7 import uuid7
 from app.platform.documents.models.standard_text import (
     StandardText,
@@ -350,7 +351,7 @@ def preview(
     target = require_target(category, applies_to)
     dealership = get_dealership_or_404(db, dealership_id)
     location = _location_of(db, dealership_id, location_id)
-    values = {**sample_values(language, today=today or utcnow().date()), **platform_values(dealership, location)}
+    values = {**sample_values(language, today=today or today_in_session_zone(utcnow())[0]), **platform_values(dealership, location)}
     return render_body(body, target=target, values=values)
 
 

@@ -46,6 +46,7 @@ from app.integration.models.notification import IntegrationNotification, Notific
 from app.integration.models.provider import IntegrationProvider
 from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
 from app.integration.services.demo_providers import connection_shown_to_dealers
+from app.integration.services.notifications import swiss_day
 from app.integration.settings import public_api_base_url
 
 SOURCE = "integration"
@@ -55,11 +56,12 @@ _LINK = "/administration/advanced/integrations"
 
 def _expiry_announced(connection: IntegrationConnection, last_warning_sent: dt.date | None) -> bool:
     """Whether this context already sent an expiry notice for the current
-    expiry — one sent before the 30-day window was about an earlier one."""
+    expiry — one sent before the 30-day window was about an earlier one. Both
+    days are Swiss days, as `sent_date` is (KAN-1795)."""
 
     if connection.expires_at is None or last_warning_sent is None:
         return False
-    return last_warning_sent >= (connection.expires_at - dt.timedelta(days=EXPIRY_WARNING_DAYS)).date()
+    return last_warning_sent >= swiss_day(connection.expires_at - dt.timedelta(days=EXPIRY_WARNING_DAYS))
 
 
 def _item(
