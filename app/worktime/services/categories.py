@@ -21,7 +21,9 @@ from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError
 from app.core.text_collation import TextSortKey
 from app.core.text_fold import fold_name
+from app.worktime.models.absence import WorktimeAbsence
 from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
+from app.worktime.services.absence_facts import restate_absences_of
 from app.worktime.services.locks import lock_settings
 from app.worktime.services.starting_set import ensure_starting_set
 
@@ -61,10 +63,15 @@ def list_categories(
 
 
 def used_category_ids(db: Session, category_ids: Collection[uuid.UUID]) -> frozenset[uuid.UUID]:
-    """Those an absence names. None yet: the absences' table comes with the ticket's next slice, which
-    asks it here."""
+    """Those an absence names, a refused or withdrawn one included: its history keeps it."""
 
-    return frozenset()
+    return frozenset(
+        db.scalars(select(WorktimeAbsence.category_id).where(WorktimeAbsence.category_id.in_(category_ids)).distinct())
+    )
+
+
+# What an absence's facts state of its category.
+_STATED_FIELDS = ("name", "nameTranslations", "colour", "visibleToAll")
 
 
 def _locked_or_404(db: Session, *, dealership_id: uuid.UUID, category_id: uuid.UUID) -> WorktimeAbsenceCategory:
@@ -140,7 +147,8 @@ def change_category(
     actor_id: uuid.UUID | None,
     entry: CategoryEntry,
 ) -> WorktimeAbsenceCategory:
-    """Replaces the category as a whole."""
+    """Replaces the category as a whole. Another name, colour or visibility is stated for the absences that
+    name it (`restate_absences_of`)."""
 
     lock_settings(db, dealership_id)
     row = _locked_or_404(db, dealership_id=dealership_id, category_id=category_id)
@@ -155,7 +163,10 @@ def change_category(
     row.version += 1
     row.updated_by = actor_id
     db.flush()
-    _audit(db, row, "update", actor_id, before=before, after=_snapshot(row))
+    after = _snapshot(row)
+    _audit(db, row, "update", actor_id, before=before, after=after)
+    if any(before[field] != after[field] for field in _STATED_FIELDS):
+        restate_absences_of(db, row)
     return row
 
 

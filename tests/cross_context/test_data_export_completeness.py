@@ -130,6 +130,9 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
     from app.vehicle.schemas.configuration import ConfigurationCreate
     from app.vehicle.services import configuration as configuration_service
+    from app.worktime.services import absences
+    from app.worktime.services.absence_periods import PeriodEntry
+    from app.worktime.services.categories import list_categories
     from app.worktime.services.starting_set import ensure_starting_set
     from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
     from tests.identapi_support import make_provider
@@ -230,6 +233,11 @@ def _seed(client, engine, dealership_id, headers, manager):
         add_template(session, tenant)
         add_break(session, tenant)
         ensure_starting_set(session, dealership_id=tenant)
+        kind = list_categories(session, dealership_id=tenant, include_inactive=False)[0]
+        absences.enter(
+            session, dealership_id=tenant, actor=absences.Actor(person.user_id, is_manager=False), user_id=person.user_id,
+            entry=absences.AbsenceEntry(kind.id, PeriodEntry(absences.today(), absences.today())),
+        )
         session.commit()
     finally:
         session.close()
@@ -293,6 +301,9 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("worktime", "worktime_break"): 1,
         ("worktime", "worktime_absence_category"): 10,
         ("worktime", "worktime_starting_set"): 1,
+        ("worktime", "worktime_absence"): 1,
+        ("worktime", "worktime_absence_change"): 0,
+        ("worktime", "worktime_absence_history"): 1,
     }
     assert {key: len(rows_in(archive, *key)) for key in by_hand} == by_hand
     # No row of the other Betrieb (its own id never appears as an owner).

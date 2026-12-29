@@ -18,6 +18,7 @@ from app.platform.organisation.models.location_schedule import LocationClosure
 from app.platform.public import (
     NonWorkingKind,
     PersonFacts,
+    get_only_active_location_id,
     list_people,
     list_superiors_of,
     location_non_working_days,
@@ -282,6 +283,17 @@ def test_a_range_over_the_turn_of_the_year_has_the_days_of_both_years(client, db
     zurich = _location(client, betrieb, "zh", "ZH")
     found = _days(db_session, betrieb, [zurich], dt.date(2027, 12, 24), dt.date(2028, 1, 1))[zurich]
     assert [entry.day for entry in found] == [dt.date(2027, 12, 25), dt.date(2027, 12, 26), dt.date(2028, 1, 1)]
+
+
+def test_the_only_location_in_use_is_answered_and_none_of_several(client, db_session, betrieb):
+    dealership_id = uuid.UUID(betrieb)
+    [seat] = db_session.scalars(select(Location).where(Location.tenant_id == dealership_id))
+    assert get_only_active_location_id(db_session, dealership_id=dealership_id) == seat.id
+    zurich = _location(client, betrieb, "zh", "ZH")
+    assert get_only_active_location_id(db_session, dealership_id=dealership_id) is None
+    seat.is_active = False
+    db_session.flush()
+    assert get_only_active_location_id(db_session, dealership_id=dealership_id) == zurich
 
 
 def test_another_betriebs_location_is_left_out(client, db_session, betrieb):

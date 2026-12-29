@@ -1,18 +1,20 @@
 """KAN-1873 (FR-Z-15): the absence categories in Dealer Administration: what is kept and shown, who
 may do what, the Betrieb's own only, If-Match, idempotency, the audit log, samples, use."""
 
+import datetime as dt
 import uuid
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
 from app.core.auth import AccessRole
+from app.worktime.models.absence import AbsenceState
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.services import categories as service
 from tests import setup_checklist_support as s
 from tests.identity_support import PasswordLogin, cookie_headers
 from tests.platform_tenant_support import ensure_platform_tenant
-from tests.worktime_support import PIKETT, Betrieb, category, headers_of
+from tests.worktime_support import PIKETT, Betrieb, absence, category, headers_of
 
 LIST = "absence-categories"
 
@@ -95,14 +97,16 @@ def test_a_name_stands_once_whatever_its_case(betrieb):
     assert betrieb.call("PUT", path, {**PIKETT, "name": PIKETT["name"].upper()}, version=1)["version"] == 2
 
 
-def test_one_an_absence_names_is_deactivated_not_deleted(betrieb, monkeypatch):
-    """The absences' table comes with the next slice; here only what the answer does."""
-
+@pytest.mark.parametrize("state", [AbsenceState.REQUESTED, AbsenceState.WITHDRAWN])
+def test_one_an_absence_names_is_deactivated_not_deleted(betrieb, state):
     row = _named(betrieb, "Ferien")
-    monkeypatch.setattr(service, "used_category_ids", lambda db, ids: frozenset(ids) & {uuid.UUID(row["id"])})
+    path = f"{LIST}/{row['id']}"
+    kind = betrieb.db.get(WorktimeAbsenceCategory, uuid.UUID(row["id"]))
+    betrieb.db.add(absence(kind, betrieb.boss_id, dt.date(2027, 5, 6), state=state))
+    betrieb.db.commit()
     assert [item["name"] for item in betrieb.call("GET", LIST)["items"] if item["inUse"]] == ["Ferien"]
-    betrieb.refused("DELETE", f"{LIST}/{row['id']}", None, 409, "worktime_category_in_use", version=1)
-    assert _named(betrieb, "Ferien")
+    betrieb.refused("DELETE", path, None, 409, "worktime_category_in_use", version=1)
+    assert betrieb.call("PUT", path, _body(row, isActive=False), version=1)["isActive"] is False
 
 
 @pytest.mark.parametrize(

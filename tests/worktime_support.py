@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.base import utcnow
+from app.core.person_day import DayPart
 from app.platform.organisation.models.dealership import Location
+from app.worktime.models.absence import AbsenceState, WorktimeAbsence
 from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -114,6 +116,31 @@ def category(tenant_id: uuid.UUID, name: str = "Pikett", **fields) -> WorktimeAb
     )
 
 
+def absence(
+    kind: WorktimeAbsenceCategory, user_id: uuid.UUID, first: dt.date, last: dt.date | None = None, **fields
+) -> WorktimeAbsence:
+    """Not added yet: an approved one of whole days, entered by the person."""
+
+    return WorktimeAbsence(
+        tenant_id=kind.tenant_id,
+        category_id=kind.id,
+        user_id=user_id,
+        **{
+            "user_label": "Sandra Meier",
+            "user_label_refreshed_at": utcnow(),
+            "first_day": first,
+            "last_day": last or first,
+            "excluded_days": [],
+            "part": DayPart.WHOLE,
+            "state": AbsenceState.APPROVED,
+            "entered_by": user_id,
+            "entered_by_name": "Sandra Meier",
+            "entered_at": utcnow(),
+            **fields,
+        },
+    )
+
+
 # --- the API ------------------------------------------------------------------------------------
 
 ZNUENI = {
@@ -175,6 +202,6 @@ class Betrieb:
 
     def employee(self, first_name: str, last_name: str, **fields) -> uuid.UUID:
         user = s.manager(
-            self.client, self.db, self.id, isDealerManager=False, firstName=first_name, lastName=last_name, **fields
+            self.client, self.db, self.id, firstName=first_name, lastName=last_name, **{"isDealerManager": False, **fields}
         )
         return uuid.UUID(user["id"])

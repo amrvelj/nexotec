@@ -1,6 +1,15 @@
 {
+  "worktime_absence_category_fixed": "Le type d'une absence ne se modifie pas. Retirez-la et saisissez-en une nouvelle.",
+  "worktime_absence_in_the_past": "Les jours passés sont saisis ou modifiés par votre supérieur.",
+  "worktime_absence_inside_holidays": "Vous avez des vacances approuvées à cette période. Votre supérieur saisit cette absence.",
+  "worktime_absence_not_open": "Cette absence a déjà été décidée ou retirée.",
+  "worktime_absence_not_your_team": "Seuls la personne elle-même, son supérieur et un Betriebs-Admin saisissent des absences.",
+  "worktime_absence_overlaps": "Il y a déjà une absence à cette période.",
+  "worktime_absence_own_decision": "Quelqu'un d'autre décide de votre propre demande.",
+  "worktime_absence_period_invalid": "La période n'est pas valable. Vérifiez les jours et les heures ; une absence dure au plus deux ans.",
   "worktime_break_invalid": "La pause n'est pas valable : elle se termine après son début et vaut pour au moins un jour de la semaine.",
   "worktime_category_in_use": "Ce type d'absence est déjà utilisé. Désactivez-le plutôt.",
+  "worktime_category_inactive": "Ce type d'absence n'est plus disponible. Choisissez-en un autre.",
   "worktime_category_name_taken": "Il existe déjà un type d'absence de ce nom.",
   "worktime_full_week_empty": "Un modèle qui vaut comme plein temps a besoin d'au moins un jour de travail.",
   "worktime_name_taken": "Il existe déjà un modèle d'horaire de ce nom.",
@@ -9,5 +18,6 @@
   "worktime_pattern_invalid": "Les horaires de travail ne concordent pas : chaque plage se termine après son début, la seconde commence après la fin de la première, et chaque jour n'apparaît qu'une fois par semaine.",
   "worktime_pattern_starts_before_today": "Un modèle supplémentaire commence au plus tôt aujourd'hui.",
   "worktime_person_not_in_dealership": "Les horaires de travail existent uniquement pour les personnes qui travaillent dans cette entreprise.",
+  "worktime_refusal_reason_required": "Indiquez pourquoi vous refusez.",
   "worktime_template_unknown": "Ce modèle de base n'existe plus. Choisissez-en un autre."
 }

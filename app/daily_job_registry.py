@@ -165,7 +165,7 @@ def _refresh_planning_location_labels(db: Session) -> None:
 def _refresh_worktime_person_labels(db: Session) -> None:
     report = worktime_public.refresh_person_labels(db)
     logger.info(
-        "worktime.person_labels: %d person(s) relabelled, %d left alone (no such user)",
+        "worktime.person_labels: %d person(s) and absence(s) relabelled, %d left alone (no such user)",
         len(report.changed),
         len(report.unresolved),
     )

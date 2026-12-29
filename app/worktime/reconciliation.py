@@ -3,6 +3,7 @@ a finding is reported, never repaired.
 
 - every row names a Betrieb that exists;
 - a person names a user that exists. A deactivated one is no finding: the patterns are kept;
+- an absence names a user that exists, and so do who entered, asked, decided or acted on it;
 - a break for one location names a location that exists;
 - the actor columns of every table that has them (KAN-243).
 """
@@ -16,6 +17,7 @@ from app.platform.public import (
     location_reference_check,
     user_reference_check,
 )
+from app.worktime.models.absence import WorktimeAbsence, WorktimeAbsenceChange, WorktimeAbsenceHistory
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -25,7 +27,26 @@ from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 CONTEXT = "worktime"
 
 # Every worktime table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (WorktimePerson, WorktimePattern, WorktimeTemplate, WorktimeBreak, WorktimeAbsenceCategory)
+ACTOR_TABLES = (
+    WorktimePerson,
+    WorktimePattern,
+    WorktimeTemplate,
+    WorktimeBreak,
+    WorktimeAbsenceCategory,
+    WorktimeAbsence,
+    WorktimeAbsenceChange,
+)
+
+# Every other column that names a user, and whether it may be empty.
+_USER_COLUMNS = (
+    (WorktimePerson, "user_id", False),
+    (WorktimeAbsence, "user_id", False),
+    (WorktimeAbsence, "entered_by", False),
+    (WorktimeAbsence, "decided_by", True),
+    (WorktimeAbsenceChange, "asked_by", False),
+    (WorktimeAbsenceChange, "decided_by", True),
+    (WorktimeAbsenceHistory, "actor_id", False),
+)
 
 
 def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
@@ -45,17 +66,24 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
             WorktimeBreak,
             WorktimeAbsenceCategory,
             WorktimeStartingSet,
+            WorktimeAbsence,
+            WorktimeAbsenceChange,
+            WorktimeAbsenceHistory,
         )
     ]
 
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
     *_tenant_checks(),
-    user_reference_check(
-        label="worktime_person.user_id -> user.id",
-        source_model=WorktimePerson,
-        source_row_id_column=WorktimePerson.id,
-        source_fk_column=WorktimePerson.user_id,
+    *(
+        user_reference_check(
+            label=f"{model.__tablename__}.{column} -> user.id",
+            source_model=model,
+            source_row_id_column=model.id,
+            source_fk_column=getattr(model, column),
+            nullable=nullable,
+        )
+        for model, column, nullable in _USER_COLUMNS
     ),
     location_reference_check(
         label="worktime_break.location_id -> location.id",

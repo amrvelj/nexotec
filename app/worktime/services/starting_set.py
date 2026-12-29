@@ -25,6 +25,7 @@ from app.core.i18n import SwissLanguage
 from app.core.text_fold import fold_name
 from app.platform.public import get_dealership_default_correspondence_language
 from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory, WorktimeStartingSet
+from app.worktime.services.absence_facts import restate_absences_of
 from app.worktime.services.locks import lock_settings
 
 ENTITY_TYPE = "worktime_starting_set"
@@ -190,6 +191,7 @@ def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uu
         row.version += 1
         row.updated_by = None
         db.flush()
+        restate_absences_of(db, row)
         renamed.append({"id": str(row.id), "seedCode": row.seed_code, "from": old_name, "name": new_name})
     if not renamed:
         return 0

@@ -455,6 +455,11 @@ _READS = {
     "app.platform.public.get_group_display_labels",
     # KAN-1872: a user's superior, who may read that person's working hours; a SELECT only.
     "app.platform.public.get_line_manager_id",
+    # KAN-1873: who decides on a person's absence, and the days nobody works at the person's
+    # location (its public holidays and closures); SELECTs only.
+    "app.platform.public.list_superiors_of",
+    "app.platform.public.get_only_active_location_id",
+    "app.platform.public.location_non_working_days",
     # KAN-1872: every person's working patterns, for planning's nightly comparison; SELECTs only.
     "app.worktime.public.pattern_states",
     # KAN-722: the offboarded Betriebe of a group and their sole authors, which the

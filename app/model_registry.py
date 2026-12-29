@@ -197,6 +197,7 @@ from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
+from app.worktime.models.absence import WorktimeAbsence, WorktimeAbsenceChange, WorktimeAbsenceHistory
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -425,7 +426,10 @@ __all__ = [
     "VehiclePlate",
     "VehicleStockHolding",
     "WorkplaceType",
+    "WorktimeAbsence",
     "WorktimeAbsenceCategory",
+    "WorktimeAbsenceChange",
+    "WorktimeAbsenceHistory",
     "WorktimeBreak",
     "WorktimePattern",
     "WorktimePatternDay",

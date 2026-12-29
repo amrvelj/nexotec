@@ -1,9 +1,11 @@
 """Worktime's export declaration (KAN-218; FR-A-44): people with their patterns, the Betrieb's
-templates, its fixed breaks, its absence categories and the marker of their starting set. Every table carries `tenant_id`, so each is scoped by it."""
+templates, its fixed breaks, its absence categories with the marker of their starting set, and the
+absences with their changes and history. Every table carries `tenant_id`, so each is scoped by it."""
 
 from collections.abc import Sequence
 
 from app.core.export import ExportedTable, TableExporter, table_of
+from app.worktime.models.absence import WorktimeAbsence, WorktimeAbsenceChange, WorktimeAbsenceHistory
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -29,4 +31,7 @@ class WorktimeExporter(TableExporter):
             _tenant(WorktimeBreak),
             _tenant(WorktimeAbsenceCategory),
             _tenant(WorktimeStartingSet),
+            _tenant(WorktimeAbsence),
+            _tenant(WorktimeAbsenceChange),
+            _tenant(WorktimeAbsenceHistory),
         )

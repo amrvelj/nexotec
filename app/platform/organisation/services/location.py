@@ -166,6 +166,16 @@ def list_locations(db: Session, *, dealership_id: uuid.UUID, active: bool | None
     return list(db.scalars(stmt.order_by(TextSortKey(Location.name), Location.id)).all())
 
 
+def get_only_active_location_id(db: Session, *, dealership_id: uuid.UUID) -> uuid.UUID | None:
+    """The Betrieb's one location in use; None when it has several, for then which one is meant is
+    not known (KAN-1873: whose holidays hold for a person without a primary location)."""
+
+    found = db.scalars(
+        select(Location.id).where(Location.tenant_id == dealership_id, Location.is_active.is_(True)).limit(2)
+    ).all()
+    return found[0] if len(found) == 1 else None
+
+
 def get_location_or_404(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID) -> Location:
     """By (dealership, id): another Betrieb's location is a 404 (rule 7).
     A plain read — `platform.public` exports it (KAN-666), so it takes no lock;

@@ -145,7 +145,11 @@ from app.platform.organisation.services.labour_rate_settings import (
     LabourTimeUnit,
     labour_time_unit,
 )
-from app.platform.organisation.services.location import LocationLabel, get_location_labels
+from app.platform.organisation.services.location import (
+    LocationLabel,
+    get_location_labels,
+    get_only_active_location_id,
+)
 from app.platform.organisation.services.location_open_time import (
     ClosedPart,
     ClosedReason,
@@ -454,6 +458,7 @@ __all__ = [
     "get_location_or_404",
     "get_message_type",
     "get_offboarded_audit_attribution",
+    "get_only_active_location_id",
     "get_primary_location_id",
     "get_reference_value_label",
     "get_user_display_labels",

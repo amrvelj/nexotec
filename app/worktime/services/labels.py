@@ -1,5 +1,5 @@
 """The nightly refresh of worktime's copies of platform's names (rule 2's three-column pattern):
-a person's user name (`worktime.person_labels`) and a break's location name
+the user's name on a person and on an absence (`worktime.person_labels`) and a break's location name
 (`worktime.break_locations`), read through `app.platform.public` and committed per batch.
 
 The shared rules of the label refreshes (`.claude/rules/events-worker.md`): no `version` bump (no
@@ -11,7 +11,7 @@ FOR NO KEY UPDATE SKIP LOCKED, so a row a writer holds waits for the next night.
 
 import datetime as dt
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select, update
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.platform.public import get_location_labels, get_user_display_labels
+from app.worktime.models.absence import WorktimeAbsence
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.person import LABEL_LENGTH, WorktimePerson
 
@@ -43,15 +44,27 @@ class _Current:
 
 
 def refresh_person_labels(db: Session, *, commit: Callable[[], None] | None = None) -> RefreshReport:
-    def current(db: Session, people: list[WorktimePerson]) -> dict[uuid.UUID, _Current]:
-        labels = get_user_display_labels(db, {person.user_id for person in people})
+    """People first, then absences; one report for both. An absence's fact is not stated again: whoever
+    copied it refreshes the names of its people itself."""
+
+    def current(
+        db: Session, rows: Sequence[WorktimePerson] | Sequence[WorktimeAbsence]
+    ) -> dict[uuid.UUID, _Current]:
+        labels = get_user_display_labels(db, {row.user_id for row in rows})
         return {
-            person.id: _Current(found.label, keep=found.deactivated)
-            for person in people
-            if (found := labels.get(person.user_id)) is not None
+            row.id: _Current(found.label, keep=found.deactivated)
+            for row in rows
+            if (found := labels.get(row.user_id)) is not None
         }
 
-    return _refresh(db, WorktimePerson, "user", current, commit or db.commit)
+    finish = commit or db.commit
+    report = _refresh(db, WorktimePerson, "user", current, finish)
+    absences = _refresh(db, WorktimeAbsence, "user", current, finish)
+    return RefreshReport(
+        changed=report.changed + absences.changed,
+        restamped=report.restamped + absences.restamped,
+        unresolved=report.unresolved + absences.unresolved,
+    )
 
 
 def refresh_break_location_labels(db: Session, *, commit: Callable[[], None] | None = None) -> RefreshReport:
@@ -68,7 +81,7 @@ def refresh_break_location_labels(db: Session, *, commit: Callable[[], None] | N
     return _refresh(db, WorktimeBreak, "location", current, commit or db.commit)
 
 
-def _refresh[Row: (WorktimePerson, WorktimeBreak)](
+def _refresh[Row: (WorktimePerson, WorktimeAbsence, WorktimeBreak)](
     db: Session,
     model: type[Row],
     of: str,
@@ -124,9 +137,14 @@ def _refresh[Row: (WorktimePerson, WorktimeBreak)](
 
 def oldest_person_label_age_seconds(db: Session) -> float | None:
     """The gauge `dms.label.age_seconds{label="worktime.person"}` (rule 10). Well past a day: the
-    job stopped, or a user id names no user. None without a person."""
+    job stopped, or a user id names no user. The stalest of people and absences; None without either."""
 
-    return _age(db.scalar(select(func.min(WorktimePerson.user_label_refreshed_at))))
+    stamps = [
+        stamp
+        for model in (WorktimePerson, WorktimeAbsence)
+        if (stamp := db.scalar(select(func.min(model.user_label_refreshed_at)))) is not None
+    ]
+    return _age(min(stamps, default=None))
 
 
 def oldest_break_location_label_age_seconds(db: Session) -> float | None:
