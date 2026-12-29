@@ -7,9 +7,11 @@ number back, and concurrent callers wait on the range's row lock.
 
 The range continues each Betrieb's `S-` sequence. Until every environment runs
 this code, the counter Stock numbered with before (`stock_number_sequence`) is
-locked first, passed as `continue_after` and kept in step — an instance still
-on the old code during a rolling deploy, or after a rollback, takes the same
-row lock and numbers after the range, and the range after it. Lock order
+locked first, passed as `continue_after` and kept in step, so code from before
+KAN-1335 that runs again after a rollback takes the same row lock and numbers
+after the range, and the range after it. Old and new code do not run side by
+side within a deploy: the web service has a disk, so Render stops the old
+instance before the new one starts (`render.yaml`, KAN-402). Lock order
 everywhere: Stock's counter row, then Platform's range row.
 """
 

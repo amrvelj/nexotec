@@ -145,7 +145,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
   parts orders, part write-offs. The other five: `inUse` false,
   «Noch nicht in Gebrauch», editable until activation.
 - **Taking over a module's own counter** (ADR-443): the module locks it first, passes it as
-  `continue_after` and keeps it in step, so a rolling deploy repeats no number;
+  `continue_after` and keeps it in step, so the old code after a rollback repeats no number (no deploy runs old and new side by side, `render.yaml`);
   `scripts/continue_contract_and_stock_number_ranges.py` sets the screen's last number.
 - Each numbered record has a `number_known_to_range_check` in its context's `reconciliation.py`; a
   test inserting one itself takes its number from `tests/number_range_support.py`.
