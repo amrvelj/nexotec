@@ -18,10 +18,10 @@ Refused (409, with the bookings in the way):
 Warned and bookable (Anto, 2026-11-25):
 
 - `outside_working_hours` (check 18), per person: a piece of the booking,
-  split per local day (Europe/Zurich), that lies outside that weekday's
-  working hours (both intervals, a lunch break between them). A person with
-  no working hours entered gets no warning; one with hours, but none on that
-  weekday, is outside them.
+  split per local day (Europe/Zurich), that lies outside that day's working
+  hours (both intervals, a lunch break between them), by the working pattern
+  in force on that day. A day with no pattern in force gives no warning; a day
+  the pattern in force does not work is outside.
 - `before_drop_off`: work of reference R starting before R's drop-off slot
   ends; `after_pick_up`: work of R ending after R's pick-up slot starts.
 - `resource_blocked`: a resource held by an active block at an overlapping
@@ -50,7 +50,14 @@ from sqlalchemy.orm import Session
 
 from app.core.relative_dates import session_zone
 from app.planning.models.booking import Booking, BookingKind, BookingResource, BookingStatus, WarningCode
-from app.planning.models.resource import Resource, ResourceKind, WorkingHours
+from app.planning.models.resource import Resource, ResourceKind
+from app.planning.services.person_hours import (
+    HoursDay,
+    HoursPattern,
+    hours_on,
+    pattern_in_force,
+    patterns_of,
+)
 
 CAR_AT_ANOTHER_WORKPLACE = "planning_car_at_another_workplace"
 WORKPLACE_TAKEN = "planning_workplace_taken"
@@ -219,7 +226,7 @@ def _local_day_pieces(starts_at: dt.datetime, ends_at: dt.datetime) -> list[tupl
         day += dt.timedelta(days=1)
 
 
-def _intervals(day: dt.date, hours: WorkingHours) -> list[tuple[dt.datetime, dt.datetime]]:
+def _intervals(day: dt.date, hours: HoursDay) -> list[tuple[dt.datetime, dt.datetime]]:
     zone = session_zone()
 
     def instant(at: dt.time) -> dt.datetime:
@@ -232,17 +239,17 @@ def _intervals(day: dt.date, hours: WorkingHours) -> list[tuple[dt.datetime, dt.
 
 
 def outside_working_hours(
-    week: Sequence[WorkingHours], starts_at: dt.datetime, ends_at: dt.datetime
+    patterns: Sequence[HoursPattern], starts_at: dt.datetime, ends_at: dt.datetime
 ) -> bool:
     """Whether any piece of the interval lies outside the person's working
-    hours. An empty week — no hours entered — is never outside (rule 7:
-    «not set» is quiet)."""
+    hours that day. A day with no pattern in force — the hours are unknown —
+    is never outside (rule 7: «not set» is quiet)."""
 
-    if not week:
-        return False
-    by_weekday = {row.weekday: row for row in week}
     for day, piece_start, piece_end in _local_day_pieces(starts_at, ends_at):
-        hours = by_weekday.get(day.isoweekday())
+        pattern = pattern_in_force(patterns, day)
+        if pattern is None:
+            continue
+        hours = hours_on(pattern, day)
         if hours is None:
             return True
         if not any(start <= piece_start and piece_end <= end for start, end in _intervals(day, hours)):
@@ -250,13 +257,23 @@ def outside_working_hours(
     return False
 
 
-def _working_hours_of(db: Session, person_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, list[WorkingHours]]:
-    found: dict[uuid.UUID, list[WorkingHours]] = {person_id: [] for person_id in person_ids}
+def _working_hours_of(
+    db: Session, dealership_id: uuid.UUID, person_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[HoursPattern]]:
+    """Each person resource's working patterns, held by the user it is."""
+
     if not person_ids:
-        return found
-    for row in db.scalars(select(WorkingHours).where(WorkingHours.resource_id.in_(set(person_ids)))):
-        found[row.resource_id].append(row)
-    return found
+        return {}
+    users = {
+        resource_id: user_id
+        for resource_id, user_id in db.execute(
+            select(Resource.id, Resource.user_id).where(
+                Resource.tenant_id == dealership_id, Resource.id.in_(set(person_ids)), Resource.user_id.is_not(None)
+            )
+        )
+    }
+    patterns = patterns_of(db, dealership_id=dealership_id, user_ids=set(users.values()))
+    return {resource_id: patterns[user_id] for resource_id, user_id in users.items()}
 
 
 def slots_of(
@@ -294,9 +311,9 @@ def _warnings(db: Session, candidate: Candidate) -> list[BookingWarning]:
         return []
     warnings: list[BookingWarning] = []
     people = [resource.id for resource in candidate.resources if resource.kind is ResourceKind.PERSON]
-    weeks = _working_hours_of(db, people)
+    patterns = _working_hours_of(db, candidate.dealership_id, people)
     for person in people:
-        if outside_working_hours(weeks[person], candidate.starts_at, candidate.ends_at):
+        if outside_working_hours(patterns[person], candidate.starts_at, candidate.ends_at):
             warnings.append(BookingWarning(code=WarningCode.OUTSIDE_WORKING_HOURS, resource_id=person))
 
     if candidate.kind is BookingKind.WORK and candidate.reference_id is not None:

@@ -28,7 +28,10 @@ paths:
   customer@head` (`--autogenerate` when models changed) — and never writes another context's
   tables. The one read: a backfill of a new three-column label may read the owner's table once, with
   `depends_on` naming the revision that made the column, skipped offline (ADR-390; sales `a4c9e2d7f1b3`,
-  customer `d4a1f6c8e3b7`, integration `ab2382228f1e`). A stub context's first migration needs a new labelled branch root and its folder in
+  customer `d4a1f6c8e3b7`, integration `ab2382228f1e`). One exception, once: worktime's `d4a6190be27c`
+  copies the working hours out of planning's tables, a fact's move to its new owner (ADR-522 (3)); a further move is
+  an ADR. A `depends_on` never names another chain's head, which `alembic_version` would then not hold (worktime's
+  empty `a93c1f6e52d8`). A stub context's first migration needs a new labelled branch root and its folder in
   `alembic.ini`'s `version_locations`.
 - **Two heads in one chain:** on a branch, re-parent the branch's own revision onto the other one;
   once both are on `main` (a deploy may hold both), join them with an empty in-chain merge revision

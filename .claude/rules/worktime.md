@@ -56,4 +56,7 @@ a line). Written by KAN-1872 (2026-12-28). -->
 - **Labels:** `worktime.person_labels` and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.
 - **Ownership provider:** answers nothing; a leaver's patterns are about that person and stay.
-- **Still planning's until the hours move:** `planning_working_hours` and its write path.
+- **Moved from planning (migration `d4a6190be27c`):** each planner person's week became one pattern from the day the
+  resource was created; before that day the hours are unknown. No fact was published: planning filled its copy itself.
+- **`worktime.public`:** the fact's name and `pattern_states` (every person's state as the fact states it), for a
+  consumer's nightly reconciliation only, never for a request.

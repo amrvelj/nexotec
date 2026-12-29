@@ -27,7 +27,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **Built (KAN-808 PR-1a; ADR-221):** the S7 lists (workplace types, technician types with rank and
   counted-time factor, qualifications — «mandatory» stored only) and the resources: a person (a user
   who works in the Betrieb, one per user per Betrieb, at one location; Anto 2026-11-25) or a workplace
-  (a name unique at its location), with qualifications and weekly working hours (a second interval).
+  (a name unique at its location), with qualifications.
   API `api/resources.py` under `…/planning/`, router-level `aftersales` gate (T3) then the Workshop read gate
   (`require_module_read(ReadModule.WORKSHOP)`, ADR-348), matrix row
   `planner_resources` (aftersales and the manager read, the manager writes), Dealer Administration
@@ -59,7 +59,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `planning_car_at_another_workplace`, `planning_workplace_taken` (check 16: the same car at the same
   workplace is allowed), `planning_person_twice_on_job` (check 17; one person on two different jobs is
   allowed); the car is checked per Betrieb. Warned — `outside_working_hours` (check 18, split per
-  local day; a person without hours gets none), `before_drop_off` (work starting before R's drop-off
+  local day, by the pattern in force that day; none in force: no warning), `before_drop_off` (work starting before R's drop-off
   slot ends), `after_pick_up` (ending after R's pick-up slot starts), `resource_blocked` (Anto,
   2026-11-25: warned, never refused) — 422 `planning_warnings_unconfirmed` until `confirmed_warnings`
   holds every warning shown (`ConfirmedWarning`: code, resource, booking against — per warning, never
@@ -107,8 +107,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `app/checklist_registry.py`): a reminder, complete while one active location has an active workplace and an active
   person who works in the Betrieb.
 - **The S7 screen and the planner page** (KAN-808 PR-2, KAN-809): `planning-screens.md`.
-- **It owns:** resources (people, workplaces, bookable cars) with their types, qualifications and
-  working hours; bookings and blocks; the overlap rule; the record of an overruled warning.
+- **It owns:** resources (people, workplaces, bookable cars) with their types and qualifications; bookings and blocks; the overlap rule; the record of an overruled warning.
 - **It owns no order, car or customer.** A caller's reference is the three-column pattern (id, label,
   `labelRefreshedAt`), passed in by the caller — the car of a work booking too. The job of a work booking may carry its owner's addition number beside the label (`LabelledJob.addition_number`, column `job_addition_number`, KAN-1104, ADR-345): the planner composes «Ergänzung n: <label>», never stored; a plain `LabelledId` keeps the idempotency body as before. The car moves on facts only, as a
   reference move (no version, fact or history): `planning.order_bookings_on_vehicle_identified` (KAN-862) and
@@ -118,4 +117,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **Section 3.8 in short:** checks 16 and 17 refuse; check 18, the slots and a block warn; a block is
   always possible. Two people on one job, two jobs on one car at one workplace, hours planned above
   hours sold: allowed. No rule lives only in the frontend.
-- Working hours move to `worktime` (ADR-522 (3), `worktime.md`).
+- **Working hours are worktime's** (ADR-522 (3), KAN-1872); planning reads its copy: `planning-hours.md`.

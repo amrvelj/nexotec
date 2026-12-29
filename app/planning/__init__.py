@@ -1,6 +1,6 @@
 """Planning — the thirteenth bounded context (KAN-804, ADR on Decision A of
 Aftersales slice 1, amending ADR-131): resources (people, workplaces,
-bookable cars) with their types, qualifications and working hours; bookings
+bookable cars) with their types and qualifications; bookings
 and blocks; the overlap rule; the record of an overruled warning.
 
 Empty today, like `aftersales` and `parts`: the package exists so every

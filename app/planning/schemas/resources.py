@@ -123,22 +123,11 @@ class WorkingDay(CamelModel):
     """One working weekday (ISO: 1 = Monday … 7 = Sunday), local times to the
     minute, e.g. 07:30–12:00 and 13:00–17:00."""
 
-    model_config = ConfigDict(extra="forbid")
-
     weekday: int
     starts_at: dt.time
     ends_at: dt.time
     second_starts_at: dt.time | None = None
     second_ends_at: dt.time | None = None
-
-
-class WorkingHoursUpdate(CamelModel):
-    """The person's whole week, replacing what is stored (PUT, If-Match on the
-    resource's version). A weekday that is not sent is not worked."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    days: list[WorkingDay] = Field(max_length=7)
 
 
 class ResourceRead(CamelModel):
@@ -157,7 +146,13 @@ class ResourceRead(CamelModel):
     workplace_type_id: uuid.UUID | None
     technician_type_id: uuid.UUID | None
     qualification_ids: list[uuid.UUID]
+    # The days of the week running today, by planning's copy of the person's working pattern
+    # (worktime owns it). Empty with `workingHoursValidFrom` set: the person does not work.
     working_hours: list[WorkingDay]
+    # The first day of the pattern in force today; null: the hours are unknown.
+    working_hours_valid_from: dt.date | None
+    # The first day of the next pattern; null: none is entered.
+    working_hours_next_from: dt.date | None
     # Whether the resource appears in the planner.
     is_active: bool
     sort_order: int

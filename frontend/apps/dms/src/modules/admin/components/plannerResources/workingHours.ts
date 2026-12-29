@@ -1,10 +1,10 @@
-import type { WorkingDay, WorkingHoursUpdate } from '../../../../api/types'
+import type { WorkingDay } from '../../../../api/types'
 
 /**
- * KAN-808 — a person's working week in the planner-resources screen. The API
- * holds one row per worked ISO weekday (1 = Monday … 7 = Sunday) with an
+ * KAN-808 — a person's working week as a form. The API holds one row per
+ * worked ISO weekday (1 = Monday … 7 = Sunday) with an
  * optional second interval (after the lunch break); a weekday not sent is not
- * worked. The PUT replaces the whole week under the resource's If-Match.
+ * worked.
  * Local wall-clock times to the minute (Europe/Zurich), never instants.
  */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
@@ -40,7 +40,7 @@ export function weekToForm(days: readonly WorkingDay[]): WorkingWeekForm {
 }
 
 /** A day's entries as the API takes them, or null when they cannot be true —
- * the same rule as the API's `planning_working_hours_invalid`: each interval
+ * the same rule as the API's `worktime_pattern_invalid`: each interval
  * ends after it starts, the second starts after the first ends. */
 function dayToApi(weekday: number, day: WorkingDayForm): WorkingDay | null {
   if (!day.startsAt || !day.endsAt || day.startsAt >= day.endsAt) return null
@@ -57,8 +57,8 @@ function dayToApi(weekday: number, day: WorkingDayForm): WorkingDay | null {
   }
 }
 
-/** The PUT body, or the first weekday whose times cannot be true. */
-export function formToWeek(week: WorkingWeekForm): { body: WorkingHoursUpdate } | { invalidWeekday: number } {
+/** The days as the API takes them, or the first weekday whose times cannot be true. */
+export function formToWeek(week: WorkingWeekForm): { body: { days: WorkingDay[] } } | { invalidWeekday: number } {
   const days: WorkingDay[] = []
   for (const weekday of WEEKDAYS) {
     const day = week[weekday]

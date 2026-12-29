@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formToWeek, weekToForm } from './workingHours'
 
 // KAN-808 — the working-week editor's form, mirroring the API's checks
-// (planning_working_hours_invalid) so a slip is named before the PUT.
+// (worktime_pattern_invalid) so a slip is named before it is sent.
 
 describe('a person’s working week (KAN-808)', () => {
   it('round-trips a week with a lunch break; a day not worked is not sent', () => {

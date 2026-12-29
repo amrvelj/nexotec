@@ -2981,26 +2981,6 @@ export interface paths {
         patch: operations["update_resource_v1_dealerships__dealership_id__planning_resources__resource_id__patch"];
         trace?: never;
     };
-    "/v1/dealerships/{dealership_id}/planning/resources/{resource_id}/working-hours": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace Working Hours
-         * @description A person's whole week, under the resource's version.
-         */
-        put: operations["replace_working_hours_v1_dealerships__dealership_id__planning_resources__resource_id__working_hours_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/dealerships/{dealership_id}/planning/technician-types": {
         parameters: {
             query?: never;
@@ -21201,6 +21181,10 @@ export interface components {
             version: number;
             /** Workinghours */
             workingHours: components["schemas"]["WorkingDay"][];
+            /** Workinghoursnextfrom */
+            workingHoursNextFrom: string | null;
+            /** Workinghoursvalidfrom */
+            workingHoursValidFrom: string | null;
             /** Workplacetypeid */
             workplaceTypeId: string | null;
         };
@@ -25589,15 +25573,6 @@ export interface components {
             startsAt: string;
             /** Weekday */
             weekday: number;
-        };
-        /**
-         * WorkingHoursUpdate
-         * @description The person's whole week, replacing what is stored (PUT, If-Match on the
-         *     resource's version). A weekday that is not sent is not worked.
-         */
-        WorkingHoursUpdate: {
-            /** Days */
-            days: components["schemas"]["WorkingDay"][];
         };
         /** WorkplaceCreate */
         WorkplaceCreate: {
@@ -33725,47 +33700,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ResourceUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResourceRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    replace_working_hours_v1_dealerships__dealership_id__planning_resources__resource_id__working_hours_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-                "If-Match"?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                resource_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkingHoursUpdate"];
             };
         };
         responses: {

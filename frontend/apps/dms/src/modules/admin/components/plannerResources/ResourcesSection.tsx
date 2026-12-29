@@ -173,7 +173,7 @@ export function ResourcesSection({
                                 aria-label={t('plannerResources.hours.openNamed', { name })}
                                 onClick={() => onWorkingHours(resource)}
                               >
-                                {resource.workingHours.length === 0
+                                {resource.workingHoursValidFrom === null
                                   ? t('plannerResources.hours.notEntered')
                                   : t('plannerResources.hours.days', { count: resource.workingHours.length })}
                               </Button>

@@ -661,7 +661,6 @@ export type PersonCreate = Schemas['PersonCreate']
 export type WorkplaceCreate = Schemas['WorkplaceCreate']
 export type ResourceUpdate = Schemas['ResourceUpdate']
 export type WorkingDay = Schemas['WorkingDay']
-export type WorkingHoursUpdate = Schemas['WorkingHoursUpdate']
 export type PersonCandidateList = Schemas['PersonCandidateList']
 export type PersonCandidateRead = Schemas['PersonCandidateRead']
 // KAN-809 — the planner page (PL1, PL2, PL4)

@@ -21,11 +21,12 @@ const DAY = '2027-03-01'
 const resource = (id: string, extra: Record<string, unknown>) => ({
   id, kind: 'person', locationId: 'loc-1', locationLabel: 'Hauptsitz', userId: null, userLabel: null,
   personActsHere: true, name: null, workplaceTypeId: null, technicianTypeId: null, qualificationIds: [],
-  workingHours: [], isActive: true, sortOrder: 0, version: 1, createdAt: '2026-11-25T08:00:00Z', ...extra,
+  workingHours: [], workingHoursValidFrom: null, workingHoursNextFrom: null, isActive: true, sortOrder: 0, version: 1, createdAt: '2026-11-25T08:00:00Z', ...extra,
 })
 const LEA = resource('r-lea', {
   userId: 'u-1', userLabel: 'Lea Meier', technicianTypeId: 'tt-1',
   workingHours: [{ weekday: 1, startsAt: '07:30:00', endsAt: '12:00:00', secondStartsAt: '13:00:00', secondEndsAt: '17:00:00' }],
+  workingHoursValidFrom: '2026-01-01',
 })
 const LIFT = resource('r-lift', { kind: 'workplace', name: 'Bühne 1', workplaceTypeId: 'wt-1' })
 

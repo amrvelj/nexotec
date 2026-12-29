@@ -20,7 +20,6 @@ import type {
   QualificationRead,
   ResourceRead,
   TechnicianTypeRead,
-  WorkingHoursUpdate,
   WorkplaceTypeRead,
 } from '../../../../api/types'
 import { useFieldHint } from '../../../../shared/useFieldHint'
@@ -28,8 +27,7 @@ import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntr
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName, useRefusal } from './refusal'
-import { WEEKDAYS, formToWeek, weekToForm, type WorkingDayForm, type WorkingWeekForm } from './workingHours'
-import { TimeField } from '../../../../shared/DateField'
+import { WEEKDAYS, weekToForm } from './workingHours'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -465,143 +463,58 @@ export function ResourceDialog({
 }
 
 /**
- * A person's working week: a row per weekday, an optional second interval
- * (after the lunch break). Sent whole as a PUT under the resource's If-Match.
- * A reader sees the same week without inputs.
+ * A person's hours of the week running now, to read: they are entered in the
+ * person's working patterns (KAN-1872, ADR-522), not in the planner.
  */
-export function WorkingHoursDialog({
-  resource,
-  canWrite,
-  onClose,
-  onSave,
-  onReload,
-}: {
-  resource: ResourceRead
-  canWrite: boolean
-  onClose: () => void
-  onSave: (body: WorkingHoursUpdate) => Promise<void>
-  onReload: () => void
-}) {
+export function WorkingHoursDialog({ resource, onClose }: { resource: ResourceRead; onClose: () => void }) {
   const { t } = useTranslation()
-  const [week, setWeek] = useState<WorkingWeekForm>(() => weekToForm(resource.workingHours))
-  const [invalid, setInvalid] = useState<string | null>(null)
-  const { refusal, reloadLabel, submitting, submit } = useSave()
+  const week = weekToForm(resource.workingHours)
   const title = t('plannerResources.hours.title', { name: resource.userLabel ?? '' })
-  const setDay = (weekday: number, patch: Partial<WorkingDayForm>) => {
-    setInvalid(null)
-    setWeek((current) => ({ ...current, [weekday]: { ...current[weekday], ...patch } }))
-  }
 
-  const table = (
-    <Table withRowBorders={false} verticalSpacing={4} aria-label={title}>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th />
-          <Table.Th>{t('plannerResources.hours.startsAt')}</Table.Th>
-          <Table.Th>{t('plannerResources.hours.endsAt')}</Table.Th>
-          <Table.Th>{t('plannerResources.hours.secondStartsAt')}</Table.Th>
-          <Table.Th>{t('plannerResources.hours.secondEndsAt')}</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {WEEKDAYS.map((weekday) => {
-          const day = week[weekday]
-          const dayName = t(`locations.hours.weekdays.${weekday}`)
-          const time = (field: 'startsAt' | 'endsAt' | 'secondStartsAt' | 'secondEndsAt', label: string) => (
-            <Table.Td>
-              {canWrite ? (
-                <TimeField
-                  size="xs"
-                  aria-label={`${dayName} ${label}`}
-                  value={day[field]}
-                  onChange={(value) => setDay(weekday, { [field]: value })}
-                />
-              ) : (
-                <Text fz="sm">{day[field] || '–'}</Text>
-              )}
-            </Table.Td>
-          )
-          return (
-            <Table.Tr key={weekday}>
-              <Table.Td w={140}>
-                {canWrite ? (
-                  <Checkbox
-                    label={dayName}
-                    checked={day.works}
-                    onChange={(event) =>
-                      setDay(
-                        weekday,
-                        event.currentTarget.checked
-                          ? { works: true, startsAt: day.startsAt || '07:30', endsAt: day.endsAt || '17:00' }
-                          : { works: false },
-                      )
-                    }
-                  />
-                ) : (
-                  <Text fz="sm">{dayName}</Text>
-                )}
-              </Table.Td>
-              {day.works ? (
-                <>
-                  {time('startsAt', t('plannerResources.hours.startsAt'))}
-                  {time('endsAt', t('plannerResources.hours.endsAt'))}
-                  {time('secondStartsAt', t('plannerResources.hours.secondStartsAt'))}
-                  {time('secondEndsAt', t('plannerResources.hours.secondEndsAt'))}
-                </>
-              ) : (
-                <Table.Td colSpan={4}>
-                  <Text c="dimmed" fz="sm">
-                    {t('plannerResources.hours.off')}
-                  </Text>
-                </Table.Td>
-              )}
-            </Table.Tr>
-          )
-        })}
-      </Table.Tbody>
-    </Table>
-  )
-
-  if (!canWrite) {
-    return (
-      <Modal opened onClose={onClose} title={title} size="lg">
-        {resource.workingHours.length === 0 ? (
-          <Text c="dimmed" fz="sm">
-            {t('plannerResources.hours.none')}
-          </Text>
-        ) : (
-          table
-        )}
-      </Modal>
-    )
-  }
   return (
-    <FormDialog
-      opened
-      size="lg"
-      onClose={onClose}
-      title={title}
-      submitLabel={t('common.save')}
-      cancelLabel={t('common.cancel')}
-      submitting={submitting}
-      onSubmit={() => {
-        const result = formToWeek(week)
-        if ('invalidWeekday' in result) {
-          setInvalid(t('plannerResources.hours.invalid', { day: t(`locations.hours.weekdays.${result.invalidWeekday}`) }))
-          return
-        }
-        return submit(() => onSave(result.body))
-      }}
-    >
-      <Stack gap="sm">
-        <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={onReload} />
-        {invalid && (
-          <Alert color="red" role="alert">
-            {invalid}
-          </Alert>
-        )}
-        {table}
-      </Stack>
-    </FormDialog>
+    <Modal opened onClose={onClose} title={title} size="lg">
+      {resource.workingHoursValidFrom === null ? (
+        <Text c="dimmed" fz="sm">
+          {t('plannerResources.hours.none')}
+        </Text>
+      ) : (
+        <Table withRowBorders={false} verticalSpacing={4} aria-label={title}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th />
+              <Table.Th>{t('plannerResources.hours.startsAt')}</Table.Th>
+              <Table.Th>{t('plannerResources.hours.endsAt')}</Table.Th>
+              <Table.Th>{t('plannerResources.hours.secondStartsAt')}</Table.Th>
+              <Table.Th>{t('plannerResources.hours.secondEndsAt')}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {WEEKDAYS.map((weekday) => {
+              const day = week[weekday]
+              return (
+                <Table.Tr key={weekday}>
+                  <Table.Td w={140}>
+                    <Text fz="sm">{t(`locations.hours.weekdays.${weekday}`)}</Text>
+                  </Table.Td>
+                  {day.works ? (
+                    (['startsAt', 'endsAt', 'secondStartsAt', 'secondEndsAt'] as const).map((field) => (
+                      <Table.Td key={field}>
+                        <Text fz="sm">{day[field] || '–'}</Text>
+                      </Table.Td>
+                    ))
+                  ) : (
+                    <Table.Td colSpan={4}>
+                      <Text c="dimmed" fz="sm">
+                        {t('plannerResources.hours.off')}
+                      </Text>
+                    </Table.Td>
+                  )}
+                </Table.Tr>
+              )
+            })}
+          </Table.Tbody>
+        </Table>
+      )}
+    </Modal>
   )
 }

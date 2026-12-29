@@ -47,7 +47,8 @@ const LIST_PATHS: Record<PlannerList, string> = {
  * › Grundwerte only (KAN-910 criterion 27, D-A-48); then the
  * three lists (workplace types, technician types, qualifications), and the
  * resources: people and workplaces per location, with their type,
- * qualifications and a person's working week.
+ * qualifications and a person's working hours to read (entered in the
+ * person's working patterns, KAN-1872).
  *
  * Aftersales and the manager read; the manager writes (`planner_resources`).
  * Every write to a versioned row sends If-Match; a stale version offers a
@@ -279,19 +280,7 @@ export function PlannerResourcesPage() {
         />
       )}
       {hoursFor && (
-        <WorkingHoursDialog
-          resource={hoursFor}
-          canWrite={canWrite}
-          onClose={() => setHoursFor(closeOnly(hoursFor))}
-          onReload={reload}
-          onSave={async (body) => {
-            await api.put(`${planning}/resources/${hoursFor.id}/working-hours`, body, {
-              'If-Match': String(hoursFor.version),
-            })
-            setHoursFor(closeOnly(hoursFor))
-            await refresh()
-          }}
-        />
+        <WorkingHoursDialog resource={hoursFor} onClose={() => setHoursFor(closeOnly(hoursFor))} />
       )}
       {deactivating && (
         <ConfirmDialog

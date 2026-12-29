@@ -224,16 +224,9 @@ def test_planner_resources(work):
     work.call("PATCH", f"/planning/resources/{lift['id']}", version=lift["version"], json={"name": "Lift A"})
     row = work.audited("planning_resource", "update")
     assert (row.before["name"], row.after["name"]) == ("Lift 1", "Lift A")
-    body = {
-        "firstName": "Reto", "lastName": "Meier", "email": new_email("reto"), "role": "technician",
-        "accessRoles": ["technician"], "primaryLocationId": work.location()["id"],
-    }
-    technician = work.call("POST", "/users", json=body, ok=201)
-    person = {"kind": "person", "userId": technician["id"], "locationId": work.location()["id"]}
-    reto = work.call("POST", "/planning/resources", json=person, ok=201)
-    week = {"days": [{"weekday": 1, "startsAt": "07:30", "endsAt": "17:00"}]}
-    work.call("PUT", f"/planning/resources/{reto['id']}/working-hours", version=reto["version"], json=week)
-    assert work.audited("planning_resource", "working_hours_replaced").after is not None
+    person = {"kind": "person", "userId": work.staff_made_user(), "locationId": work.location()["id"]}
+    sandra = work.call("POST", "/planning/resources", json=person, ok=201)
+    assert work.audited("planning_resource", "create").after["userId"] == sandra["userId"]
 
 
 def test_breaks_and_pattern_templates(work):

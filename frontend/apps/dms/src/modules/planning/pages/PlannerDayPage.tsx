@@ -40,7 +40,7 @@ function entryName(entry: { name: string; nameTranslations: Record<string, strin
 /** The hatched spans of a person on a weekday: outside the hours entered. A person with no hours
  * entered at all is shown without any (the server warns for none either, planning.md). */
 function offDuty(resource: ResourceRead, weekday: number): DayGridSpan[] {
-  if (resource.kind !== 'person' || resource.workingHours.length === 0) return []
+  if (resource.kind !== 'person' || resource.workingHoursValidFrom === null) return []
   const day = resource.workingHours.find((d) => d.weekday === weekday)
   if (!day) return [{ startMinute: 0, endMinute: DAY_MINUTES }]
   const spans: DayGridSpan[] = [{ startMinute: 0, endMinute: minutesOf(day.startsAt) }]

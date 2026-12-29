@@ -488,7 +488,6 @@ const REASON_KEYS: Record<string, string> = {
       'planning_person_only',
       'planning_workplace_name_taken',
       'planning_workplace_only',
-      'planning_working_hours_invalid',
       // KAN-1872 — the Betrieb's fixed breaks, pattern templates and people's working patterns.
       'worktime_break_invalid',
       'worktime_full_week_empty',

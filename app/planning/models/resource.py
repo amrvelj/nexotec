@@ -3,7 +3,8 @@ each at one location of the Betrieb.
 
 - A **person** is a platform user who works in the Betrieb: one person
   resource per user per Betrieb (Anto, 2026-11-25), at one location, with a
-  technician type, qualifications and weekly working hours.
+  technician type and qualifications. The working hours are worktime's;
+  planning reads its copy of them (`models/person_hours.py`).
 - A **workplace** is a named place at a location (a lift, a diagnosis bay),
   with a workplace type; its name is unique at its location.
 
@@ -14,11 +15,6 @@ so a resource never names another Betrieb's entry.
 
 `is_active` says whether the resource appears in the planner; a resource is
 deactivated, never deleted, so a booking never names nothing.
-
-Working hours are local wall-clock times (Europe/Zurich), one row per
-weekday with an optional second interval (a lunch break), the shape of
-`location_opening_hours`. They are replaced as a set under the resource's
-version, so the rows carry no version of their own.
 """
 
 import datetime as dt
@@ -32,7 +28,6 @@ from sqlalchemy import (
     Index,
     SmallInteger,
     String,
-    Time,
     UniqueConstraint,
     text,
 )
@@ -136,32 +131,3 @@ class ResourceQualification(PrimaryKeyMixin, PlanningTenantMixin, Base):
 
     resource_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
     qualification_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
-
-
-class WorkingHours(PrimaryKeyMixin, PlanningTenantMixin, Base):
-    """One working weekday of a person (ISO: 1 = Monday … 7 = Sunday)."""
-
-    __tablename__ = "planning_working_hours"
-    __table_args__ = (
-        UniqueConstraint("resource_id", "weekday", name="uq_planning_working_hours_resource_weekday"),
-        ForeignKeyConstraint(
-            ["resource_id", "tenant_id"],
-            ["planning_resource.id", "planning_resource.tenant_id"],
-            name="fk_planning_working_hours_resource_tenant",
-        ),
-        CheckConstraint("weekday BETWEEN 1 AND 7", name="ck_planning_working_hours_weekday"),
-        CheckConstraint("starts_at < ends_at", name="ck_planning_working_hours_interval"),
-        CheckConstraint(
-            "(second_starts_at IS NULL AND second_ends_at IS NULL) OR "
-            "(second_starts_at IS NOT NULL AND second_ends_at IS NOT NULL "
-            "AND ends_at < second_starts_at AND second_starts_at < second_ends_at)",
-            name="ck_planning_working_hours_second_interval",
-        ),
-    )
-
-    resource_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
-    weekday: Mapped[int] = mapped_column(SmallInteger, nullable=False)
-    starts_at: Mapped[dt.time] = mapped_column(Time, nullable=False)
-    ends_at: Mapped[dt.time] = mapped_column(Time, nullable=False)
-    second_starts_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True)
-    second_ends_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True)

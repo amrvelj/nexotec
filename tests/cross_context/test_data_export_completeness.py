@@ -122,6 +122,7 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.parts.services import master_data as parts_lists
     from app.planning.services import lists as planning_lists
     from app.planning.services import resources as planning_resources
+    from app.planning.services.person_hours import apply_person_hours
     from app.platform.organisation.models.dealership import Location
     from app.sales.models.document import DocumentOwnerType, SalesDocument
     from app.sales.services.offer import create_offer
@@ -222,6 +223,9 @@ def _seed(client, engine, dealership_id, headers, manager):
         )
         person = add_person(session, tenant, uuid.UUID(manager["id"]))
         add_pattern(session, person)
+        apply_person_hours(
+            session, dealership_id=tenant, user_id=person.user_id, version=1, patterns=[]
+        )
         add_template(session, tenant)
         add_break(session, tenant)
         session.commit()
@@ -277,6 +281,7 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("valuation", "valuation"): 1,
         ("planning", "planning_workplace_type"): 1,
         ("planning", "planning_resource"): 1,
+        ("planning", "planning_person_hours"): 1,
         ("parts", "parts_article_group"): 1,
         ("worktime", "worktime_person"): 1,
         ("worktime", "worktime_pattern"): 1,
