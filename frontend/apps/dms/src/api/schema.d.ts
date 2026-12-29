@@ -26920,6 +26920,18 @@ export interface components {
             visibleToAll: boolean;
         };
         /**
+         * WorktimeAbsenceCategoryThen
+         * @description What the category was called when it happened: a later rename changes no history.
+         */
+        WorktimeAbsenceCategoryThen: {
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+        };
+        /**
          * WorktimeAbsenceCategoryWrite
          * @description The whole category, on create and on change. Every field is required: one left out would be a
          *     silent change.
@@ -26984,8 +26996,12 @@ export interface components {
          * @description The absence as it stood after it.
          */
         WorktimeAbsenceHistoryDetails: {
-            /** Category */
-            category: string;
+            category: components["schemas"]["WorktimeAbsenceCategoryThen"];
+            /**
+             * Categorychanged
+             * @default false
+             */
+            categoryChanged?: boolean;
             change?: components["schemas"]["WorktimeAbsenceAskedChange"] | null;
             /**
              * Notechanged
@@ -27155,6 +27171,8 @@ export interface components {
             resultingState: components["schemas"]["AbsenceState"];
             /** Skipped */
             skipped: components["schemas"]["WorktimeSkippedDay"][];
+            /** Takesholidaydays */
+            takesHolidayDays: boolean;
         };
         /** WorktimeAbsenceRead */
         WorktimeAbsenceRead: {

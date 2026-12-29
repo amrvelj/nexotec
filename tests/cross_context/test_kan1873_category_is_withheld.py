@@ -91,7 +91,7 @@ def _routes_with(*models) -> set[str]:
 def test_the_whole_absence_is_answered_only_where_it_may_be_opened():
     parts = [
         shapes.WorktimeAbsenceRead, shapes.WorktimeAbsenceKind, shapes.WorktimeAbsenceHistoryDetails,
-        shapes.WorktimeAbsenceHistoryRead, shapes.WorktimeAbsenceOpenChange,
+        shapes.WorktimeAbsenceCategoryThen, shapes.WorktimeAbsenceHistoryRead, shapes.WorktimeAbsenceOpenChange,
     ]
     for part in parts:
         assert _routes_with(part) == WHOLE, part.__name__

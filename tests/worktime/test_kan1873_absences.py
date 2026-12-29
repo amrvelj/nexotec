@@ -43,7 +43,9 @@ def test_marco_asks_and_his_superior_approves(garage):
     assert [(line.occasion.value, line.actor_name, line.details["state"]) for line in garage.history()] == [
         ("requested", "Marco Rossi", "requested"), ("approved", "Sandra Meier", "approved"),
     ]
-    assert garage.history()[0].details["category"] == "Ferien"
+    assert garage.history()[0].details["category"] == {
+        "name": "Ferien", "nameTranslations": {"en": "Holidays", "fr": "Vacances", "it": "Vacanze"},
+    }
 
     assert garage.stated() == [("requested", "requested", "requested", 1), ("approved", "approved", "approved", 2)]
     label = {
@@ -89,7 +91,7 @@ def test_the_audit_log_and_the_facts_never_say_more_than_they_may(garage):
     for text in ("Ferien", "Krankheit", *map(str, garage.kinds.values())):
         assert text not in logged
     last = garage.history()[-1]
-    assert (last.details["category"], last.details["refusalReason"]) == ("Krankheit", "GRUND-9")
+    assert (last.details["category"]["name"], last.details["refusalReason"]) == ("Krankheit", "GRUND-9")
 
 
 def test_the_superior_and_any_manager_enter_for_the_person_also_backwards(garage):
@@ -220,6 +222,11 @@ def test_the_category_stays_what_the_person_asked_for(garage):
     )
     assert refused["status"] == 422
     assert garage.act(absences.change, garage.sandra, row, entry=garage.entry("compensation")).version == 2
+    first, changed = garage.history()
+    assert "categoryChanged" not in first.details
+    assert (changed.details["categoryChanged"], changed.details["category"]["name"]) == (
+        True, "Kompensation (Überzeit)"
+    )
 
 
 def test_an_approved_absence_is_the_superiors_to_change_and_cancel(garage):

@@ -14,7 +14,6 @@ import type {
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { apiRefusalText } from '../../../shared/apiRefusal'
-import { entryName } from '../../../shared/displayNames'
 import { RefusalAlert } from '../../../shared/RefusalAlert'
 import { useFocusRefused } from '../../../shared/useFocusRefused'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
@@ -22,6 +21,7 @@ import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSave } from '../../../shared/useSave'
 import { absencePath, choicesQuery, personAbsencesPath, previewQuery } from '../absenceQueries'
 import { EMPTY_PERIOD, formToPeriod, periodProblems, periodToForm, type PeriodForm } from '../period'
+import { AbsenceLabel } from './AbsenceLabel'
 import { AbsencePreview } from './AbsencePreview'
 import { PeriodFields } from './PeriodFields'
 
@@ -54,7 +54,7 @@ export function AbsenceDialog({
   onSaved: (absence: WorktimeAbsenceRead) => void
   onReload: () => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { user } = useAuth()
   const absence = 'absence' in ask ? ask.absence : null
   const [personId, setPersonId] = useState<string | null>(ask.kind === 'enter' ? null : (absence?.userId ?? user?.id ?? null))
@@ -156,7 +156,7 @@ export function AbsenceDialog({
         )}
         {kindFixed ? (
           <Input.Wrapper label={t('worktime.dialog.category')} labelElement="div">
-            <Text fz="sm">{absence && entryName(absence.category, i18n.language)}</Text>
+            <Text fz="sm">{absence && <AbsenceLabel plain label={absence.category} />}</Text>
           </Input.Wrapper>
         ) : (
           <Input.Wrapper label={t('worktime.dialog.category')} labelElement="div" error={missing.error('category')}>
@@ -172,7 +172,7 @@ export function AbsenceDialog({
                   <Chip key={choice.id} value={choice.id} size="sm" variant="outline">
                     <Group gap={6} wrap="nowrap" component="span" display="inline-flex">
                       <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: category[choice.colour] }} />
-                      {entryName(choice, i18n.language)}
+                      <AbsenceLabel plain label={choice} />
                     </Group>
                   </Chip>
                 ))}
@@ -186,7 +186,7 @@ export function AbsenceDialog({
           </Input.Wrapper>
         )}
         <PeriodFields form={form} onChange={setForm} error={missing.error} />
-        <AbsencePreview preview={answer} error={complete ? preview.error : null} holidays={kind?.takesHolidayDays ?? false} />
+        <AbsencePreview preview={answer} error={complete ? preview.error : null} />
         {ask.kind !== 'askChange' && (
           <Textarea
             label={t('worktime.dialog.note')}

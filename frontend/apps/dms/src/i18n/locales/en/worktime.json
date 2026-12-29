@@ -160,7 +160,7 @@
     "title": "History",
     "asks": "New: {{period}}.",
     "asksCancellation": "The absence is to be cancelled.",
-    "category": "New type: {{name}}.",
+    "category": "New type: <name/>.",
     "period": "New: {{period}}.",
     "note": "Note changed.",
     "reason": "Reason: {{reason}}",

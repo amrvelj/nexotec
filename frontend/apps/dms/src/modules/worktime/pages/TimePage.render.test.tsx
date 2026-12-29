@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../../i18n'
@@ -56,7 +56,7 @@ function event(occasion: string, actorName: string, details: Record<string, unkn
     occasion,
     happenedAt: '2027-01-07T08:00:00Z',
     actorName,
-    details: { category: 'Vacances', state: 'requested', period: AUFFAHRT, noteChanged: false, change: null, refusalReason: null, ...details },
+    details: { category: { name: 'Vacances', nameTranslations: { de: 'Ferien' } }, categoryChanged: false, state: 'requested', period: AUFFAHRT, noteChanged: false, change: null, refusalReason: null, ...details },
   }
 }
 const APPROVED = { state: 'approved', decidedByName: 'Urs Brunner', decidedAt: '2027-01-07T08:00:00Z' }
@@ -64,6 +64,7 @@ const APPROVED = { state: 'approved', decidedByName: 'Urs Brunner', decidedAt: '
 const preview = (extra: Record<string, unknown> = {}) => ({
   days: '1.0',
   hint: null,
+  takesHolidayDays: true,
   skipped: [{ day: '2027-05-06', part: 'whole', cause: 'public_holiday', name: 'Ascension', nameTranslations: { de: 'Auffahrt' } }],
   department: 'Werkstatt',
   awayColleagues: [
@@ -204,7 +205,7 @@ describe('«Absenz beantragen»', () => {
   })
 
   it('enters a sickness at once, and offers the rest of the kinds under «Weitere»', async () => {
-    install({ answer: preview({ days: '2', skipped: [], department: null, awayColleagues: [], resultingState: 'approved', goesTo: [] }) })
+    install({ answer: preview({ days: '2', takesHolidayDays: false, skipped: [], department: null, awayColleagues: [], resultingState: 'approved', goesTo: [] }) })
     const user = userEvent.setup()
     open()
     await user.click(await button('worktime.request'))
@@ -219,6 +220,22 @@ describe('«Absenz beantragen»', () => {
     expect(within(dialog).queryByRole('radio', { name: 'Militär' })).not.toBeInTheDocument()
     await user.click(await button('worktime.dialog.more', dialog))
     expect(within(dialog).getByRole('radio', { name: 'Militär' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['fr', 'La demande est soumise à Urs Brunner, Sandra Meier pour approbation.'],
+    ['it', "La richiesta va a Urs Brunner, Sandra Meier per l'approvazione."],
+  ])('names everybody who can decide in one sentence (%s)', async (language, sentence) => {
+    install({ answer: preview({ goesTo: ['Urs Brunner', 'Sandra Meier'] }) })
+    const user = userEvent.setup()
+    open()
+    await user.click(await button('worktime.request'))
+    const dialog = await dialogNamed('worktime.dialog.title.request')
+    enterDays(dialog, '2027-05-06', '2027-05-07')
+    await act(async () => {
+      await i18n.changeLanguage(language)
+    })
+    await waitFor(() => expect(dialog).toHaveTextContent(sentence))
   })
 
   it('sends hours of a weekly series without the days left out', async () => {
@@ -423,6 +440,34 @@ describe('one absence, by its address', () => {
     const [call] = backend.callsTo(/absences\/a-1$/, 'PUT')
     expect(call.headers.get('If-Match')).toBe('3')
     expect(call.body).toEqual({ ...AUFFAHRT, lastDay: '2027-05-06', part: 'afternoon', categoryId: 'c-1', note: 'Brückentag' })
+  })
+
+  it('a change of a kind that is no longer offered still counts days of holiday', async () => {
+    showing(absence({ category: { ...HOLIDAY, id: 'c-old', name: 'Congé ancien', nameTranslations: { de: 'Alte Ferien' }, isActive: false } }))
+    const user = userEvent.setup()
+    open('?absence=a-1')
+    await user.click(await button('worktime.act.change'))
+    const dialog = await dialogNamed('worktime.dialog.title.change')
+    expect(within(dialog).getByText('Alte Ferien')).toBeInTheDocument()
+    expect(await within(dialog).findByText('1 Ferientag.')).toBeInTheDocument()
+  })
+
+  it('names a new kind in the language of the reader, and a renamed one not as new', async () => {
+    const sick = { name: 'Krankheit', nameTranslations: { fr: 'Maladie' } }
+    await i18n.changeLanguage('fr')
+    showing(
+      absence({
+        history: [
+          event('requested', 'Marco Bianchi'),
+          event('changed', 'Urs Brunner', { category: sick, categoryChanged: true }),
+          event('approved', 'Urs Brunner', { category: { ...sick, name: 'Krank' } }),
+        ],
+      }),
+    )
+    open('?absence=a-1')
+    const history = await screen.findByRole('region', { name: t('worktime.history.title') })
+    expect(history).toHaveTextContent('Nouveau type : Maladie.')
+    expect(within(history).getAllByText(/Nouveau type/)).toHaveLength(1)
   })
 
   it('tells what happened to it', async () => {

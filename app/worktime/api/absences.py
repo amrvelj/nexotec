@@ -319,6 +319,7 @@ def preview_absence(
     return WorktimeAbsencePreview(
         days=found.counted.days,
         hint=found.counted.hint,
+        takes_holiday_days=found.takes_holiday_days,
         skipped=[
             WorktimeSkippedDay(
                 day=skipped.day,

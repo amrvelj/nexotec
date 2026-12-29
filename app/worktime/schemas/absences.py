@@ -102,11 +102,19 @@ class WorktimeAbsenceAskedChange(CamelModel):
     period: WorktimeAbsencePeriodRead | None
 
 
+class WorktimeAbsenceCategoryThen(CamelModel):
+    """What the category was called when it happened: a later rename changes no history."""
+
+    name: str
+    name_translations: dict[str, str]
+
+
 class WorktimeAbsenceHistoryDetails(CamelModel):
     """The absence as it stood after it."""
 
-    # The name the category had then.
-    category: str
+    category: WorktimeAbsenceCategoryThen
+    # It was given another category.
+    category_changed: bool = False
     state: AbsenceState
     period: WorktimeAbsencePeriodRead
     note_changed: bool = False
@@ -220,6 +228,8 @@ class WorktimeAbsenceInTheWay(CamelModel):
 class WorktimeAbsencePreview(CamelModel):
     days: Decimal | None
     hint: CountHint | None
+    # Of the category asked about, also of one that is no longer offered: the days are days of holiday.
+    takes_holiday_days: bool
     skipped: list[WorktimeSkippedDay]
     # The person's; null: nobody can be named in `away_colleagues`.
     department: str | None

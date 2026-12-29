@@ -15,7 +15,7 @@ const NAMED = 4
 
 /** What the absence would be, before it is sent (Z.05, FR-Z-15): the days it takes, which holidays do not
  * count, who of the department is away then, and what stands in its way. All of it the server's answer. */
-export function AbsencePreview({ preview, error, holidays }: { preview: WorktimeAbsencePreview | undefined; error: unknown; holidays: boolean }) {
+export function AbsencePreview({ preview, error }: { preview: WorktimeAbsencePreview | undefined; error: unknown }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   if (error) {
@@ -50,7 +50,7 @@ export function AbsencePreview({ preview, error, holidays }: { preview: Worktime
   return (
     <Paper withBorder radius="md" p="sm" role="status" style={{ background: surface, borderColor: border, color: text }}>
       <Text fz="sm">
-        {days !== null && <strong>{t(holidays ? 'worktime.preview.holidayDays' : 'worktime.preview.days', { count: days })}</strong>} {sentences.join(' ')}
+        {days !== null && <strong>{t(preview.takesHolidayDays ? 'worktime.preview.holidayDays' : 'worktime.preview.days', { count: days })}</strong>} {sentences.join(' ')}
       </Text>
       {preview.department !== null && preview.awayColleagues.length > 0 && (
         <Text fz="sm">

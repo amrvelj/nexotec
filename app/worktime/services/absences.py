@@ -289,10 +289,12 @@ def _written(
     row.updated_by = actor.user_id
     db.flush()
     details: dict[str, Any] = {
-        "category": category.name,
+        "category": {"name": category.name, "nameTranslations": dict(category.name_translations or {})},
         "state": row.state.value,
         "period": stated_period(period_of(row)),
     }
+    if category_changed:
+        details["categoryChanged"] = True
     if note_changed:
         details["noteChanged"] = True
     if asked is not None:

@@ -83,7 +83,9 @@ def test_request_and_approval(marcos):
     assert [(entry["occasion"], entry["actorName"]) for entry in his["history"]] == [
         ("requested", "Marco Rossi"), ("approved", "Sandra Meier")
     ]
-    assert his["history"][0]["details"]["category"] == "Ferien"
+    assert his["history"][0]["details"]["category"] == {
+        "name": "Ferien", "nameTranslations": {"en": "Holidays", "fr": "Vacances", "it": "Vacanze"},
+    }
     assert his["history"][0]["details"]["period"]["lastDay"] == "2027-05-07"
 
 
@@ -326,6 +328,13 @@ def test_the_preview_of_a_change_leaves_the_absence_itself_out(garage):
     row = g.enter(g.marco, last=FRI)
     assert preview(g, g.marco)["overlaps"] == {"firstDay": "2027-05-06", "lastDay": "2027-05-07"}
     assert preview(g, g.marco, absenceId=str(row.id))["overlaps"] is None
+    assert not preview(g, g.marco, kind="sickness")["takesHolidayDays"]
+    g.db.get(WorktimeAbsenceCategory, g.kinds["holidays"]).is_active = False
+    g.db.commit()
+    # Its category is no longer offered and still takes days of holiday.
+    assert preview(g, g.marco, absenceId=str(row.id))["takesHolidayDays"]
+    g.db.get(WorktimeAbsenceCategory, g.kinds["holidays"]).is_active = True
+    g.db.commit()
     # A superior who changes a request leaves it one.
     assert preview(g, g.sandra, g.marco, absenceId=str(row.id))["resultingState"] == "requested"
     others = g.enter(g.beat)

@@ -22,6 +22,7 @@ from app.worktime.services.viewers import Viewer
 @dataclass(frozen=True)
 class Preview:
     counted: Counted
+    takes_holiday_days: bool
     department: str | None
     away: Sequence[AwayColleague]
     # What it is once it is sent; of a change that is asked for, that it waits.
@@ -69,6 +70,7 @@ def preview_of(
     person = next((person for person in people if person.user_id == user_id), None)
     return Preview(
         counted=counted,
+        takes_holiday_days=category.takes_holiday_days,
         department=person.department if person is not None else None,
         away=(
             colleagues_away(

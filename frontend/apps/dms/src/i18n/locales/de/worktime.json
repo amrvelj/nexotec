@@ -160,7 +160,7 @@
     "title": "Verlauf",
     "asks": "Neu: {{period}}.",
     "asksCancellation": "Die Absenz soll wegfallen.",
-    "category": "Neue Art: {{name}}.",
+    "category": "Neue Art: <name/>.",
     "period": "Neu: {{period}}.",
     "note": "Notiz geändert.",
     "reason": "Begründung: {{reason}}",
