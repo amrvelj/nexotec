@@ -64,7 +64,16 @@ const BLOCK = booking('b-3', {
   reference: null, job: null, vehicle: null, note: 'Wartung', version: 1,
 })
 
-function install(options: { resources?: unknown[]; bookings?: unknown[]; grid?: number | null; extra?: FakeRoute[]; betriebsAdmin?: boolean } = {}) {
+// Lea's hours on the day: 07:30–12:00 and 13:00–17:00 in Zurich.
+const LEA_DAY = {
+  resourceId: 'r-lea', hoursKnown: true,
+  intervals: [
+    { startsAt: '2027-03-01T06:30:00Z', endsAt: '2027-03-01T11:00:00Z' },
+    { startsAt: '2027-03-01T12:00:00Z', endsAt: '2027-03-01T16:00:00Z' },
+  ],
+}
+
+function install(options: { people?: unknown[]; resources?: unknown[]; bookings?: unknown[]; grid?: number | null; extra?: FakeRoute[]; betriebsAdmin?: boolean } = {}) {
   return installFakeBackend([
     ...(options.extra ?? []),
     {
@@ -94,7 +103,7 @@ function install(options: { resources?: unknown[]; bookings?: unknown[]; grid?: 
       match: new RegExp(`${PLANNING}/day$`),
       handler: () => ({
         date: DAY, locationId: 'loc-1', startsAt: '2027-02-28T23:00:00Z', endsAt: '2027-03-01T23:00:00Z',
-        gridMinutes: options.grid === undefined ? 15 : options.grid, bookings: options.bookings ?? [WORK, MARKED, BLOCK],
+        gridMinutes: options.grid === undefined ? 15 : options.grid, people: options.people ?? [LEA_DAY], bookings: options.bookings ?? [WORK, MARKED, BLOCK],
       }),
     },
   ])
@@ -127,6 +136,45 @@ describe('PlannerDayPage (KAN-809)', () => {
     const marked = within(grid).getByRole('button', { name: /Auftrag 1002.*neu einplanen/ })
     expect(within(marked).getByText(i18n.t('planner.replan'))).toBeInTheDocument()
     expect(within(grid).getByRole('button', { name: /Blockiert · Wartung, 12:00 bis 16:00/ })).toBeInTheDocument()
+  })
+
+  describe('the hours of the date (KAN-1872)', () => {
+    // The hours the resource list carries are today's week: a Monday Lea works, whatever is shown.
+    const hatched = async () => {
+      const grid = await screen.findByRole('group', { name: /Hauptsitz/ })
+      return within(grid).queryAllByRole('img', { name: /^Nicht im Dienst/ }).map((span) => span.getAttribute('aria-label')?.match(/\d.*$/)?.[0])
+    }
+    const axis = async (hour: string) => within(await screen.findByRole('group', { name: /Hauptsitz/ })).queryByText(hour)
+
+    it('hatches what lies outside them, lunch included, and no workplace', async () => {
+      install({ bookings: [] })
+      render()
+      expect(await hatched()).toEqual(['00:00–07:30', '12:00–13:00', '17:00–24:00'])
+    })
+
+    it('hatches the whole day of a person who is off that date', async () => {
+      install({ bookings: [], people: [{ resourceId: 'r-lea', hoursKnown: true, intervals: [] }] })
+      render()
+      expect(await hatched()).toEqual(['00:00–24:00'])
+    })
+
+    it('hatches nothing where the hours of that date are unknown', async () => {
+      install({ bookings: [], people: [{ resourceId: 'r-lea', hoursKnown: false, intervals: [] }] })
+      render()
+      expect(await hatched()).toEqual([])
+    })
+
+    it('widens the axis to the hours of that date', async () => {
+      install({
+        bookings: [],
+        people: [{ resourceId: 'r-lea', hoursKnown: true, intervals: [{ startsAt: '2027-03-01T04:30:00Z', endsAt: '2027-03-01T20:30:00Z' }] }],
+      })
+      render()
+      expect(await axis('05:00')).toBeInTheDocument()
+      expect(await axis('21:00')).toBeInTheDocument()
+      expect(await axis('04:00')).toBeNull()
+      expect(await hatched()).toEqual(['00:00–05:30', '21:30–24:00'])
+    })
   })
 
   it('a refusal is said in one sentence, in the UI language', async () => {

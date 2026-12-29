@@ -51,13 +51,7 @@ from sqlalchemy.orm import Session
 from app.core.relative_dates import session_zone
 from app.planning.models.booking import Booking, BookingKind, BookingResource, BookingStatus, WarningCode
 from app.planning.models.resource import Resource, ResourceKind
-from app.planning.services.person_hours import (
-    HoursDay,
-    HoursPattern,
-    hours_on,
-    pattern_in_force,
-    patterns_of,
-)
+from app.planning.services.person_hours import HoursPattern, intervals_on, patterns_of
 
 CAR_AT_ANOTHER_WORKPLACE = "planning_car_at_another_workplace"
 WORKPLACE_TAKEN = "planning_workplace_taken"
@@ -226,18 +220,6 @@ def _local_day_pieces(starts_at: dt.datetime, ends_at: dt.datetime) -> list[tupl
         day += dt.timedelta(days=1)
 
 
-def _intervals(day: dt.date, hours: HoursDay) -> list[tuple[dt.datetime, dt.datetime]]:
-    zone = session_zone()
-
-    def instant(at: dt.time) -> dt.datetime:
-        return dt.datetime.combine(day, at, tzinfo=zone).astimezone(dt.UTC)
-
-    found = [(instant(hours.starts_at), instant(hours.ends_at))]
-    if hours.second_starts_at is not None and hours.second_ends_at is not None:
-        found.append((instant(hours.second_starts_at), instant(hours.second_ends_at)))
-    return found
-
-
 def outside_working_hours(
     patterns: Sequence[HoursPattern], starts_at: dt.datetime, ends_at: dt.datetime
 ) -> bool:
@@ -246,13 +228,10 @@ def outside_working_hours(
     is never outside (rule 7: «not set» is quiet)."""
 
     for day, piece_start, piece_end in _local_day_pieces(starts_at, ends_at):
-        pattern = pattern_in_force(patterns, day)
-        if pattern is None:
+        intervals = intervals_on(patterns, day)
+        if intervals is None:
             continue
-        hours = hours_on(pattern, day)
-        if hours is None:
-            return True
-        if not any(start <= piece_start and piece_end <= end for start, end in _intervals(day, hours)):
+        if not any(start <= piece_start and piece_end <= end for start, end in intervals):
             return True
     return False
 

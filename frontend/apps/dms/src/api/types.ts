@@ -675,6 +675,7 @@ export type WorktimePatternRead = Schemas['WorktimePatternRead']
 export type WorktimePatternWrite = Schemas['WorktimePatternWrite']
 export type WorktimePersonPatternsRead = Schemas['WorktimePersonPatternsRead']
 // KAN-809 — the planner page (PL1, PL2, PL4)
+export type PersonDayRead = Schemas['PersonDayRead']
 export type PlannerDayRead = Schemas['PlannerDayRead']
 export type BookingRead = Schemas['BookingRead']
 export type BookingOutcomeRead = Schemas['BookingOutcomeRead']

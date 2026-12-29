@@ -134,6 +134,7 @@ function install(options: { canWrite?: boolean; extra?: FakeRoute[] } = {}) {
         activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
         memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
         entitlements: ALL_ENTITLEMENTS,
+        isActiveDealershipManager: canWrite,
         // An aftersales role reads the row; only the manager writes it.
         writableCapabilities: canWrite
           ? ALL_GATED_CAPABILITIES
@@ -393,6 +394,29 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(within(dialog).queryByRole('textbox')).toBeNull()
     expect(within(dialog).queryByRole('checkbox')).toBeNull()
     expect(within(dialog).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+    expect(within(dialog).getByText('Die Arbeitszeiten dieser Woche.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'Arbeitszeit beim Benutzer öffnen' })).toHaveAttribute(
+      'href',
+      '/administration/business/users/user-9?tab=worktime',
+    )
+  })
+
+  it('says from which day hours apply that have not started, or replace the ones of today', async () => {
+    const rows = RESOURCES.map((r) => (r.kind === 'person' ? { ...r, workingHoursNextFrom: '2027-01-11' } : r))
+    install({ extra: [{ method: 'GET', match: new RegExp(`${PLANNING}/resources(\\?|$)`), handler: () => ({ items: rows }) }] })
+    render()
+    const hauptsitz = await resourcesAt('Hauptsitz')
+    const open = (name: string) => within(hauptsitz).getByRole('button', { name: i18n.t('plannerResources.hours.openNamed', { name }) })
+    expect(open('Marco Rossi')).toHaveTextContent('Ab 11.01.2027')
+    await userEvent.click(open('Marco Rossi'))
+    const marco = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Marco Rossi' }) })
+    expect(within(marco).getByText('Heute gilt noch keine Arbeitszeit. Die erste beginnt am 11.01.2027.')).toBeInTheDocument()
+    expect(within(marco).queryByRole('table')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(open('Lea Meier'))
+    const lea = await screen.findByRole('dialog', { name: i18n.t('plannerResources.hours.title', { name: 'Lea Meier' }) })
+    expect(within(lea).getByText('Die Arbeitszeiten dieser Woche. Ab 11.01.2027 gilt eine neue Arbeitszeit.')).toBeInTheDocument()
   })
 
   it('tells a person who does not work from one whose hours are not entered', async () => {
@@ -518,6 +542,8 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(within(dialog).getByText('07:30')).toBeInTheDocument()
     expect(within(dialog).queryByRole('textbox')).toBeNull()
     expect(within(dialog).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+    // The user's page is Verwaltung's: whoever may not open it gets no link.
+    expect(within(dialog).queryByRole('link')).toBeNull()
     // The candidates are read under the write row: a reader never asks.
     expect(calls(backend, 'GET', /\/person-candidates$/)).toEqual([])
   })

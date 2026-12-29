@@ -8,9 +8,10 @@ mechanism; a finding is reported, never repaired.
   offers someone who has left (the manager deactivates the resource);
 - a booking's release and an overruled warning name a user that exists;
 - the copy of a person's working hours says what worktime, their owner, says (KAN-1872), and every
-  planner person whose hours worktime knows has a copy. Both leave out a change younger than an
-  hour, whose fact may still be on its way. Hours missing for somebody who is no planner person are
-  not reported: nothing reads them until the person joins the planner, and then they are;
+  planner person whose hours worktime knows has a copy. Both wait until worktime's last write of the
+  person is an hour old, because its fact may still be on its way; a copy whose person worktime does
+  not know at all is reported at once. Hours missing for somebody who is no planner person are not
+  reported: nothing reads them until the person joins the planner, and then they are;
 - the actor columns of every table that has them (KAN-243).
 
 A booking's caller references (an order, a job, a car) belong to contexts
@@ -70,7 +71,7 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
     ]
 
 
-# How long `worktime.pattern.changed` may be on its way.
+# How long `worktime.pattern.changed` may be on its way, counted from the owner's last write.
 _OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
 
 

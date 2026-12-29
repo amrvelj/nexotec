@@ -20,11 +20,11 @@ Last verified against main@e3ef324 (2026-12-21). -->
   delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
   from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate
   (a confirm that says its bookings are marked) and reactivate; `personActsHere: false` marked «Arbeitet nicht mehr
-  hier»; the working week read-only for everybody (worktime's: `planning-hours.md`). Every versioned write sends
+  hier»; the working week read-only for everybody, with the day the next hours start and a link to the user's «Arbeitszeit» tab for who may open Verwaltung (worktime's: `planning-hours.md`). Every versioned write sends
   If-Match; a refusal shows through `apiRefusalText`, a stale 409 with «Neu laden». The booking UI is the planner page (below).
 - **Built (KAN-809; ADR-231): the planner page** `/planner` (`modules/planning`, sidebar «Planer» with
   `aftersales`), PL1: one Europe/Zurich day of one location (both in the URL), a row per person and per
-  workplace in the kit's `ResourceDayGrid`, off-duty hatched, «neu einplanen» in words. API
+  workplace in the kit's `ResourceDayGrid`, a person hatched outside their hours of that date (the answer's `people`: `planning-hours.md`), «neu einplanen» in words. API
   `api/bookings.py` (`aftersales` gate, then the Workshop read gate, ADR-348), matrix row `planner` (ruling 180: aftersales and the manager read and write):
   `GET …/planning/day` (bookings not released holding a resource of the location, overlapping the day;
   O6 or null), `PATCH …/bookings/{id}` (move, If-Match, `confirmedWarnings`), `POST …/bookings/{id}/release`,

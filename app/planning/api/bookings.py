@@ -69,7 +69,7 @@ def get_planner_day(
     principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
-    """The location's bookings of one Europe/Zurich day and its grid (O6)."""
+    """The location's bookings of one Europe/Zurich day, its people's hours that day and its grid (O6)."""
 
     guard(db, dealership_id, principal)
     return PlannerDayRead.model_validate(

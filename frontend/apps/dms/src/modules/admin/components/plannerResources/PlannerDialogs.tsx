@@ -13,6 +13,7 @@ import {
   TextInput,
 } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { FormDialog, NumberInput, Picker, type PickerRow } from '@nexotec/ui-kit'
 import type {
   LocationRead,
@@ -22,9 +23,12 @@ import type {
   TechnicianTypeRead,
   WorkplaceTypeRead,
 } from '../../../../api/types'
+import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { formatDateOnly } from '../../../../shared/format'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { userWorkingTimePath } from '../users/userPaths'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName } from './refusal'
 import { useSave } from './useSave'
@@ -446,21 +450,27 @@ export function ResourceDialog({
 }
 
 /**
- * A person's hours of the week running now, to read: they are entered in the
- * person's working patterns (KAN-1872, ADR-522), not in the planner.
+ * A person's hours of the week running now, to read, and the day the next ones
+ * start. They are entered on the user's own page (KAN-1872, ADR-522), which the
+ * dialog links to for whoever may open Verwaltung.
  */
 export function WorkingHoursDialog({ resource, onClose }: { resource: ResourceRead; onClose: () => void }) {
   const { t } = useTranslation()
+  const mayAdminister = useMayAdministerBetrieb()
   const week = weekToForm(resource.workingHours)
+  const next = resource.workingHoursNextFrom === null ? null : formatDateOnly(resource.workingHoursNextFrom)
   const title = t('plannerResources.hours.title', { name: resource.userLabel ?? '' })
 
   return (
     <Modal opened onClose={onClose} title={title} size="lg">
-      {resource.workingHoursValidFrom === null ? (
-        <Text c="dimmed" fz="sm">
-          {t('plannerResources.hours.none')}
-        </Text>
-      ) : (
+      <Text c="dimmed" fz="sm" mb="sm">
+        {resource.workingHoursValidFrom !== null
+          ? [t('plannerResources.hours.thisWeek'), next && t('plannerResources.hours.next', { date: next })].filter(Boolean).join(' ')
+          : next
+            ? t('plannerResources.hours.notYet', { date: next })
+            : t('plannerResources.hours.none')}
+      </Text>
+      {resource.workingHoursValidFrom !== null && (
         <Table withRowBorders={false} verticalSpacing={4} aria-label={title}>
           <Table.Thead>
             <Table.Tr>
@@ -497,6 +507,13 @@ export function WorkingHoursDialog({ resource, onClose }: { resource: ResourceRe
             })}
           </Table.Tbody>
         </Table>
+      )}
+      {mayAdminister && resource.userId !== null && (
+        <Group justify="flex-end" mt="md">
+          <Button variant="default" component={Link} to={userWorkingTimePath(resource.userId)}>
+            {t('plannerResources.hours.open')}
+          </Button>
+        </Group>
       )}
     </Modal>
   )

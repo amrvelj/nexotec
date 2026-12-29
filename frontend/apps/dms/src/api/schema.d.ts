@@ -2866,7 +2866,7 @@ export interface paths {
         };
         /**
          * Get Planner Day
-         * @description The location's bookings of one Europe/Zurich day and its grid (O6).
+         * @description The location's bookings of one Europe/Zurich day, its people's hours that day and its grid (O6).
          */
         get: operations["get_planner_day_v1_dealerships__dealership_id__planning_day_get"];
         put?: never;
@@ -19014,6 +19014,23 @@ export interface components {
             userId: string;
         };
         /**
+         * PersonDayRead
+         * @description A person resource's working hours of the day shown (worktime owns them).
+         *     `hoursKnown` false: nothing is known for that date, so nothing is outside.
+         *     True without an interval: the person does not work that day.
+         */
+        PersonDayRead: {
+            /** Hoursknown */
+            hoursKnown: boolean;
+            /** Intervals */
+            intervals: components["schemas"]["WorkIntervalRead"][];
+            /**
+             * Resourceid
+             * Format: uuid
+             */
+            resourceId: string;
+        };
+        /**
          * PhoneType
          * @description Remapped in WP-3 PR-5 (ADR-067): MOBILE unchanged, PRIVATE->LANDLINE,
          *     OFFICE->WORK — see that migration's own docstring for the reasoning.
@@ -19043,8 +19060,8 @@ export interface components {
          * PlannerDayRead
          * @description One day of one location: its bookings in the Europe/Zurich day
          *     `[starts_at, ends_at)` — every booking not released that holds a resource
-         *     of the location and overlaps the day — and the grid of setting O6 there
-         *     (null while it is not set).
+         *     of the location and overlaps the day —, the working hours of its people on
+         *     that date, and the grid of setting O6 there (null while it is not set).
          */
         PlannerDayRead: {
             /** Bookings */
@@ -19066,6 +19083,8 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** People */
+            people: components["schemas"]["PersonDayRead"][];
             /**
              * Startsat
              * Format: date-time
@@ -25550,6 +25569,19 @@ export interface components {
              * Format: uuid
              */
             workplaceId: string;
+        };
+        /** WorkIntervalRead */
+        WorkIntervalRead: {
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
         };
         /**
          * WorkingDay

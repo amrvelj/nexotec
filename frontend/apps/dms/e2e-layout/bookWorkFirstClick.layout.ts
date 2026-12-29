@@ -82,7 +82,7 @@ test('«Buchung ändern»: an end corrected after «vor dem Beginn» is sent by 
     note: null, replan: null, overruledWarnings: [], version: 2,
   }
   const day: PlannerDayRead = {
-    date: '2027-03-01', locationId: 'loc-1', startsAt: '2027-02-28T23:00:00Z', endsAt: '2027-03-01T23:00:00Z', gridMinutes: 15, bookings: [booking],
+    date: '2027-03-01', locationId: 'loc-1', startsAt: '2027-02-28T23:00:00Z', endsAt: '2027-03-01T23:00:00Z', gridMinutes: 15, people: [], bookings: [booking],
   }
   const sent: { endsAt: string }[] = []
   await serveStaffSession(page, { writableCapabilities: ['planner'] })

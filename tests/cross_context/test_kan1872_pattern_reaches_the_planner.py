@@ -10,10 +10,12 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.errors import UnprocessableEntityError
 from app.core.outbox_model import OutboxMessage
+from app.core.permissions import ModuleCode
 from app.outbox_drain import drain_pending_events
 from app.planning.consumers import handle_pattern_changed_message
 from app.planning.models.person_hours import PersonHours
 from app.planning.models.resource import Resource
+from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.worktime.public import pattern_states
 from app.worktime.services import patterns
 from tests import planning_support as p
@@ -68,6 +70,26 @@ def test_the_planner_warns_on_her_friday_from_that_date_and_not_before(client, d
     assert refused.value.details["warnings"] == [
         {"code": "outside_working_hours", "resourceId": str(shop.lea), "againstBookingId": None}
     ]
+
+
+def test_the_planners_day_shows_her_off_from_that_friday_and_not_before(client, db_session, engine, shop):
+    db_session.add(ModuleEntitlement(dealership_id=shop.dealership_id, module=ModuleCode.AFTERSALES))
+    db_session.commit()
+    _enter(client, shop, db_session.get(Resource, shop.lea).user_id, 1, FROM, range(1, 5))
+    drain_pending_events(sessionmaker(bind=engine))
+
+    def intervals(day):
+        response = client.get(
+            f"/v1/dealerships/{shop.dealership_id}/planning/day",
+            params={"locationId": str(shop.location_id), "date": day.isoformat()},
+            headers=headers_of(shop.dealership_id, manager=True, user_id=shop.actor_id),
+        )
+        assert response.status_code == 200, response.text
+        [lea] = [person for person in response.json()["people"] if person["resourceId"] == str(shop.lea)]
+        assert lea["hoursKnown"] is True
+        return len(lea["intervals"])
+
+    assert (intervals(FRIDAY_BEFORE), intervals(FROM), intervals(FROM + dt.timedelta(days=4))) == (2, 2, 0)
 
 
 def test_removing_the_only_pattern_makes_the_hours_unknown_again(client, db_session, engine, shop):

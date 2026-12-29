@@ -16,9 +16,7 @@ import { workingTimeKey } from '../workingTime/workingTimeQueries'
 import { UserDeactivateDialog } from './UserDeactivateDialog'
 import { UserFormDialog } from './UserFormDialog'
 import { buildUserRowMenu } from './userRowMenu'
-
-export const USERS_PATH = '/administration/business/users'
-export const userPath = (userId: string) => `${USERS_PATH}/${userId}`
+import { userPath } from './userPaths'
 
 /**
  * What can be done to a user, with the dialogs it opens and what is said about it (ADR-061): the

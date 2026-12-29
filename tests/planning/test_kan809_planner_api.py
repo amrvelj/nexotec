@@ -19,6 +19,8 @@ from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode
 from app.planning import public as planning
 from app.planning.models.booking import OverruledWarning
+from app.planning.models.person_hours import PersonHours
+from app.planning.models.resource import Resource
 from app.planning.services.planner_day import day_window
 from app.platform.organisation.models.dealership import Dealership, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
@@ -106,13 +108,62 @@ def test_the_day_holds_the_locations_bookings_that_overlap_it_and_the_grid(clien
     assert first["kind"] == "work" and first["version"] == 1 and first["replan"] is None
 
 
+def _hours(body, resource_id) -> dict:
+    [person] = [person for person in body["people"] if person["resourceId"] == str(resource_id)]
+    return person
+
+
+def _intervals(person) -> list[tuple[dt.datetime, dt.datetime]]:
+    return [(dt.datetime.fromisoformat(i["startsAt"]), dt.datetime.fromisoformat(i["endsAt"])) for i in person["intervals"]]
+
+
+def test_the_day_gives_each_persons_hours_of_that_date(client, db_session, shop, desk):
+    body = _day(client, shop, desk).json()
+    # Every person of the location, no workplace.
+    assert {person["resourceId"] for person in body["people"]} == {str(shop.lea), str(shop.max)}
+    lea = _hours(body, shop.lea)
+    assert lea["hoursKnown"] is True
+    assert _intervals(lea) == [(p.at(7, 30), p.at(12)), (p.at(13), p.at(17))]
+    # Nothing known is not «off».
+    assert _hours(body, shop.max) == {"resourceId": str(shop.max), "hoursKnown": False, "intervals": []}
+    sunday = _hours(_day(client, shop, desk, p.MONDAY + dt.timedelta(days=6)).json(), shop.lea)
+    assert (sunday["hoursKnown"], sunday["intervals"]) == (True, [])
+
+
+def test_the_hours_are_the_dates_not_todays_and_follow_the_clock_change(client, db_session, shop, desk):
+    max_user = db_session.get(Resource, shop.max).user_id
+    start = p.MONDAY + dt.timedelta(weeks=5)  # 5 April 2027, in summer time
+    p.give_hours(db_session, shop.dealership_id, max_user, start, range(1, 5))
+    before = _hours(_day(client, shop, desk, start - dt.timedelta(days=3)).json(), shop.max)
+    assert (before["hoursKnown"], before["intervals"]) == (False, [])
+    monday = _hours(_day(client, shop, desk, start).json(), shop.max)
+    assert _intervals(monday)[0] == (
+        dt.datetime(2027, 4, 5, 5, 30, tzinfo=dt.UTC), dt.datetime(2027, 4, 5, 10, tzinfo=dt.UTC),
+    )
+    friday = _hours(_day(client, shop, desk, start + dt.timedelta(days=4)).json(), shop.max)
+    assert (friday["hoursKnown"], friday["intervals"]) == (True, [])
+
+
+def test_the_hours_follow_the_second_week_and_stay_with_a_deactivated_person(client, db_session, shop, desk):
+    held = db_session.scalar(select(PersonHours).where(PersonHours.tenant_id == shop.dealership_id))
+    [pattern] = held.patterns
+    hours = pattern["days"][0]
+    held.patterns = [{**pattern, "validFrom": "2027-03-01", "weekOneStartsOn": "2027-03-01", "twoWeeks": True,
+                      "days": [{**hours, "week": 2, "weekday": 1}]}]
+    db_session.get(Resource, shop.lea).is_active = False
+    db_session.commit()
+    assert _hours(_day(client, shop, desk).json(), shop.lea)["intervals"] == []
+    second = p.MONDAY + dt.timedelta(weeks=1)
+    assert len(_hours(_day(client, shop, desk, second).json(), shop.lea)["intervals"]) == 2
+
+
 def test_a_day_with_the_grid_not_set_says_so_and_another_location_is_empty(client, db_session, shop, desk):
     p.set_setting(db_session, shop.dealership_id, "planning.grid_minutes", None)
     other = Location(tenant_id=shop.dealership_id, code=f"L{uuid.uuid4().hex[:6]}", name="Filiale", is_active=True)
     db_session.add(other)
     db_session.commit()
     body = _day(client, shop, desk, location_id=other.id).json()
-    assert (body["gridMinutes"], body["bookings"]) == (None, [])
+    assert (body["gridMinutes"], body["people"], body["bookings"]) == (None, [], [])
 
 
 def test_another_betriebs_location_and_a_location_that_does_not_exist_are_404(client, db_session, shop, desk):

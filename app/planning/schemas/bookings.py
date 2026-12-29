@@ -99,17 +99,33 @@ class BookingOutcomeRead(CamelModel):
     marked_for_replanning: list[BookingRead]
 
 
+class WorkIntervalRead(CamelModel):
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+
+
+class PersonDayRead(CamelModel):
+    """A person resource's working hours of the day shown (worktime owns them).
+    `hoursKnown` false: nothing is known for that date, so nothing is outside.
+    True without an interval: the person does not work that day."""
+
+    resource_id: uuid.UUID
+    hours_known: bool
+    intervals: list[WorkIntervalRead]
+
+
 class PlannerDayRead(CamelModel):
     """One day of one location: its bookings in the Europe/Zurich day
     `[starts_at, ends_at)` — every booking not released that holds a resource
-    of the location and overlaps the day — and the grid of setting O6 there
-    (null while it is not set)."""
+    of the location and overlaps the day —, the working hours of its people on
+    that date, and the grid of setting O6 there (null while it is not set)."""
 
     date: dt.date
     location_id: uuid.UUID
     starts_at: dt.datetime
     ends_at: dt.datetime
     grid_minutes: int | None
+    people: list[PersonDayRead]
     bookings: list[BookingRead]
 
 
