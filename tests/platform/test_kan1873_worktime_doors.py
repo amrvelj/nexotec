@@ -157,6 +157,21 @@ def test_the_superior_decides_and_not_the_managers(garage):
     assert found.label == "Sandra Meier"
 
 
+def test_an_auditor_decides_nothing_so_the_managers_do(garage):
+    """The role auditor writes nothing anywhere: a request sent to them alone would wait for nobody."""
+
+    boss = garage.user("Max", "Manager", is_dealer_manager=True)
+    sandra = garage.user("Sandra", "Meier", access_roles=[AccessRole.AUDITOR.value])
+    marco = garage.user("Marco", "Rossi", line_manager_user_id=sandra.id)
+    assert garage.superiors(marco) == [boss.id]
+    sandra.access_roles = [AccessRole.AUDITOR.value, AccessRole.AFTERSALES.value]
+    garage.db.flush()
+    assert garage.superiors(marco) == [sandra.id]
+    sandra.access_roles, sandra.is_dealer_manager = [AccessRole.AUDITOR.value], True
+    garage.db.flush()
+    assert garage.superiors(marco) == [sandra.id]
+
+
 def test_without_a_superior_every_manager_but_the_person_decides(garage):
     boss = garage.user("Max", "Manager", is_dealer_manager=True)
     second = garage.user("Mia", "Manager", tenant_id=garage.sister)

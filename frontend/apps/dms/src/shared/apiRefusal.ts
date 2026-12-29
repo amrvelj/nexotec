@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { ApiError, NoAnswerError } from '../api/client'
 import { REASON_PARAMS } from './apiRefusalParams'
+import { WORKTIME_REFUSAL_REASONS } from './apiRefusalWorktime'
 
 type Details = Record<string, unknown>
 
@@ -14,7 +15,7 @@ export { isoDayText } from './apiRefusalParams'
  * key; the rest live under `apiRefusal.reasons`. `apiRefusal.test.ts`, and
  * its backend-lane twin `tests/test_frontend_knows_backend_refusals.py`
  * (KAN-679), fail when the API raises a literal reason this table does not
- * know. The twin reads this table's source: keep one entry per line.
+ * know. The twin reads this table's source and `apiRefusalWorktime.ts`: keep one entry per line.
  */
 const REASON_KEYS: Record<string, string> = {
   outbox_drain_not_in_production: 'apiRefusal.reasons.outbox_drain_not_in_production',
@@ -492,28 +493,7 @@ const REASON_KEYS: Record<string, string> = {
       'planning_person_only',
       'planning_workplace_name_taken',
       'planning_workplace_only',
-      // KAN-1872 — the Betrieb's fixed breaks, pattern templates and people's working patterns; KAN-1873 — absence categories.
-      'worktime_absence_category_fixed',
-      'worktime_absence_in_the_past',
-      'worktime_absence_inside_holidays',
-      'worktime_absence_not_open',
-      'worktime_absence_not_your_team',
-      'worktime_absence_overlaps',
-      'worktime_absence_own_decision',
-      'worktime_absence_period_invalid',
-      'worktime_break_invalid',
-      'worktime_category_in_use',
-      'worktime_category_inactive',
-      'worktime_category_name_taken',
-      'worktime_full_week_empty',
-      'worktime_name_taken',
-      'worktime_pattern_date_taken',
-      'worktime_pattern_frozen',
-      'worktime_pattern_invalid',
-      'worktime_pattern_starts_before_today',
-      'worktime_person_not_in_dealership',
-      'worktime_refusal_reason_required',
-      'worktime_template_unknown',
+      ...WORKTIME_REFUSAL_REASONS,
       // KAN-808 PR-1c — the planner's bookings and rules (section 3.8; ADR-221).
       'planning_booking_needs_a_resource',
       'planning_booking_needs_reference',

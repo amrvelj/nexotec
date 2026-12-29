@@ -8,7 +8,7 @@ from typing import Any
 
 from app.core.errors import UnprocessableEntityError
 from app.core.person_day import DayPart, Period, days_of
-from app.worktime.models.absence import MAX_SPAN_DAYS, WorktimeAbsence
+from app.worktime.models.absence import MAX_SPAN_DAYS, WorktimeAbsence, WorktimeAbsenceChange
 from app.worktime.services.weeks import on_the_minute
 
 # What the holiday rules of `platform` answer for lies well around it.
@@ -70,19 +70,27 @@ def checked_period(entry: PeriodEntry) -> Period:
     return period
 
 
+def _dates(stored: Sequence[str]) -> frozenset[dt.date]:
+    return frozenset(dt.date.fromisoformat(day) for day in stored)
+
+
 def period_of(row: WorktimeAbsence) -> Period:
     return Period(
-        row.first_day,
-        row.last_day,
-        row.weekdays,
-        frozenset(dt.date.fromisoformat(day) for day in row.excluded_days),
-        row.part,
-        row.starts_at,
-        row.ends_at,
+        row.first_day, row.last_day, row.weekdays, _dates(row.excluded_days), row.part, row.starts_at, row.ends_at
     )
 
 
-def store_period(row: WorktimeAbsence, period: Period) -> None:
+def asked_period_of(row: WorktimeAbsenceChange) -> Period | None:
+    """None: the absence is to fall away."""
+
+    if row.first_day is None or row.last_day is None or row.part is None:
+        return None
+    return Period(
+        row.first_day, row.last_day, row.weekdays, _dates(row.excluded_days or ()), row.part, row.starts_at, row.ends_at
+    )
+
+
+def store_period(row: WorktimeAbsence | WorktimeAbsenceChange, period: Period) -> None:
     row.first_day = period.first_day
     row.last_day = period.last_day
     row.weekdays = period.weekdays

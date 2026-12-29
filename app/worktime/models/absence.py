@@ -134,7 +134,9 @@ class WorktimeAbsence(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, Time
     entered_by: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, comment=_USER)
     entered_by_name: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     entered_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
-    # Who approved or refused it. Empty when nobody had to: a category without approval.
+    # Who approved or refused it; who entered it for somebody approved it with that, and so did a manager
+    # nobody stands above with their own. Empty while it waits, and when nobody had to: the person's own
+    # of a category without approval.
     decided_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, comment=_USER)
     decided_by_name: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
     decided_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

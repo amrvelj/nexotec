@@ -111,17 +111,21 @@ def list_people(db: Session, *, dealership_id: uuid.UUID) -> list[PersonFacts]:
 
 def list_superiors_of(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> list[ActingUser]:
     """Who decides for this person in the Betrieb and is told: the superior, else every manager of
-    the Betrieb, by name. Never the person, never a Nexotec account, and only who is active: somebody
-    invited cannot sign in yet, so a request would wait for nobody. Empty when the person is the only
-    manager and has no superior."""
+    the Betrieb, by name. Never the person, never a Nexotec account, and only who can decide, else a
+    request would wait for nobody: not somebody invited, who cannot sign in yet, nor somebody whose only
+    role is the auditor, who writes nothing. Empty when the person is the only manager and has no
+    superior."""
 
     active = {
         row.id: row
         for row in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)
         if row.status is UserStatus.ACTIVE and row.id != user_id and not _is_staff(row)
     }
-    superior_id = get_line_manager_id(db, dealership_id=dealership_id, user_id=user_id)
-    if superior_id is not None and superior_id in active:
-        return [_acting_user(active[superior_id])]
     managers = set(user_reads.list_dealer_manager_ids(db, dealership_id=dealership_id))
+    superior_id = get_line_manager_id(db, dealership_id=dealership_id, user_id=user_id)
+    superior = active.get(superior_id) if superior_id is not None else None
+    if superior is not None and (
+        superior.id in managers or any(role != AccessRole.AUDITOR.value for role in superior.access_roles)
+    ):
+        return [_acting_user(superior)]
     return [_acting_user(row) for row in active.values() if row.id in managers]

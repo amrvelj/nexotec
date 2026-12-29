@@ -1,4 +1,5 @@
-"""A person's absences (FR-Z-15, FR-Z-16, FR-Z-19; KAN-1873): enter, change, withdraw, approve, refuse.
+"""A person's absences (FR-Z-15, FR-Z-16, FR-Z-19; KAN-1873): enter, change, withdraw, approve, refuse, and
+the change of an approved one that waits for a decision.
 
 Who may do what, judged here for every write:
 
@@ -11,6 +12,9 @@ Who may do what, judged here for every write:
   changes, cancels, approves, and refuses with a reason.
 - Nobody decides on their own request. A manager nobody stands above enters their own as approved, and
   backwards too: there is nobody who could do it for them.
+- What the person may not do with an approved absence they ask for: another period, or that it falls away.
+  The absence stands as it is until who leads them decides; the person may take the change back. One at a
+  time, and until it is decided nobody changes or cancels the absence past it.
 
 Two live absences never take the same time, except a single one over a weekly series, which it takes the
 place of on that day.
@@ -23,6 +27,7 @@ Betrieb and is no Nexotec account, and commits.
 
 import datetime as dt
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,12 +41,19 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError, Unproc
 from app.core.person_day import Period, days_of, periods_overlap
 from app.core.relative_dates import today_in_session_zone
 from app.platform.public import get_user_display_labels, list_superiors_of
-from app.worktime.models.absence import AbsenceOccasion, AbsenceState, WorktimeAbsence, WorktimeAbsenceHistory
+from app.worktime.models.absence import (
+    AbsenceOccasion,
+    AbsenceState,
+    WorktimeAbsence,
+    WorktimeAbsenceChange,
+    WorktimeAbsenceHistory,
+)
 from app.worktime.models.category import WorktimeAbsenceCategory
 from app.worktime.models.person import LABEL_LENGTH
 from app.worktime.services.absence_facts import LIVE_STATES, publish_absence
 from app.worktime.services.absence_periods import (
     PeriodEntry,
+    asked_period_of,
     checked_period,
     period_of,
     stated_period,
@@ -114,6 +126,19 @@ def _in_the_past(day: dt.date) -> UnprocessableEntityError:
         "A day that is past is entered or changed by the person's superior.",
         details={"reason": "worktime_absence_in_the_past", "day": day.isoformat()},
     )
+
+
+def _the_persons_own_act() -> ForbiddenError:
+    return ForbiddenError(
+        "Only the person does this; who leads them changes the absence, approves or refuses.",
+        details={"reason": "worktime_absence_only_the_person"},
+    )
+
+
+def _refuse_ending_the_past(period: Period) -> None:
+    past = days_of(period, period.first_day, today() - dt.timedelta(days=1))
+    if past:
+        raise _in_the_past(past[0])
 
 
 def _refuse_moving_the_past(before: Period, after: Period) -> None:
@@ -214,6 +239,30 @@ def _open_absence(
     return row, category, standing
 
 
+def open_changes_of(db: Session, absence_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, WorktimeAbsenceChange]:
+    """The change that waits for a decision, by its absence. For absences the caller has read in its
+    own Betrieb."""
+
+    if not absence_ids:
+        return {}
+    rows = db.scalars(
+        select(WorktimeAbsenceChange)
+        .where(
+            WorktimeAbsenceChange.absence_id.in_(absence_ids),
+            WorktimeAbsenceChange.state == AbsenceState.REQUESTED,
+        )
+        .execution_options(populate_existing=True)
+    )
+    return {row.absence_id: row for row in rows}
+
+
+def _refuse_beside_an_open_change(db: Session, row: WorktimeAbsence) -> None:
+    if open_changes_of(db, [row.id]):
+        raise ConflictError(
+            "A change of this absence waits for a decision.", details={"reason": "worktime_change_already_asked"}
+        )
+
+
 # --- writing -------------------------------------------------------------------------------
 
 
@@ -228,6 +277,15 @@ def _audited(row: WorktimeAbsence) -> dict[str, Any]:
     return {"userId": str(row.user_id), "state": row.state.value, "period": stated_period(period_of(row))}
 
 
+def _asked(change: WorktimeAbsenceChange) -> dict[str, Any]:
+    period = asked_period_of(change)
+    return {
+        "state": change.state.value,
+        "cancels": change.cancels,
+        "period": stated_period(period) if period is not None else None,
+    }
+
+
 def _written(
     db: Session,
     row: WorktimeAbsence,
@@ -240,8 +298,10 @@ def _written(
     before: dict[str, Any] | None = None,
     category_changed: bool = False,
     note_changed: bool = False,
+    asked: WorktimeAbsenceChange | None = None,
 ) -> None:
-    """What every write ends with: the history, the audit row and the fact."""
+    """What every write ends with: the history, the audit row and the fact. `asked`: the change the
+    write is about."""
 
     row.updated_by = actor.user_id
     db.flush()
@@ -252,8 +312,11 @@ def _written(
     }
     if note_changed:
         details["noteChanged"] = True
-    if row.refusal_reason is not None:
-        details["refusalReason"] = row.refusal_reason
+    if asked is not None:
+        details["change"] = _asked(asked)
+    refusal_reason = asked.refusal_reason if asked is not None else row.refusal_reason
+    if refusal_reason is not None:
+        details["refusalReason"] = refusal_reason
     db.add(
         WorktimeAbsenceHistory(
             tenant_id=row.tenant_id,
@@ -270,6 +333,8 @@ def _written(
         after["categoryChanged"] = True
     if note_changed:
         after["noteChanged"] = True
+    if asked is not None:
+        after["change"] = _asked(asked)
     record_audit_event(
         db,
         entity_type=ENTITY_TYPE,
@@ -329,7 +394,9 @@ def enter(
         created_by=actor.user_id,
     )
     store_period(row, period)
-    if not standing.is_self:
+    # Who enters it for somebody decides with that. So does a manager nobody stands above, on their own
+    # that needs approval: whoever reads it sees that they approved it themselves.
+    if occasion is AbsenceOccasion.ENTERED and (not standing.is_self or category.needs_approval):
         row.decided_by, row.decided_by_name, row.decided_at = actor.user_id, name, now
     db.add(row)
     _written(db, row, category, occasion, actor=actor, actor_name=name, at=now)
@@ -362,6 +429,7 @@ def change(
     row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
     check_version(row.version, expected_version, entity_name="Absence")
     _refuse_unless_theirs_to_move(row, category, standing)
+    _refuse_beside_an_open_change(db, row)
     old_period, before = period_of(row), _audited(row)
     category_changed, note_changed = entry.category_id != row.category_id, _note(entry) != row.note
     if (period, category_changed, note_changed) == (old_period, False, False):
@@ -411,16 +479,15 @@ def withdraw(
     row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
     check_version(row.version, expected_version, entity_name="Absence")
     _refuse_unless_theirs_to_move(row, category, standing)
+    _refuse_beside_an_open_change(db, row)
     if row.state is AbsenceState.REQUESTED:
         if not standing.is_self:
-            raise ForbiddenError("A request is taken back by the person; a superior refuses it with a reason.")
+            raise _the_persons_own_act()
         occasion = AbsenceOccasion.WITHDRAWN
     else:
         occasion = AbsenceOccasion.CANCELLED
-        period = period_of(row)
-        past = days_of(period, period.first_day, today() - dt.timedelta(days=1))
-        if standing.bound and past:
-            raise _in_the_past(past[0])
+        if standing.bound:
+            _refuse_ending_the_past(period_of(row))
     before = _audited(row)
     row.state = AbsenceState.WITHDRAWN
     row.version += 1
@@ -445,11 +512,21 @@ def refuse(
     expected_version: int,
     refusal_reason: str,
 ) -> WorktimeAbsence:
-    if not refusal_reason.strip():
-        raise UnprocessableEntityError(
-            "A refusal says why.", details={"reason": "worktime_refusal_reason_required"}
+    return _decide(db, dealership_id, actor, absence_id, expected_version, refusal=_why(refusal_reason))
+
+
+def _why(refusal_reason: str | None) -> str:
+    why = (refusal_reason or "").strip()
+    if not why:
+        raise UnprocessableEntityError("A refusal says why.", details={"reason": "worktime_refusal_reason_required"})
+    return why
+
+
+def _refuse_own_decision(standing: _Standing) -> None:
+    if standing.is_self:
+        raise ForbiddenError(
+            "Nobody decides on their own request.", details={"reason": "worktime_absence_own_decision"}
         )
-    return _decide(db, dealership_id, actor, absence_id, expected_version, refusal=refusal_reason.strip())
 
 
 def _decide(
@@ -462,10 +539,7 @@ def _decide(
     refusal: str | None,
 ) -> WorktimeAbsence:
     row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
-    if standing.is_self:
-        raise ForbiddenError(
-            "Nobody decides on their own request.", details={"reason": "worktime_absence_own_decision"}
-        )
+    _refuse_own_decision(standing)
     check_version(row.version, expected_version, entity_name="Absence")
     if row.state is not AbsenceState.REQUESTED:
         raise _not_open()
@@ -476,4 +550,130 @@ def _decide(
     row.version += 1
     occasion = AbsenceOccasion.APPROVED if refusal is None else AbsenceOccasion.REFUSED
     _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before)
+    return row
+
+
+# --- the change of an approved absence -----------------------------------------------------
+
+
+def ask_change(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    actor: Actor,
+    absence_id: uuid.UUID,
+    expected_version: int,
+    entry: PeriodEntry | None,
+) -> WorktimeAbsence:
+    """The person asks for another period of an approved absence, or, without an `entry`, that it falls
+    away. Whoever may change it themselves does that instead: a person whose category needs no approval,
+    a manager nobody stands above. The period that is stored already asks for nothing and writes nothing."""
+
+    period = checked_period(entry) if entry is not None else None
+    row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
+    if not standing.is_self:
+        raise _the_persons_own_act()
+    check_version(row.version, expected_version, entity_name="Absence")
+    if row.state is not AbsenceState.APPROVED or not standing.bound or not category.needs_approval:
+        raise _not_open()
+    _refuse_beside_an_open_change(db, row)
+    if period is None:
+        _refuse_ending_the_past(period_of(row))
+    elif period == period_of(row):
+        return row
+    else:
+        _refuse_moving_the_past(period_of(row), period)
+        _refuse_overlap(
+            db,
+            dealership_id=dealership_id,
+            user_id=row.user_id,
+            period=period,
+            category=category,
+            standing=standing,
+            other_than=row.id,
+        )
+    before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
+    asked = WorktimeAbsenceChange(
+        tenant_id=row.tenant_id,
+        absence_id=row.id,
+        cancels=period is None,
+        state=AbsenceState.REQUESTED,
+        asked_by=actor.user_id,
+        asked_by_name=name,
+        asked_at=now,
+        created_by=actor.user_id,
+    )
+    if period is not None:
+        store_period(asked, period)
+    db.add(asked)
+    row.version += 1
+    occasion = AbsenceOccasion.CHANGE_REQUESTED
+    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
+    return row
+
+
+def decide_change(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    actor: Actor,
+    absence_id: uuid.UUID,
+    expected_version: int,
+    approve: bool,
+    refusal_reason: str | None = None,
+) -> WorktimeAbsence:
+    """Approved, the absence takes the period that was asked for, or is cancelled; refused, with a reason,
+    it stays. Who approved the absence itself stays as it was: the history names who decided on the change."""
+
+    refusal = None if approve else _why(refusal_reason)
+    row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
+    _refuse_own_decision(standing)
+    check_version(row.version, expected_version, entity_name="Absence")
+    asked = open_changes_of(db, [row.id]).get(row.id)
+    if asked is None:
+        raise _not_open()
+    before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
+    period = asked_period_of(asked)
+    if approve and period is None:
+        row.state = AbsenceState.WITHDRAWN
+    elif approve and period is not None:
+        # Something else may have been entered for these days since it was asked.
+        _refuse_overlap(
+            db,
+            dealership_id=dealership_id,
+            user_id=row.user_id,
+            period=period,
+            category=category,
+            standing=standing,
+            other_than=row.id,
+        )
+        store_period(row, period)
+    asked.state = AbsenceState.APPROVED if approve else AbsenceState.REFUSED
+    asked.refusal_reason = refusal
+    asked.decided_by, asked.decided_by_name, asked.decided_at = actor.user_id, name, now
+    asked.updated_by = actor.user_id
+    row.version += 1
+    occasion = AbsenceOccasion.CHANGE_APPROVED if approve else AbsenceOccasion.CHANGE_REFUSED
+    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
+    return row
+
+
+def withdraw_change(
+    db: Session, *, dealership_id: uuid.UUID, actor: Actor, absence_id: uuid.UUID, expected_version: int
+) -> WorktimeAbsence:
+    """The person takes back what they asked for; the absence stays as it is."""
+
+    row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
+    if not standing.is_self:
+        raise _the_persons_own_act()
+    check_version(row.version, expected_version, entity_name="Absence")
+    asked = open_changes_of(db, [row.id]).get(row.id)
+    if asked is None:
+        raise _not_open()
+    before = _audited(row)
+    asked.state = AbsenceState.WITHDRAWN
+    asked.updated_by = actor.user_id
+    row.version += 1
+    occasion, name = AbsenceOccasion.CHANGE_WITHDRAWN, _name_of(db, actor.user_id)
+    _written(db, row, category, occasion, actor=actor, actor_name=name, at=utcnow(), before=before, asked=asked)
     return row
