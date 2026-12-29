@@ -91,6 +91,7 @@ from app.sales.models.version import SalesContractVersion, SalesOfferVersion
 from app.sales.services.deal_margin import cost_following_clause
 from app.sales.services.deal_row_checks import deal_row_checks
 from app.sales.services.ownership import offer_is_open
+from app.sales.services.reservation_backfill import unreserved_clause
 from app.valuation.public import (
     valuation_exists,
     valuation_not_used,
@@ -109,6 +110,9 @@ CONTEXT = "sales"
 # A fact is published in the same commit that makes it true and reaches Sales
 # within outbox lag; only what is still missing after this long alarms.
 _OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
+
+# ADR-420: signed or not, a contract holds its stock car until it is cancelled.
+_HOLDS_ITS_CAR = (ContractStatus.PENDING, ContractStatus.CONFIRMED)
 
 # Every Sales table with created_by / updated_by (KAN-243).
 ACTOR_TABLES = (
@@ -464,7 +468,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         nullable=True,
     ),
     stock_item_reference_check(
-        # Released holds are cleared on the stock item, so only a confirmed
+        # Released holds are cleared on the stock item, so only an open
         # contract's hold must still be there (a cancelled contract keeps
         # the id of the hold it released). Null on a manual configuration,
         # whose pipeline item Stock reserves itself (KAN-158).
@@ -474,7 +478,14 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_fk_column=SalesContract.reservation_id,
         by_reservation=True,
         nullable=True,
-        source_where=lambda: SalesContract.status == ContractStatus.CONFIRMED,
+        source_where=lambda: SalesContract.status.in_(_HOLDS_ITS_CAR),
+    ),
+    StateCheck(
+        # KAN-1588 (ADR-420): a contract holds its stock car from its creation on.
+        label="open sales_contract on a stock car holds no reservation",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        where=unreserved_clause,
     ),
     # KAN-259 — reserve_for_contract holds a car of the contract's own
     # dealership; a hold found only on another dealership's item is not
@@ -483,7 +494,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         label="sales_contract.reservation_id names a hold on another dealership's stock item",
         source_model=SalesContract,
         source_row_id_column=SalesContract.id,
-        where=lambda: (SalesContract.status == ContractStatus.CONFIRMED)
+        where=lambda: SalesContract.status.in_(_HOLDS_ITS_CAR)
         & stock_item_reservation_exists(SalesContract.reservation_id).correlate(SalesContract)
         & ~stock_item_reservation_exists(SalesContract.reservation_id, tenant_id=SalesContract.tenant_id).correlate(
             SalesContract
