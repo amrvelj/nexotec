@@ -48,11 +48,7 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
 
 ## Events and the purchase replica
 - **ADR-046 — two contract events:** `sales.contract.confirmed` at signature (it carries the pricing
-  snapshot) and `sales.contract.invoice_requested` at hand-off — never one name for both. **The
-  hand-off carries the plate the car leaves with** (Anto, KAN-523): checked first against the
-  group's plate register (`vehicle.public.check_plate_handover`, its own session); a plate current
-  on another car is refused, naming it (a plain read, ADR-361), until the user
-  confirms the move; the audit row says whether a plate went, never its value. **Once per
+  snapshot) and `sales.contract.invoice_requested` at hand-off — never one name for both. **Once per
   contract** (Anto, KAN-539): `invoice_requested_at` is stamped in the outbox row's transaction, with who asked
   (`invoice_requested_by` and its name as it stood, never refreshed — ADR-386; reconciled; KAN-1176), and
   a second request is refused before any write — contracts requested before the stamp existed too.
@@ -100,7 +96,13 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   Code 178 on leasing only. A change of who registers hides points, never deletes them; no point is saved
   before the car has its vehicle record. An open point holds nothing (H-9): it is the deal row's
   `papers_open`. The keeper's name follows its contact after signing too (`keeper_label.py`); merged with the
-  buyer, he is no longer named (`contact_merge.py`): empty means the buyer. No event; the plate's value is HO-05.
+  buyer, he is no longer named (`contact_merge.py`): empty means the buyer.
+- **The plate the car leaves with** (KAN-523; KAN-1379, H-8, FR-S-16; `contract_plate.py`) has one editor, the point
+  «Kontrollschilder»; `request_invoice` types it only where the list has none (409 `invoice_plate_already_set`). The car
+  carries it from «eingelöst am», else from the invoice request, never from the delivery date. Whatever changes that ends in
+  `state_plate`: it asks the group's register (`vehicle.public.check_plate_handover`, its own session; another car is named
+  until the user confirms the move) and publishes `sales.contract.plate_recorded`, whole and numbered, with what it
+  replaces. Reconciliation reports one Vehicle has not taken in a day. No log row holds a plate, only that one was set or changed.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.

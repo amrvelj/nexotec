@@ -8,7 +8,7 @@ import copy
 import datetime as dt
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -29,7 +29,7 @@ from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
-from app.sales.services import contract_terms, ownership, trade_in_arrival
+from app.sales.services import contract_plate, contract_terms, ownership, trade_in_arrival
 from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.configuration_reference import (
     publish_held_configurations,
@@ -50,10 +50,12 @@ from app.sales.services.contract_document import (
 )
 from app.sales.services.contract_events import confirmed_payload, contract_envelope, stock_item_named
 from app.sales.services.contract_handover import handover_of, write_handover
+from app.sales.services.contract_registration import mode_of, points_of, registration_of
+from app.sales.services.contract_registration_edit import enter_plate
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_margin import fix_margin, refresh_freed_offer
 from app.sales.services.deal_projection import upsert_deal_projection
-from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
+from app.sales.services.invoice_handover import HandoverPlate, handover_payload, now, swiss_day
 from app.sales.services.numbering import allocate_contract_number, take_offer_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import has_trade_in, refresh_offer_or_404, require_editable, require_pending
@@ -684,6 +686,7 @@ def request_invoice(
     actor_id: uuid.UUID | None,
     group_id: uuid.UUID,
     plate: HandoverPlate | None = None,
+    move_from: Sequence[tuple[uuid.UUID, int]] = (),
     session_factory: Callable[[], Session] = SessionLocal,
 ) -> SalesContract:
     """ADR-046 — a genuinely distinct event from `sales.contract.confirmed`,
@@ -704,12 +707,12 @@ def request_invoice(
     system invoiced it, and a second invoice would break the gapless
     numbering's meaning (ADR-032). It stays CONFIRMED as migrated.
 
-    KAN-523 — the step carries the plate the car leaves with (or none): the
-    event names the car (`vehicleId`, `vin`), the group, the plate and the
-    moves the user confirmed, and vehicle-mdm's consumer records it. A plate
-    the register would refuse is refused here, before anything is written
-    (`services/invoice_handover.py`). The request is audited — whether a
-    plate went with it, never its value (ADR-039).
+    KAN-523, KAN-1379 — the car leaves with the plate of its registration
+    (`contract_plate.py`). `plate` is one typed in this step while that list
+    has none; `move_from` answers about the other car a plate is on. A plate
+    without «eingelöst am» is the car's from today, stated in its own event; a
+    plate the register would refuse is refused here and nothing is written.
+    The request is audited — whether a plate goes with it, never its value.
 
     KAN-539 (Anto, 2026-11-03, option A) — once per contract. The request
     stamps `invoice_requested_at` and bumps the version in the transaction
@@ -752,13 +755,21 @@ def request_invoice(
             details={"reason": "vehicle_not_purchased"},
         )
 
-    requested_on = swiss_today()
-    handover = handover_payload(
+    requested_at = now()
+    requested_on = swiss_day(requested_at)
+    points, mode = points_of(db, contract), mode_of(registration_of(db, contract))
+    typed = plate is not None and enter_plate(
+        db, contract=contract, points=points, mode=mode, typed=plate, actor_id=actor_id
+    )
+    carried = contract_plate.state_plate(
         db,
         contract=contract,
+        mode=mode,
+        points=points,
         group_id=group_id,
         actor_id=actor_id,
-        plate=plate,
+        move_from=move_from or (plate.move_from if plate is not None else ()),
+        typed=typed,
         requested_on=requested_on,
         session_factory=session_factory,
     )
@@ -772,11 +783,10 @@ def request_invoice(
         after={
             "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
             "requestedOn": requested_on.isoformat(),
-            "withPlate": handover["plate"] is not None,
-            "plateMovedFromOtherVehicle": bool(handover["moveFrom"]),
+            "withPlate": carried is not None,
         },
     )
-    contract.invoice_requested_at = utcnow()
+    contract.invoice_requested_at = requested_at
     # KAN-1067: the margin is fixed here, on the cost as Stock has it now.
     fix_margin(db, contract=contract, at=contract.invoice_requested_at, actor_id=actor_id)
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
@@ -806,7 +816,7 @@ def request_invoice(
                 **stock_item_named(contract),
                 "grossPrice": str(contract.gross_price) if contract.gross_price is not None else None,
                 "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
-                **handover,
+                **handover_payload(group_id=group_id, actor_id=actor_id, requested_on=requested_on),
             },
         ),
     )

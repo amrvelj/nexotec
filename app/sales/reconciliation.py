@@ -100,6 +100,7 @@ from app.vehicle.public import (
     configuration_exists,
     configuration_reference_check,
     configuration_untaken,
+    sale_plate_applied,
     vehicle_reference_check,
 )
 
@@ -549,6 +550,19 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     ),
     _names_no_contract(SalesContractRegistration),
     _names_no_contract(SalesContractRegistrationPoint),
+    # KAN-1379: a plate the contract stated a day ago that the vehicles' register has not taken.
+    StateCheck(
+        label="sales_contract_registration_point.sent_plate not applied by vehicle_sale_plate",
+        source_model=SalesContractRegistrationPoint,
+        source_row_id_column=SalesContractRegistrationPoint.id,
+        where=lambda: (SalesContractRegistrationPoint.plate_revision > 0)
+        & (SalesContractRegistrationPoint.updated_at < utcnow() - dt.timedelta(days=1))
+        & ~sale_plate_applied(
+            tenant_id=SalesContractRegistrationPoint.tenant_id,
+            contract_id=SalesContractRegistrationPoint.contract_id,
+            revision=SalesContractRegistrationPoint.plate_revision,
+        ),
+    ),
     contact_reference_check(
         label="sales_contract_registration.keeper_contact_id -> contact.id",
         source_model=SalesContractRegistration,

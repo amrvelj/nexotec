@@ -22,8 +22,8 @@ And `sales.contract.plate_recorded` as "vehicle.plate_on_contract_plate_recorded
 plate a contract gives its car, and each correction of it (`services/sale_plate.py`, which holds the
 event's contract).
 
-`sales.contract.invoice_requested` as Sales published it with a plate, before KAN-1379 (the contract is the aggregate, the delivering Betrieb the
-`tenant_id`): `groupId` names the group whose register the plate is entered
+`sales.contract.invoice_requested` as Sales published it with a plate, before KAN-1379 (the contract is
+the aggregate, the delivering Betrieb the `tenant_id`): `groupId` names the group whose register the plate is entered
 in; `plate` and `canton` the plate the car leaves with, and `vehicleId` and
 `vin` the car — all four null for «ohne Kontrollschild»; `moveFrom` the other cars'
 assignments the user confirmed moving it from, each `{plateId, version}`;

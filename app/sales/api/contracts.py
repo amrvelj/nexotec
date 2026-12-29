@@ -440,19 +440,20 @@ def request_invoice(
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
 ):
-    """«Rechnung anfordern» (ADR-046). KAN-523: the optional body carries the
-    plate the car leaves with — 409 `plate_current_on_other_vehicle` names
-    the group's other car until `moveFrom` confirms the move."""
+    """«Rechnung anfordern» (ADR-046). KAN-523, KAN-1379: the optional body types the
+    plate the car leaves with, when the registration has none yet (409
+    `invoice_plate_already_set` for another one, `registration_point_not_listed` «ohne
+    Einlösung») — 409 `plate_current_on_other_vehicle` names the group's other car until
+    `moveFrom` confirms the move."""
 
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     check_version(contract.version, if_match, entity_name="SalesContract")
+    moves = [(m.plate_id, m.version) for m in body.move_from] if body is not None else []
     plate = None
     if body is not None and body.plate is not None and body.canton is not None:
-        plate = HandoverPlate(
-            plate=body.plate, canton=body.canton, move_from=[(m.plate_id, m.version) for m in body.move_from]
-        )
+        plate = HandoverPlate(plate=body.plate, canton=body.canton, move_from=moves)
     contract = contract_service.request_invoice(
-        db, contract=contract, actor_id=principal.user_id, group_id=principal.group_id, plate=plate
+        db, contract=contract, actor_id=principal.user_id, group_id=principal.group_id, plate=plate, move_from=moves
     )
     return _contract_read(contract)
 

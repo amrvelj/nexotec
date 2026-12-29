@@ -71,7 +71,13 @@ from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_veh
 from app.vehicle.services.order_plate import KnownCar, OrderPlate
 from app.vehicle.services.order_plate import check_order_plate as _check_order_plate
 from app.vehicle.services.order_plate import known_cars_by_plate as _known_cars_by_plate
-from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, PlateRecordingCheck, PlateVersionRef
+from app.vehicle.services.plate import (
+    PLATE_ENDED_EVENT,
+    PLATE_RECORDED_EVENT,
+    PlateRecordingCheck,
+    PlateVersionRef,
+    normalise_kontrollschild,
+)
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
@@ -81,6 +87,7 @@ from app.vehicle.services.reconciliation_targets import (
     configuration_untaken,
     configuration_vin_distinct_from,
     configuration_vin_of,
+    sale_plate_applied,
     vehicle_is_merged,
     vehicle_reference_check,
     vehicle_vin_differs,
@@ -930,6 +937,7 @@ __all__ = [
     "known_cars_by_plate",
     "match_vehicle",
     "merged_vehicle_chain",
+    "normalise_kontrollschild",
     "note_vehicles_known_to_betriebe",
     "note_vehicles_known_to_groups",
     "note_vehicles_vehicle_holds",
@@ -944,6 +952,7 @@ __all__ = [
     "resolve_vehicle_mdm_by_vin",
     "revert_record_configuration_vin_correction",
     "run_daily_plate_lookup_purge",
+    "sale_plate_applied",
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",

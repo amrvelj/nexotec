@@ -747,8 +747,37 @@ def _labour_rate_agreements_on_contact_merged(db_session, engine, monkeypatch):
 
 
 def _invoice_requested_with_plate(db_session, engine, monkeypatch):
-    """KAN-523 — «Rechnung anfordern» with the plate the car leaves with, from
-    the real producer: vehicle-mdm records it on the sold car, once."""
+    """KAN-523 — a hand-off from before KAN-1379 carried the plate itself: vehicle-mdm records it on
+    the sold car, once. By hand: nothing publishes one any more."""
+
+    from tests.vehicle.test_kan1379_sale_plate import _car
+
+    car, contract_id = _car(db_session), uuid.uuid4()
+    message = OutboxMessage(
+        event_type="sales.contract.invoice_requested", tenant_id=uuid.uuid4(), producer="sales",
+        aggregate_type="sales_contract", aggregate_id=contract_id, occurred_at=dt.datetime.now(dt.UTC),
+        correlation_id=uuid.uuid4(),
+        payload={
+            "contractId": str(contract_id), "contractNumber": "V-000001", "vehicleId": str(car), "vin": None,
+            "groupId": str(uuid.uuid4()), "plate": "ZH 123456", "canton": "ZH", "moveFrom": [],
+            "deliveryDate": None, "requestedOn": "2026-12-20", "requestedBy": None,
+        },
+    )
+    db_session.add(message)
+    db_session.commit()
+    return message, _plates_on(car)
+
+
+def _plates_on(vehicle_id: uuid.UUID):
+    def plates(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == vehicle_id))
+
+    return plates
+
+
+def _contract_states_its_plate(db_session, engine, monkeypatch):
+    """KAN-1379 — a contract states the plate its car carries, here at «Rechnung anfordern», from the
+    real producer: on the car once, whatever number of times the statement arrives."""
 
     dealership = _dealership(db_session)
     contract = _confirmed_manual_contract(db_session, engine, dealership)
@@ -758,32 +787,9 @@ def _invoice_requested_with_plate(db_session, engine, monkeypatch):
     db_session.refresh(contract)
     request_invoice(
         db_session, contract=contract, actor_id=uuid.uuid4(), group_id=dealership.dealer_group_id,
-        plate=HandoverPlate(plate="ZH 123456", canton="ZH"), session_factory=_session_factory(engine),
+        plate=HandoverPlate(plate="ZH 137901", canton="ZH"), session_factory=_session_factory(engine),
     )
-    message = _message(db_session, "sales.contract.invoice_requested", contract.id)
-    vehicle_id = item.vehicle_id
-
-    def plates(db: Session) -> int:
-        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == vehicle_id))
-
-    return message, plates
-
-
-def _contract_states_its_plate(db_session, engine, monkeypatch):
-    """KAN-1379 — a contract states the plate its car carries: on the car once, whatever number of times
-    the statement arrives."""
-
-    from tests.vehicle.test_kan1379_sale_plate import _car, _fact, _plate
-
-    car = _car(db_session)
-    message = _fact(uuid.uuid4(), car, 1, _plate("ZH 137901", dt.date(2026, 12, 20)))
-    db_session.add(message)
-    db_session.commit()
-
-    def plates(db: Session) -> int:
-        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == car))
-
-    return message, plates
+    return _message(db_session, "sales.contract.plate_recorded", contract.id), _plates_on(item.vehicle_id)
 
 
 def _vehicle_summary_changed(db_session, engine, monkeypatch):

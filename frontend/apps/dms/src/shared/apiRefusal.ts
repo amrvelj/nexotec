@@ -511,8 +511,8 @@ const REASON_KEYS: Record<string, string> = {
       'planning_work_needs_job_and_vehicle',
       'planning_work_needs_one_workplace',
       'planning_workplace_taken',
-      // KAN-523 — the plate a sold car leaves with, at «Rechnung anfordern».
-      'invoice_plate_vehicle_unknown',
+      // KAN-1379 — the plate a sold car leaves with is on its registration already.
+      'invoice_plate_already_set',
       // KAN-539 — «Rechnung anfordern» once per contract.
       'invoice_already_requested',
       // KAN-1566 — «Eintausch ist da» and taking it back.

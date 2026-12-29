@@ -25,6 +25,7 @@ _BUILDERS = (
     "configuration_untaken",
     "configuration_vin_distinct_from",
     "configuration_vin_of",
+    "sale_plate_applied",
     "vehicle_is_merged",
     "vehicle_reference_check",
     "vehicle_vin_differs",

@@ -6905,6 +6905,10 @@ export interface paths {
          *     points never collide. «MFK» is added to the garage's list by saving it open. 409
          *     `contract_not_signed`, `registration_point_not_listed`, `registration_vehicle_unknown`; 422
          *     `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`.
+         *
+         *     KAN-1379: the plate typed at «Kontrollschilder» is stated to the vehicles' register once «eingelöst
+         *     am» is set, and every correction after it. 409 `plate_current_on_other_vehicle` names the group's
+         *     other car until `moveFrom` confirms the move; 422 `plate_invalid`, `plate_canton_invalid`.
          */
         put: operations["save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put"];
         post?: never;
@@ -6951,9 +6955,11 @@ export interface paths {
         put?: never;
         /**
          * Request Invoice
-         * @description «Rechnung anfordern» (ADR-046). KAN-523: the optional body carries the
-         *     plate the car leaves with — 409 `plate_current_on_other_vehicle` names
-         *     the group's other car until `moveFrom` confirms the move.
+         * @description «Rechnung anfordern» (ADR-046). KAN-523, KAN-1379: the optional body types the
+         *     plate the car leaves with, when the registration has none yet (409
+         *     `invoice_plate_already_set` for another one, `registration_point_not_listed` «ohne
+         *     Einlösung») — 409 `plate_current_on_other_vehicle` names the group's other car until
+         *     `moveFrom` confirms the move.
          */
         post: operations["request_invoice_v1_sales_contracts__contract_id__request_invoice_post"];
         delete?: never;
@@ -13313,7 +13319,9 @@ export interface components {
          * @description KAN-523 — «Rechnung anfordern» with the plate the car leaves with
          *     (Anto, 2026-11-01: entered in this step). `plate` and `canton` together,
          *     or neither («ohne Kontrollschild»). The body is optional: a request
-         *     without one hands the car over without a plate, as before.
+         *     without one types no plate. A plate the registration has already
+         *     (KAN-1379) is used without being sent; another one is 409
+         *     `invoice_plate_already_set`.
          *
          *     When the plate is current on another car of the dealer group the request
          *     is refused (409 `plate_current_on_other_vehicle`, the cars in
@@ -13338,6 +13346,21 @@ export interface components {
             total: number;
             /** Totalisestimate */
             totalIsEstimate: boolean;
+        };
+        /**
+         * ContractPlateRead
+         * @description The plate the sold car carries because of this contract, and its first day.
+         */
+        ContractPlateRead: {
+            /** Canton */
+            canton: string;
+            /** Plate */
+            plate: string;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
         };
         /** ContractRead */
         ContractRead: {
@@ -13488,6 +13511,8 @@ export interface components {
          *     saved it. `closedAt` and by whom (the name as it stood) are set while it is done or «entfällt».
          */
         ContractRegistrationPointRead: {
+            /** Canton */
+            canton?: string | null;
             /** Closedat */
             closedAt?: string | null;
             /** Closedbylabel */
@@ -13507,6 +13532,8 @@ export interface components {
              * @default false
              */
             optional?: boolean;
+            /** Plate */
+            plate?: string | null;
             plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
             /**
              * Previousdocumentreceived
@@ -13524,12 +13551,22 @@ export interface components {
          * ContractRegistrationPointUpdate
          * @description One point, replaced whole; an empty body is an open point without a date. A field the point
          *     does not have is refused.
+         *
+         *     `plate` with its `canton`, on «Kontrollschilder»: null clears it, and a body without the field leaves
+         *     the plate as it is. `moveFrom` answers 409 `plate_current_on_other_vehicle`: exactly the listed
+         *     assignments at their versions, on «Kontrollschilder» and on «eingelöst am».
          */
         ContractRegistrationPointUpdate: {
+            /** Canton */
+            canton?: string | null;
             /** Date */
             date?: string | null;
             /** Insurer */
             insurer?: string | null;
+            /** Movefrom */
+            moveFrom?: components["schemas"]["PlateMoveAnswer"][];
+            /** Plate */
+            plate?: string | null;
             plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
             /**
              * Previousdocumentreceived
@@ -13558,6 +13595,7 @@ export interface components {
             /** Open */
             open: boolean;
             paper?: components["schemas"]["RegistrationPaper"] | null;
+            plateOnVehicle?: components["schemas"]["ContractPlateRead"] | null;
             /** Points */
             points: components["schemas"]["ContractRegistrationPointRead"][];
             /** Remark */
