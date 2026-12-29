@@ -150,6 +150,35 @@ def test_readyz_is_503_when_the_database_is_unreachable():
     assert response.json()["status"] == "not_ready"
 
 
+def test_readyz_failure_answers_a_fixed_body_and_logs_the_driver_text(caplog):
+    """KAN-1837: /readyz needs no login, so its 503 names nothing of the infrastructure. The
+    driver's text (host, port, database, user) reaches the log only."""
+
+    app = FastAPI()
+    from app.platform.health import router
+
+    app.include_router(router, prefix="/v1")
+    driver_text = 'connection to server at "db.internal" (10.0.0.7), port 5432 failed: user "dms_app"'
+
+    class _BrokenSession:
+        def execute(self, *args, **kwargs):
+            raise RuntimeError(driver_text)
+
+    def _broken_get_db():
+        yield _BrokenSession()
+
+    app.dependency_overrides[get_db] = _broken_get_db
+    with caplog.at_level(logging.ERROR, logger="app.platform.health"):
+        response = TestClient(app).get("/v1/readyz")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready"}
+    for leaked in ("db.internal", "10.0.0.7", "5432", "dms_app", "RuntimeError"):
+        assert leaked not in response.text
+    logged = [r for r in caplog.records if r.name == "app.platform.health"]
+    assert logged and logged[0].exc_info is not None
+    assert driver_text in str(logged[0].exc_info[1])
+
+
 def test_healthz_does_not_touch_the_database(client, monkeypatch):
     """Liveness must stay a static reply — see health.py's own docstring
     on why a DB-touching liveness probe is the wrong design, not an

@@ -155,6 +155,9 @@ def test_duplicate_email_is_rejected(client):
     )
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "conflict"
+    # KAN-1830: a stable reason, so the screen can say why (the form at «E-Mail»).
+    assert response.json()["error"]["details"]["reason"] == "user_email_taken"
+    assert response.json()["error"]["details"]["field"] == "email"
 
 
 def test_duplicate_email_across_different_dealers_is_still_rejected(client):
@@ -170,6 +173,32 @@ def test_duplicate_email_across_different_dealers_is_still_rejected(client):
         headers=_bearer(platform_admin_token),
     )
     assert response.status_code == 409
+    # KAN-1830: the same reason; nothing in the refusal names the other Betrieb or the person.
+    details = response.json()["error"]["details"]
+    assert details["reason"] == "user_email_taken"
+    assert dealer_a not in response.text
+    assert set(details) == {"reason", "field", "email"}
+
+
+def test_changing_an_invited_users_address_to_a_taken_one_says_it_is_taken(client):
+    """KAN-1830: the change of an address (an invited user's, D-A-16) refuses a taken one with the
+    create's reason, not as a stale version."""
+
+    platform_admin_token = _token(AccessRole.PLATFORM_ADMIN)
+    dealer_a = _create_dealer(client)
+    dealer_b = _create_dealer(client)
+    _create_user(client, dealer_a, platform_admin_token, email="taken@example.ch")
+    invited = _create_user(client, dealer_b, platform_admin_token, email="free@example.ch")
+
+    response = client.patch(
+        f"/v1/dealerships/{dealer_b}/users/{invited['id']}",
+        json={"email": "taken@example.ch"},
+        headers={**_bearer(platform_admin_token), "If-Match": str(invited["version"])},
+    )
+    assert response.status_code == 409, response.text
+    details = response.json()["error"]["details"]
+    assert details["reason"] == "user_email_taken"
+    assert "currentVersion" not in details
 
 
 # --- cross-tenant isolation ---------------------------------------------------

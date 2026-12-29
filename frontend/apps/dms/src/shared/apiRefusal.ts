@@ -185,6 +185,8 @@ const REASON_KEYS: Record<string, string> = {
       'export_out_of_date',
       'offboarding_confirmation_required',
       'user_last_manager_of_sister',
+      // KAN-1830: an address another user holds, in any Betrieb (unique across all of them).
+      'user_email_taken',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
   // KAN-872 PR-3 (ADR-370): «darf lesen, ohne Preise» for a role that writes the module.

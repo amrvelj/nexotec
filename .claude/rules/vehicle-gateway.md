@@ -109,7 +109,8 @@ to show a provider's wording beside an unmapped code, **never to fill a referenc
   **Nexotec enforces no quota and sends no usage warning** (Anto: auto-i-dat limits its own access).
 - **The test access never runs in production** (§1): it is a `sandbox` connection, and on any
   `DMS_ENVIRONMENT` but `development`, `test` or `staging` the gateway refuses every sandbox
-  call before the provider (`SandboxConnectionOnProductionError`, audited). The value is one of
+  call before the provider (`SandboxConnectionOnProductionError`, audited); a demo provider's connection
+  likewise, whatever its environment (`DemoProviderOnProductionError`, KAN-1801; `integration-connection-test.md`). The value is one of
   `development` / `test` / `staging` / `production` (`app/core/deployment_environment.py`, KAN-499):
   an unknown name refuses to start, and so does an **unset** one outside pytest and local development
   (a `.env` in the working directory), where it reads as `development`; a name that does not parse
