@@ -16,6 +16,7 @@ paths:
   - "frontend/apps/dms/src/modules/contact/pages/contactScreens*"
   - "frontend/apps/dms/src/modules/contact/components/Contact*"
   - "frontend/apps/dms/src/modules/contact/components/contactRowMenu*"
+  - "frontend/apps/dms/src/modules/contact/columns/**"
   - "frontend/apps/dms/src/modules/contact/components/DuplicateWarningPanel.tsx"
   - "frontend/apps/dms/src/modules/contact/components/PhoneInput.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/Blocking*"
