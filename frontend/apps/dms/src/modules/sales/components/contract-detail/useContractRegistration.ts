@@ -8,12 +8,24 @@ import type {
   SalesContractRegistrationRead,
   SalesContractRegistrationUpdate,
 } from '../../../../api/types'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { plateRefusalText } from './PlateFields'
 
 type Code = SalesContractRegistrationPointRead['code']
 
 /** Sends one change and puts the registration it answers with on the page. */
 type Send = () => Promise<void>
+
+const registrationKey = (contractId: string) => ['sales-contract-registration', contractId]
+const registrationPath = (contractId: string) => `/sales/contracts/${contractId}/registration`
+
+/** The registration as it stands, for whoever only shows it. */
+export function useRegistrationRead(contractId: string, enabled = true) {
+  return useQuery({
+    queryKey: registrationKey(contractId),
+    queryFn: () => api.get<SalesContractRegistrationRead>(registrationPath(contractId)),
+    enabled,
+  })
+}
 
 /**
  * KAN-1378 (HO-04): a signed contract's registration («Einlösung») and its two writes, each under
@@ -23,9 +35,9 @@ type Send = () => Promise<void>
  */
 export function useContractRegistration(contractId: string) {
   const queryClient = useQueryClient()
-  const queryKey = ['sales-contract-registration', contractId]
-  const path = `/sales/contracts/${contractId}/registration`
-  const query = useQuery({ queryKey, queryFn: () => api.get<SalesContractRegistrationRead>(path) })
+  const queryKey = registrationKey(contractId)
+  const path = registrationPath(contractId)
+  const query = useRegistrationRead(contractId)
   const last = useRef<Promise<unknown>>(Promise.resolve())
   // Which version our own save made of which, of the registration and of each point: a control pressed
   // while a save was on its way still names the one before it. Our own answers only, never the cache,
@@ -95,7 +107,8 @@ export function useRegistrationSave<Chosen = undefined>() {
     if (document.activeElement === document.body && pressed.current instanceof HTMLElement) pressed.current.focus()
     pressed.current = null
   }, [saving])
-  const run = async (send: Send, chosen?: Chosen): Promise<boolean> => {
+  // `asked`: the refusal is a question the control puts to the seller itself, so it is no error text.
+  const run = async (send: Send, chosen?: Chosen, asked?: (err: unknown) => boolean): Promise<boolean> => {
     const press = ++presses.current
     pressed.current = document.activeElement
     setUnderWay({ chosen })
@@ -104,7 +117,7 @@ export function useRegistrationSave<Chosen = undefined>() {
       await send()
       return true
     } catch (err) {
-      if (press === presses.current) setError(apiRefusalText(t, err, 'contractDetail.registration.saveFailed'))
+      if (press === presses.current && !asked?.(err)) setError(plateRefusalText(t, err, 'contractDetail.registration.saveFailed'))
       return false
     } finally {
       if (press === presses.current) setUnderWay(null)

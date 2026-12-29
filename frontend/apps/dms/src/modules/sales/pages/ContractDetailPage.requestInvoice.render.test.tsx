@@ -62,11 +62,14 @@ async function openTheDialog(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole('dialog')
 }
 
+// Its label carries the hint's icon.
+const NUMBER = { name: new RegExp(`^${i18n.t('vehicleDetail.plates.number')}`) }
+
 async function typeThePlate(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
   await user.click(within(dialog).getByRole('radio', { name: i18n.t('contractDetail.requestInvoice.withPlate') }))
   await user.click(within(dialog).getByRole('textbox', { name: i18n.t('vehicleDetail.plates.canton') }))
   await user.click(await screen.findByRole('option', { name: 'ZH' }))
-  await user.type(within(dialog).getByRole('textbox', { name: i18n.t('vehicleDetail.plates.number') }), '123456')
+  await user.type(within(dialog).getByRole('textbox', NUMBER), '123456')
 }
 
 afterEach(async () => {
@@ -134,7 +137,7 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
 
     const dialog = await openTheDialog(user)
     await user.click(within(dialog).getByRole('radio', { name: i18n.t('contractDetail.requestInvoice.withoutPlate') }))
-    expect(within(dialog).queryByRole('textbox', { name: i18n.t('vehicleDetail.plates.number') })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('textbox', NUMBER)).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.requestInvoice.submit') }))
 
     const [post] = backend.callsTo(/\/request-invoice$/, 'POST')
@@ -192,7 +195,7 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
     expect(await within(dialog).findByText(i18n.t('apiRefusal.reasons.plate_invalid'))).toBeInTheDocument()
   })
 
-  it('a plate the other car holds only from after the delivery date says what to do here', async () => {
+  it('a plate the other car holds only since that day or later says what to do here', async () => {
     const user = userEvent.setup()
     install(CONFIRMED, () =>
       status(409, { error: { code: 'conflict', message: "The other vehicle's assignment starts on or after this one.", details: { reason: 'plate_move_before_start', holders: [HOLDER] } } }),
@@ -203,7 +206,7 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
     await typeThePlate(user, dialog)
     await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.requestInvoice.submit') }))
 
-    expect(await within(dialog).findByText(i18n.t('contractDetail.requestInvoice.moveBeforeStart'))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('contractDetail.plate.moveBeforeStart'))).toBeInTheDocument()
   })
 
   it('a car not yet purchased cannot be invoiced, and the action says why', async () => {

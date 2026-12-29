@@ -49,6 +49,12 @@
     "price": "Prezzo",
     "terms": "Testi del contratto"
   },
+  "plate": {
+    "wechselschildHint": "Una targa trasferibile si registra sul veicolo.",
+    "moveIsFinal": "Se la targa era stata digitata male, l'altro veicolo non la riottiene automaticamente con una correzione.",
+    "moveBeforeStart": "L'altro veicolo porta questa targa solo da questo giorno o più tardi. La verifichi sul veicolo.",
+    "endThere": "Questa targa è ancora registrata sul veicolo {{vehicle}}. La termini prima su quel veicolo e poi scelga di nuovo."
+  },
   "requestInvoice": {
     "title": "Richiedi fattura",
     "hint": "Con quale targa viene consegnato il veicolo? Viene registrata sul veicolo e si trova con la ricerca.",
@@ -59,12 +65,13 @@
     "requested": "La fattura è stata richiesta.",
     "requestedWithPlate": "La fattura è stata richiesta. {{plate}} viene registrata sul veicolo.",
     "error": "Non è stato possibile richiedere la fattura.",
-    "moveBeforeStart": "La targa è registrata sull'altro veicolo solo da un giorno successivo alla data di consegna di questo contratto, quindi non può essere spostata. Richieda la fattura senza targa e sistemi la targa nella vista Veicolo 360.",
     "missing": {
       "choice": "Scelga con o senza targa.",
       "canton": "Scelga il cantone.",
       "plate": "Inserisca il numero di targa."
-    }
+    },
+    "plateFromRegistration": "È registrata in «Immatricolazione» e si modifica lì.",
+    "withoutRegistration": "Il veicolo è venduto senza immatricolazione. Non c'è alcuna targa."
   },
   "stats": {
     "grossPrice": "Prezzo di vendita",
@@ -207,7 +214,13 @@
     "keeperRemove": "L'acquirente è detentore",
     "remark": "Osservazione sull'immatricolazione",
     "saveFailed": "Non è stato possibile salvare l'immatricolazione.",
-    "loadFailed": "Non è stato possibile caricare l'immatricolazione."
+    "loadFailed": "Non è stato possibile caricare l'immatricolazione.",
+    "plateFrom": "Assegnata al veicolo dal {{date}}.",
+    "plateWaits": "Viene assegnata al veicolo non appena «Immatricolato il» è indicato o la fattura è richiesta.",
+    "plateWaitsForInvoice": "Viene assegnata al veicolo non appena la fattura è richiesta.",
+    "plateMove": "Sposta e salva",
+    "doneTitle": "Già fatto, da verificare presso l'ufficio della circolazione",
+    "donePlate": "Targa {{plate}} assegnata al veicolo dal {{date}}"
   },
   "confirmDialog": {
     "title": "Confermare il contratto?",

@@ -13,8 +13,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
 # Sales screens: the contract page
 
 - **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
-  (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
-  another car asks before it moves). Once requested it stays visible but disabled, naming the day, and the header
+  (`RequestInvoiceDialog`: the plate of «Einlösung», read-only; while that has none, the plate and canton or «ohne
+  Kontrollschild», which the list has then; nothing «Ohne Einlösung»; a plate current on another car asks before it moves). Once requested it stays visible but disabled, naming the day, and the header
   carries «Rechnung angefordert am … von …» (KAN-1176: `invoiceRequestedByLabel`, the name as it stood; the day alone
   on a contract requested before).
 - **«Eintausch ist da»** (`TradeInArrival`; KAN-1566, FR-S-33): a line of a signed contract with a trade-in, never of a
@@ -40,7 +40,11 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
 - **«Einlösung»** (KAN-1378; `HandoverRegistration`, below the deposit): who registers, the points, the
   keeper and the remark, each control saving on its own through `useContractRegistration` (one save after the
   other; the next takes the version our own last one returned, never one read from the cache). A car without
-  its vehicle record shows the note and disabled points.
+  its vehicle record shows the note and disabled points. The plate (KAN-1379; `RegistrationPlate`) goes with every save of
+  its point; the question about another car stands at the point that asked it, «Eingelöst am» too; a change of who registers
+  asks nothing and names the car to end it at.
+- **A cancelled sale lists what is done of its registration** (`RegistrationDone`; KAN-1379, FR-S-32), in the dialog and
+  on the contract after it: a cancellation takes nothing back at the Strassenverkehrsamt, nor the plate off the car.
 - **«Stornieren …» asks in a dialog** (`CancelContractDialog`; KAN-1330, FR-S-11): the reason, and only what this contract
   undoes: a reserved car (`reservationId`, or a signed configured car, whose reservation is Stock's), an unsigned
   contract's trade-in valuation, a signed one's trade-in car (`tradeInCar.ts`; Stock deletes or keeps it, so the

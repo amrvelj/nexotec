@@ -49,6 +49,12 @@
     "price": "Price",
     "terms": "Contract texts"
   },
+  "plate": {
+    "wechselschildHint": "Record an interchangeable plate (Wechselschild) on the vehicle.",
+    "moveIsFinal": "If the plate was mistyped, a correction does not give it back to the other vehicle by itself.",
+    "moveBeforeStart": "The other vehicle has carried this plate only since this day or later. Clarify it on the vehicle.",
+    "endThere": "This plate is still recorded on vehicle {{vehicle}}. End it there first, then choose again."
+  },
   "requestInvoice": {
     "title": "Request invoice",
     "hint": "Which licence plate is the vehicle handed over with? It is recorded on the vehicle and can be found by search.",
@@ -59,12 +65,13 @@
     "requested": "The invoice has been requested.",
     "requestedWithPlate": "The invoice has been requested. {{plate}} is being recorded on the vehicle.",
     "error": "The invoice could not be requested.",
-    "moveBeforeStart": "The plate is recorded on the other vehicle only from a day after this contract's delivery date, so it cannot be moved. Request the invoice without a plate and sort out the plate on Vehicle 360.",
     "missing": {
       "choice": "Choose with or without a licence plate.",
       "canton": "Choose the canton.",
       "plate": "Enter the licence plate number."
-    }
+    },
+    "plateFromRegistration": "It is entered under «Registration» and changed there.",
+    "withoutRegistration": "The vehicle is sold without registration. There is no licence plate."
   },
   "stats": {
     "grossPrice": "Sale price",
@@ -207,7 +214,13 @@
     "keeperRemove": "Buyer is keeper",
     "remark": "Remark on the registration",
     "saveFailed": "The registration could not be saved.",
-    "loadFailed": "The registration could not be loaded."
+    "loadFailed": "The registration could not be loaded.",
+    "plateFrom": "Assigned to the vehicle from {{date}}.",
+    "plateWaits": "Assigned to the vehicle once «Registered on» is set or the invoice is requested.",
+    "plateWaitsForInvoice": "Assigned to the vehicle once the invoice is requested.",
+    "plateMove": "Move and save",
+    "doneTitle": "Already done, check with the road traffic office",
+    "donePlate": "Plate {{plate}} assigned to the vehicle from {{date}}"
   },
   "confirmDialog": {
     "title": "Confirm the contract?",

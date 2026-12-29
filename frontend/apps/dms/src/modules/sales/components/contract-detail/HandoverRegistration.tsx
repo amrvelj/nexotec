@@ -101,7 +101,7 @@ export function HandoverRegistration({ contractId, canWrite }: { contractId: str
             <RegistrationPoint
               key={point.code}
               point={point}
-              paper={registration.paper}
+              registration={registration}
               canWrite={canWrite}
               blockedBy={vehicleKnown ? undefined : noteId}
               onSave={savePoint}

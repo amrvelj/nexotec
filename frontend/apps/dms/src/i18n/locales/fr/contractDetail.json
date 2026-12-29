@@ -49,6 +49,12 @@
     "price": "Prix",
     "terms": "Textes du contrat"
   },
+  "plate": {
+    "wechselschildHint": "Une plaque interchangeable se saisit sur le véhicule.",
+    "moveIsFinal": "Si la plaque a été mal saisie, l'autre véhicule ne la récupère pas automatiquement lors d'une correction.",
+    "moveBeforeStart": "L'autre véhicule ne porte cette plaque que depuis ce jour ou plus tard. Vérifiez-la sur le véhicule.",
+    "endThere": "Cette plaque est encore enregistrée sur le véhicule {{vehicle}}. Terminez-la d'abord sur ce véhicule, puis choisissez à nouveau."
+  },
   "requestInvoice": {
     "title": "Demander la facture",
     "hint": "Avec quelle plaque le véhicule est-il remis ? Elle est enregistrée sur le véhicule et retrouvée par la recherche.",
@@ -59,12 +65,13 @@
     "requested": "La facture est demandée.",
     "requestedWithPlate": "La facture est demandée. {{plate}} est enregistrée sur le véhicule.",
     "error": "La facture n'a pas pu être demandée.",
-    "moveBeforeStart": "La plaque n'est enregistrée sur l'autre véhicule qu'à partir d'un jour postérieur à la date de livraison de ce contrat ; elle ne peut donc pas être déplacée. Demandez la facture sans plaque et réglez la plaque dans la vue Véhicule 360.",
     "missing": {
       "choice": "Choisissez avec ou sans plaque.",
       "canton": "Choisissez le canton.",
       "plate": "Saisissez le numéro de plaque."
-    }
+    },
+    "plateFromRegistration": "Elle est saisie sous « Immatriculation » et se modifie à cet endroit.",
+    "withoutRegistration": "Le véhicule est vendu sans immatriculation. Il n'y a pas de plaque."
   },
   "stats": {
     "grossPrice": "Prix de vente",
@@ -207,7 +214,13 @@
     "keeperRemove": "L'acheteur est détenteur",
     "remark": "Remarque sur l'immatriculation",
     "saveFailed": "L'immatriculation n'a pas pu être enregistrée.",
-    "loadFailed": "L'immatriculation n'a pas pu être chargée."
+    "loadFailed": "L'immatriculation n'a pas pu être chargée.",
+    "plateFrom": "Attribuée au véhicule dès le {{date}}.",
+    "plateWaits": "Attribuée au véhicule dès que « Immatriculé le » est saisi ou que la facture est demandée.",
+    "plateWaitsForInvoice": "Attribuée au véhicule dès que la facture est demandée.",
+    "plateMove": "Déplacer et enregistrer",
+    "doneTitle": "Déjà fait, à vérifier auprès du service des automobiles",
+    "donePlate": "Plaque {{plate}} attribuée au véhicule dès le {{date}}"
   },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",
