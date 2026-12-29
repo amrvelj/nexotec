@@ -936,6 +936,36 @@ describe('PublishingTab — each channel is blocked by its own conditions (KAN-9
   })
 })
 
+describe('PublishingTab — a body code AutoScout24 has no word for (KAN-1665)', () => {
+  it('names the body as the reason, by its code, in each language, not as a missing body', async () => {
+    installFakeBackend([
+      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
+      {
+        method: 'GET',
+        match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/,
+        handler: () => ({
+          id: 'pub-as24', stockItemId: 'st-1', channel: 'autoscout24', state: 'not_published', transmissionStatus: 'not_sent',
+          lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: null, zusatztitel: null,
+          bemerkungen: null, zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null,
+          pdfDocumentRef: null, version: 1,
+          blockingConditions: [{ field: 'Aufbau', message: 'Für diese Karosserieform hat der Marktplatz kein Wort.', code: 'body_style_not_worded' }],
+        }),
+      },
+    ])
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    const sentence = i18n.t('stockDetail.publishing.blockingConditionByCode.body_style_not_worded')
+    expect(await screen.findByText(sentence, { exact: false })).toBeTruthy()
+    expect(screen.queryByText(i18n.t('stockDetail.publishing.blockingCondition.Aufbau'), { exact: false })).toBeNull()
+    for (const language of ['fr', 'it', 'en']) {
+      await i18n.loadLanguages(language)
+      const words = i18n.getFixedT(language)('stockDetail.publishing.blockingConditionByCode.body_style_not_worded')
+      expect(words, language).not.toBe(sentence)
+      expect(words, language).toMatch(/AutoScout24/)
+    }
+  })
+})
+
 describe('PublishingTab — AutoScout24 is the one marketplace (KAN-949)', () => {
   it('shows no Carmarket or Autolina card, no channel selector, and asks the API for no other channel', async () => {
     const row = {

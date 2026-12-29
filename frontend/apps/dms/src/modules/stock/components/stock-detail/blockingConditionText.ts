@@ -13,7 +13,12 @@ const BLOCKING_FIELDS = new Set([
   'Lagerstatus', 'publishingProfile',
 ])
 
-export function blockingConditionText(t: TFunction, field: string): string {
+// KAN-1665: a condition the field alone does not tell apart carries a code of its own: «Aufbau» unmet
+// because AutoScout24 has no word for a body code of the list (`listing_identity.BODY_STYLE_NOT_WORDED`).
+const BLOCKING_CODES = new Set(['body_style_not_worded'])
+
+export function blockingConditionText(t: TFunction, field: string, code?: string | null): string {
+  if (code && BLOCKING_CODES.has(code)) return t(`stockDetail.publishing.blockingConditionByCode.${code}`)
   return t(`stockDetail.publishing.blockingCondition.${BLOCKING_FIELDS.has(field) ? field : 'other'}`)
 }
 

@@ -318,6 +318,90 @@ MOVED = [
         "`test_kan1048_sqlite_lane_markers.py` finds a bare `DISABLE TRIGGER`",
         ["tests/architecture/test_kan1048_sqlite_lane_markers.py"],
     ),
+    # KAN-1662: inventory.md and vehicle-mdm.md were nearly full (11,620 and 11,098 of 12,000 bytes on main, 29.12.2026).
+    (
+        "inventory-money.md",
+        "**One margin formula, `services/margin.py`**",
+        [
+            "app/inventory/services/margin.py",
+            "app/inventory/services/stock_grid.py",
+            "app/inventory/public.py",
+            "app/sales/services/deal_margin.py",
+            "tests/inventory/test_kan1265_cost_basis_margin.py",
+            "tests/inventory/test_kan1322_stock_margin_column.py",
+            "app/inventory/services/stock_history.py",
+            "app/inventory/schemas/stock_history.py",
+            "app/inventory/services/reconciliation_targets.py",
+        ],
+    ),
+    (
+        "inventory-money.md",
+        "**Prices** (Anto, KAN-920): the server refuses only a price at or below zero",
+        [
+            "app/inventory/services/stock_item.py",
+            "app/inventory/services/pricing.py",
+            "app/inventory/schemas/stock_item.py",
+            "frontend/apps/dms/src/modules/stock/pricePlausibility.ts",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/usePriceConfirmation.tsx",
+        ],
+    ),
+    (
+        "inventory-money.md",
+        "**Landed cost is Wagenbuch lines**",
+        [
+            "app/inventory/services/ledger.py",
+            "app/inventory/services/purchase.py",
+            "tests/inventory/test_kan920_purchase_price_and_landed_cost.py",
+            "alembic/versions/inventory/04ab4cc24646_kan_513_one_configuration_one_stock_item.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "«current» is the **Swiss** day",
+        [
+            "app/vehicle/services/plate.py",
+            "app/vehicle/models/plate.py",
+            "app/vehicle/public.py",
+            "tests/vehicle/test_vehicle_plate_recording.py",
+            "tests/plate_support.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "Plates are not restricted: no per-user limit",
+        [
+            "app/vehicle/services/plate.py",
+            "app/vehicle/api/vehicle_mdm.py",
+            "app/vehicle/api/lookup.py",
+            "app/vehicle/schemas/lookup.py",
+            "app/aftersales/services/car_names.py",
+            "tests/architecture/test_plate_lookup_is_not_enumerable.py",
+            "tests/architecture/test_shared_identity_lookup_response_shape.py",
+            "tests/vehicle/test_vehicle_lookup.py",
+            "tests/vehicle/test_kan461_vehicle_grid.py",
+            "tests/vehicle/test_vehicle_mdm_search_identifier.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "A plate is stored in one spelling (`normalise_kontrollschild`)",
+        ["app/core/validators.py", "app/vehicle/services/plate.py", "tests/vehicle/test_vehicle_merge.py"],
+    ),
+    (
+        "inventory-money.md",
+        "**Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking",
+        [
+            "app/inventory/services/purchase.py",
+            "app/inventory/services/stock_item_audit.py",
+            "app/inventory/services/stock_history.py",
+            "tests/inventory/test_inventory_group_listing.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "recorded from `sales.contract.plate_recorded` (`services/sale_plate.py`, KAN-1379)",
+        ["app/vehicle/consumers.py", "app/vehicle/models/sale_plate.py", "tests/sales/test_sales_invoice_plate_handover.py"],
+    ),
 ]
 
 
@@ -378,6 +462,8 @@ def _passages(name: str) -> list[str]:
     ("sales-screens.md", "**The Sales list** (tabs, search)", "sales-list.md"),
     ("sales-screens.md", "What the five pricing inputs hold back", "ui-number-fields.md"),
     ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
+    ("inventory.md", "**Money on the car**", "inventory-money.md"),
+    ("vehicle-mdm.md", "## The Kontrollschild register", "vehicle-plates.md"),
 ])
 def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
     """In the passage the ruling left, not somewhere else in the file."""

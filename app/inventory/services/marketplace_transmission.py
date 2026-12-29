@@ -68,7 +68,12 @@ from app.inventory.models.stock_item_publishing import (
     StockItemPublishing,
     TransmissionStatus,
 )
-from app.inventory.services.listing_identity import ListingIdentity, listing_identities
+from app.inventory.services.listing_identity import (
+    BODY_STYLE_NOT_WORDED_MESSAGE,
+    ListingIdentity,
+    body_style_not_worded,
+    listing_identities,
+)
 
 # One label for both sides: Integration keeps a connection declaring it
 # enabled until Stock has withdrawn its feed (KAN-218).
@@ -235,6 +240,12 @@ def assemble_and_transmit(db: Session, *, tenant_id: uuid.UUID, channel: Marketp
             failure_messages[row.id] = "Stock item no longer exists."
             continue
         listing = _build_listing(item, row, identities[item.id])
+        if body_style_not_worded(db, item, channel):
+            # KAN-1665 (ADR-530): published before its body became a code the file cannot word; the raw code
+            # would go out, so the feed is refused as for any listing that cannot be mapped.
+            failed_rows.append(row)
+            failure_messages[row.id] = f"Aufbau: {BODY_STYLE_NOT_WORDED_MESSAGE}"
+            continue
         try:
             adapter.validate_listing(listing)
         except MarketplaceListingError as exc:
