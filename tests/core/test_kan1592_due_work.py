@@ -333,6 +333,36 @@ def test_a_failure_after_the_handler_counts_as_an_attempt_and_never_blocks_the_r
     assert probes == {"probe-second"}  # the first row's work went back with its marking
 
 
+@ROW_LOCKS
+def test_a_failing_handler_is_counted_under_its_lock_so_no_other_worker_reruns_it_before_its_pause(factory):
+    """A handler raises: its attempt is counted while the row is still locked. Were the lock let go
+    first (a rollback, then a count in a new session), a second worker at that moment would run the
+    handler again at once, past its pause; here any session opened beyond the cycle's own two (the
+    listing and the row) starts that second worker."""
+
+    calls: list[str] = []
+
+    def failing(db, item):
+        calls.append(item.key)
+        raise RuntimeError("provider down")
+
+    register_due_handler("demo.reminder", failing)
+    _schedule(factory, key="k", due_at=NOW - dt.timedelta(minutes=1))
+    opened = {"n": 0}
+
+    def watching_factory():
+        opened["n"] += 1
+        if opened["n"] == 3:
+            run_due_work(factory, now=NOW)  # the second worker, at the worst moment
+        return factory()
+
+    run_due_work(watching_factory, now=NOW)
+    run_due_work(factory, now=NOW)  # and once more after the cycle, by the same clock
+
+    assert calls == ["k"]
+    assert _row(factory, "k").attempts == 1
+
+
 def test_a_failed_marking_is_not_counted_twice_once_another_worker_moved_the_row(factory):
     """Between the rollback of a failed marking and its count, another worker may take the row and
     count its own attempt (moving its next attempt on): this cycle then counts nothing more."""

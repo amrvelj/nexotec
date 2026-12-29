@@ -26,8 +26,11 @@ The rules a handler lives by (ADR-427, amendment of 27.12.2026):
 - **A failing row never blocks the rows behind it.** It is retried after a growing pause (1 min,
   then 2 min; the doubling is capped at 1 h should `MAX_ATTEMPTS` ever grow); the third failure moves it to the dead-letter list (`state = dead`) with
   an ERROR line, which Sentry turns into an alarm (rule 10). Meanwhile the rows behind it run. A
-  failure after the handler (marking the row done, the commit) counts as the handler's: its work
-  goes back with it and the attempt is counted in a transaction of its own.
+  handler's failure is counted after its savepoint went back, the row still locked, so no other
+  worker runs it before its pause. A failure after the handler (marking the row done, the commit)
+  counts as the handler's: its work goes back with it and the attempt is counted in a transaction
+  of its own. Not enforced: a handler that hangs outside the database (a call without a timeout)
+  holds the loop, since the budget cuts only its SQL.
 
 Monitored (rule 10): the worker's heartbeat records `dms.due_work.lag_seconds` (how late the
 oldest pending row is) and `dms.due_work.dead_count`; each handled row logs how late it ran.
