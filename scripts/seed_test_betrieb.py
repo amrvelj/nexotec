@@ -70,6 +70,11 @@ through `|| true`, and docker compose's may run it locally. What it does:
   holds. `seed_test_betrieb_samples.py`, a sibling of this script, holds them and says how each is
   written once.
 
+- adds two absences (KAN-1873), in the workshop, in one week to come: a technician's holidays, entered by
+  the Geschäftsführer, and two days the test technician asks for himself, signed in with his password, left
+  open for whoever tries the approval. The two get the department «Werkstatt» and the Geschäftsführer as
+  superior where they have none. A person with an absence of any kind is left as they are.
+
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
 audit row): a Betrieb that only shares the name is never touched. The rows it writes as system
 writes are handed to its Geschäftsführer in the run that writes them, and only those.
@@ -492,7 +497,9 @@ def _accept_legal_texts(db: Session, dealership: Dealership) -> str | None:
     return None
 
 
-def _set_up(db: Session, dealership: Dealership, password: str, technicians: list[User], seller: User) -> str | None:
+def _set_up(
+    db: Session, dealership: Dealership, passwords: dict[str, str], technicians: list[User], seller: User
+) -> str | None:
     """The set-up and the sample records (KAN-962 PR-3, PR-4), in `seed_test_betrieb_setup.py`: None
     when they are done, else why not."""
     try:
@@ -502,7 +509,15 @@ def _set_up(db: Session, dealership: Dealership, password: str, technicians: lis
     except ImportError as failure:
         return f"The set-up could not be loaded: {failure}; the users and the legal texts are kept."
     business = setup.Business(dealership.id, LEGAL_NAME, VAT_NUMBER, EMAIL_DOMAIN, USERS[0].email)
-    return setup.set_up(db, business, password, technicians, seller, session_factory=SessionLocal)
+    return setup.set_up(
+        db,
+        business,
+        passwords["MANAGER"],
+        technicians,
+        seller,
+        technician_password=passwords["TECHNICIAN"],
+        session_factory=SessionLocal,
+    )
 
 
 def main() -> None:
@@ -558,7 +573,7 @@ def main() -> None:
         if refusal:
             print(refusal)
             sys.exit(1)
-        refusal = _set_up(db, dealership, passwords["MANAGER"], technicians, users["SELLER"])
+        refusal = _set_up(db, dealership, passwords, technicians, users["SELLER"])
         if refusal:
             print(refusal)
             sys.exit(1)

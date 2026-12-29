@@ -848,6 +848,56 @@ def test_each_technician_has_a_full_week_which_the_planner_shows_after_a_deliver
     assert all(len(person["workingHours"]) == 5 for person in people()), "Monday to Friday"
 
 
+def test_two_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_technician(seed, db_session, client):
+    """KAN-1873: approved holidays and an open request, once, however often the seed runs."""
+    seed()
+    betrieb, headers = _manager(client, db_session)
+
+    def absences() -> dict[str, list[dict]]:
+        people = _get(client, betrieb + "/users?limit=100", headers)["items"]
+        found = {p["email"]: _get(client, f"{betrieb}/worktime/people/{p['id']}/absences", headers)["items"] for p in people}
+        return {email: items for email, items in found.items() if items}
+
+    technician, colleague = seed_test_betrieb.USERS[2], seed_test_betrieb.STAFF[0]
+    first = absences()
+    assert first.keys() == {technician.email, colleague.email}
+    [asked], [entered] = first[technician.email], first[colleague.email]
+    boss = "Claude Geschäftsführer"
+    assert (asked["state"], asked["enteredByName"], asked["decidedByName"]) == ("requested", "Claude Werkstatt", None)
+    assert (entered["state"], entered["enteredByName"], entered["decidedByName"]) == ("approved", boss, boss)
+    assert {absence["category"]["name"] for absence in (asked, entered)} == {"Ferien"}
+    # The same week, Monday to Friday and its Thursday and Friday, at least three weeks on.
+    monday = dt.date.fromisoformat(entered["firstDay"])
+    assert monday.weekday() == 0 and monday > dt.date.today() + dt.timedelta(days=20)
+    assert [(dt.date.fromisoformat(a[key]) - monday).days for a in (entered, asked) for key in ("firstDay", "lastDay")] == [
+        0, 4, 3, 4
+    ]
+    # Whom the request goes to, and who of the workshop is away then already.
+    his = _session(client, technician.email, PASSWORDS["TECHNICIAN"])
+    seen = _get(
+        client,
+        f"{betrieb}/worktime/people/{asked['userId']}/absence-preview?categoryId={asked['category']['id']}"
+        f"&firstDay={asked['firstDay']}&lastDay={asked['lastDay']}&absenceId={asked['id']}",
+        his,
+    )
+    assert (seen["goesTo"], seen["department"]) == ([boss], "Werkstatt")
+    assert [away["userLabel"] for away in seen["awayColleagues"]] == ["Marco Brunner"]
+
+    # Taken back, it is still his absence: the seed does not ask again.
+    _, headers = _manager(client, db_session)
+    his = _session(client, technician.email, PASSWORDS["TECHNICIAN"])
+    taken_back = client.post(
+        f"{betrieb}/worktime/absences/{asked['id']}/withdrawal", headers={**his, "If-Match": str(asked["version"])}
+    )
+    assert taken_back.status_code == 200, taken_back.text
+    seed()
+    _, headers = _manager(client, db_session)
+    after = absences()
+    assert {email: [a["id"] for a in items] for email, items in after.items()} == {
+        email: [a["id"] for a in items] for email, items in first.items()
+    }
+
+
 def test_ten_people_work_there_and_the_seven_staff_are_invited_never_mailed_without_a_password(
     seed, db_session, client, mailbox
 ):
