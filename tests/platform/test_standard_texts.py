@@ -11,9 +11,9 @@ import pytest
 from sqlalchemy import select
 
 from app.core.auth import AccessRole
-from app.core.base import utcnow
 from app.core.errors import UnprocessableEntityError
 from app.core.i18n import SwissLanguage
+from app.core.relative_dates import today_in_session_zone
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
@@ -651,8 +651,29 @@ def test_the_registry_and_the_preview(client, standard_text_seeds):
 
     ok = preview("{{dealership.name}}: zahlbar bis {{payment.due_date}}.")
     assert ok.status_code == 200, ok.text
-    due = (utcnow().date() + dt.timedelta(days=30)).strftime("%d.%m.%Y")
+    due = (today_in_session_zone()[0] + dt.timedelta(days=30)).strftime("%d.%m.%Y")  # the Swiss day (KAN-1795)
     assert ok.json()["text"] == f"Garage Musterbetrieb AG: zahlbar bis {due}."
     failed = preview("Bis {{payment.due_date}}", applies_to="offer")
     assert failed.status_code == 422
     assert failed.json()["error"]["details"]["placeholders"] == [{"token": "payment.due_date", "problem": "not_valid_here"}]
+
+
+# --- the Swiss day (KAN-1795) -----------------------------------------------------------------
+
+_LATE_EVENING_UTC = dt.datetime(2026, 12, 31, 23, 30, tzinfo=dt.UTC)  # already 1 January in Switzerland
+
+
+def test_the_editors_preview_dates_the_sample_on_the_swiss_day(db_session, monkeypatch):
+    monkeypatch.setattr(service, "utcnow", lambda: _LATE_EVENING_UTC)
+    dealership = _dealership(db_session)
+
+    text = service.preview(
+        db_session,
+        dealership_id=dealership.id,
+        category=_DOC,
+        applies_to=StandardTextAppliesTo.INVOICE,
+        language=_DE,
+        body="{{document.date}} / {{payment.due_date}}",
+    )
+
+    assert text == "01.01.2027 / 31.01.2027"

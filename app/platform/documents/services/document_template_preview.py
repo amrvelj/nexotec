@@ -21,6 +21,7 @@ from decimal import Decimal
 
 from app.core.base import utcnow
 from app.core.i18n import SwissLanguage, format_date_ch
+from app.core.relative_dates import today_in_session_zone
 from app.platform.documents.schemas.document_content import (
     Addressee,
     ContentDefinition,
@@ -106,7 +107,7 @@ def sample_content(
     document: PreviewDocument, *, language: SwissLanguage, signer_user_id: uuid.UUID | None
 ) -> ContentDefinition:
     words = _WORDS[language]
-    today = utcnow().date()
+    today = today_in_session_zone(utcnow())[0]  # the Swiss day the paper would print (KAN-1795)
     addressee = Addressee(lines=words["addressee"].split("\n"))
     vehicle = KeyValueBlock(
         heading=words["vehicle"], boxed=True, rows=[KeyValueRow(label=words["vehicle"], value=words["vehicleSample"])]

@@ -59,8 +59,9 @@ class SalesNumberSequence(Base):
     column. The "offer" series went with KAN-540 (sales migration
     `976ea5f43dc0` deleted its rows). The "contract" series numbers nothing any
     more: contracts draw from the Betrieb's `sales_contract` range in Platform
-    (KAN-1335), and this row is only kept in step for an instance still running
-    the old code (ADR-443, `services/numbering.py`).
+    (KAN-1335), and this row is only kept in step so that the code from before
+    KAN-1335 numbers on correctly after a rollback (ADR-443,
+    `services/numbering.py`).
     """
 
     __tablename__ = "sales_number_sequence"

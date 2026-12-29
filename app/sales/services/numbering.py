@@ -13,9 +13,11 @@ Offers draw from the `offer` range alone since KAN-540 (ADR-159). Contracts
 switched with KAN-1335 (ADR-443): the `sales_contract` range continues
 each Betrieb's sequence, and until every environment runs this code the
 counter Sales numbered contracts with before (`sales_number_sequence`, series
-`contract`) is locked first, passed as `continue_after` and kept in step — an
-instance still on the old code during a rolling deploy, or after a rollback,
-takes the same row lock and numbers after the range, and the range after it.
+`contract`) is locked first, passed as `continue_after` and kept in step, so
+code from before KAN-1335 that runs again after a rollback takes the same row
+lock and numbers after the range, and the range after it. Old and new code do
+not run side by side within a deploy: the web service has a disk, so Render
+stops the old instance before the new one starts (`render.yaml`, KAN-402).
 Lock order everywhere: Sales' counter row, then Platform's range row.
 
 This module is not the WP-9 numbering kernel (ADR-032, `.claude/rules/finance.md`):

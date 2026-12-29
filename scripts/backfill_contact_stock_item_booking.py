@@ -6,8 +6,11 @@ and `inventory.stock_item.storno` event; the trade-in consumers judge from it
 whether the event in front of them was overtaken. The contact migration
 `c4e8a1f7d932` seeded it once from `outbox_message`, and from the deploy on
 the consumers `contact.stock_item_bookings_on_purchased` / `_on_storno`
-write each new event's row. Between the two, during a rolling deploy, a
-worker still running the old code may consume such an event: it records the
+write each new event's row. Between the two, a worker still running the old
+code may consume such an event — the web service's old instance stops before
+the new one starts, but a worker is a service of its own (docker-compose; on
+Render not provisioned, KAN-234) and is deployed on its own, so it can run
+the old code after the migration has run: it records the
 event as processed under the trade-in consumers' names and writes no row of
 the new consumers' — and since those are new consumer names the new worker
 delivers the event again to them only if it is still pending. An event the

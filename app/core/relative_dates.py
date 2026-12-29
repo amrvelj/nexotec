@@ -23,6 +23,12 @@ def today_in_session_zone(now: dt.datetime | None = None) -> tuple[dt.date, Zone
     return (now or dt.datetime.now(dt.UTC)).astimezone(zone).date(), zone
 
 
+def day_in_session_zone(at: dt.datetime) -> dt.date:
+    """The calendar day the instant `at` falls on in the session time zone (KAN-1795)."""
+
+    return at.astimezone(session_zone()).date()
+
+
 def start_of_day(day: dt.date) -> dt.datetime:
     """Midnight of `day` in the session time zone."""
 
