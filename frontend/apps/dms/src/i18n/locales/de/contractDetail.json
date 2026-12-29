@@ -15,14 +15,19 @@
     },
     "editRefused": {
       "staleVersion": "Der Vertrag wurde inzwischen geändert. Die aktuelle Fassung ist geladen – bitte die Änderung erneut vornehmen.",
-      "generic": "Die Änderung konnte nicht gespeichert werden."
+      "generic": "Die Änderung konnte nicht gespeichert werden.",
+      "vehicleReserved": "Dieses Fahrzeug ist reserviert (Vertrag {{contractNumber}}). Wählen Sie ein anderes Fahrzeug.",
+      "vehicleReserved_unnamed": "Dieses Fahrzeug ist reserviert. Wählen Sie ein anderes Fahrzeug."
     },
     "cancelRefused": {
       "title": "Vertrag nicht storniert",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut stornieren.",
       "generic": "Der Vertrag konnte nicht storniert werden. Bitte erneut versuchen."
     },
-    "reopenFailed": "Der Vertrag konnte nicht wieder geöffnet werden. Bitte erneut versuchen."
+    "reopenFailed": "Der Vertrag konnte nicht wieder geöffnet werden. Bitte erneut versuchen.",
+    "reopenReserved": "Dieses Fahrzeug ist inzwischen reserviert (Vertrag {{contractNumber}}). Der Vertrag kann nicht wieder geöffnet werden.",
+    "reopenReserved_unnamed": "Dieses Fahrzeug ist inzwischen reserviert. Der Vertrag kann nicht wieder geöffnet werden.",
+    "reopenCarDeleted": "Das Fahrzeug wurde im Lager gelöscht. Der Vertrag kann nicht wieder geöffnet werden."
   },
   "actions": {
     "confirm": "Vertrag bestätigen",
@@ -224,7 +229,7 @@
   },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",
-    "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",
+    "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren. Danach lässt er sich nicht mehr bearbeiten.",
     "signedOn": "Unterzeichnet am: heute, {{date}}",
     "deliveryDate": "Übergabe am (freiwillig)",
     "submit": "Bestätigen"

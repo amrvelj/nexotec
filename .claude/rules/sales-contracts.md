@@ -122,7 +122,13 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
 
 ## Confirmation and invoicing
 - **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a
-  car the replica shows as not bought. A contract may be confirmed — and the car reserved — first.
+  car the replica shows as not bought. A contract may be made and confirmed — and the car reserved — first.
+- **A contract holds its stock car from its creation on** (Anto, 24.12.2026; ADR-420, KAN-1588; `contract_reservation.py`):
+  creation, a pending contract's change of car and «Wieder öffnen» reserve it last, on a session of its own, before Sales
+  commits; a car another contract holds is Stock's 409 `vehicle_reserved` and nothing is written. The confirmation asks again (idempotent).
+  `release_unless_named` alone gives a car back (another car, cancelled, a failed commit): under the contract's row lock, never
+  while the contract as committed names it; it logs and never raises, Stock's sweep does the rest. `scripts/backfill_pending_contract_reservations.py`
+  asks for the contracts from before. The change publishes `sales.contract.vehicle_changed`.
   Confirming a manual configuration makes a pipeline item, created reserved by Stock and released
   on `sales.contract.cancelled`; Sales records it on the contract from `inventory.stock_item.added`
   (`vehicle_source` stays `manual`) and makes no reservation call for it.
@@ -130,7 +136,7 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   `trade_in_received_*` fields: a seller's click on a confirmed contract (only that note can be taken back),
   `request_invoice` at the latest (refusing nothing), later the handover record. Its facts
   `sales.contract.trade_in_received` (day, source, car, contact, responsible seller's id) and `…_taken_back` carry no name, no amount.
-- **A failed confirmation compensates** (releases its reservation, reverts "used") under the
+- **A failed confirmation compensates** (reverts "used"; the car stays the pending contract's, KAN-1588) under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
   (`valuation-trade-in-contract.md`); an expired one refuses it, and a car that left stock cannot be signed

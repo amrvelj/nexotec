@@ -15,14 +15,19 @@
     },
     "editRefused": {
       "staleVersion": "The contract was changed in the meantime. The current version is loaded – please make your change again.",
-      "generic": "The change could not be saved."
+      "generic": "The change could not be saved.",
+      "vehicleReserved": "This vehicle is reserved (contract {{contractNumber}}). Choose another vehicle.",
+      "vehicleReserved_unnamed": "This vehicle is reserved. Choose another vehicle."
     },
     "cancelRefused": {
       "title": "Contract not cancelled",
       "staleVersion": "This contract changed since the page was loaded. It has been reloaded — review it and cancel again.",
       "generic": "The contract could not be cancelled. Please try again."
     },
-    "reopenFailed": "The contract could not be reopened. Please try again."
+    "reopenFailed": "The contract could not be reopened. Please try again.",
+    "reopenReserved": "This vehicle has been reserved in the meantime (contract {{contractNumber}}). The contract cannot be reopened.",
+    "reopenReserved_unnamed": "This vehicle has been reserved in the meantime. The contract cannot be reopened.",
+    "reopenCarDeleted": "The vehicle was deleted from stock. The contract cannot be reopened."
   },
   "actions": {
     "confirm": "Confirm contract",
@@ -224,7 +229,7 @@
   },
   "confirmDialog": {
     "title": "Confirm the contract?",
-    "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen and the car is reserved for them. It can no longer be edited afterwards.",
+    "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen. It can no longer be edited afterwards.",
     "signedOn": "Signed on: today, {{date}}",
     "deliveryDate": "Handover on (optional)",
     "submit": "Confirm"

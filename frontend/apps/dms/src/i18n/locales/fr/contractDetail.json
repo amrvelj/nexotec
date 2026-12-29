@@ -15,14 +15,19 @@
     },
     "editRefused": {
       "staleVersion": "Le contrat a été modifié entre-temps. La version actuelle est chargée – veuillez refaire votre modification.",
-      "generic": "La modification n'a pas pu être enregistrée."
+      "generic": "La modification n'a pas pu être enregistrée.",
+      "vehicleReserved": "Ce véhicule est réservé (contrat {{contractNumber}}). Choisissez un autre véhicule.",
+      "vehicleReserved_unnamed": "Ce véhicule est réservé. Choisissez un autre véhicule."
     },
     "cancelRefused": {
       "title": "Contrat non annulé",
       "staleVersion": "Ce contrat a changé depuis le chargement de la page. Il a été rechargé — vérifiez-le et annulez-le à nouveau.",
       "generic": "Le contrat n’a pas pu être annulé. Veuillez réessayer."
     },
-    "reopenFailed": "Le contrat n'a pas pu être rouvert. Veuillez réessayer."
+    "reopenFailed": "Le contrat n'a pas pu être rouvert. Veuillez réessayer.",
+    "reopenReserved": "Ce véhicule est entre-temps réservé (contrat {{contractNumber}}). Le contrat ne peut pas être rouvert.",
+    "reopenReserved_unnamed": "Ce véhicule est entre-temps réservé. Le contrat ne peut pas être rouvert.",
+    "reopenCarDeleted": "Le véhicule a été supprimé du stock. Le contrat ne peut pas être rouvert."
   },
   "actions": {
     "confirm": "Confirmer le contrat",
@@ -224,7 +229,7 @@
   },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",
-    "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé et le véhicule lui est réservé. Il ne peut plus être modifié ensuite.",
+    "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé. Il ne peut plus être modifié ensuite.",
     "signedOn": "Signé le : aujourd'hui, {{date}}",
     "deliveryDate": "Remise le (facultatif)",
     "submit": "Confirmer"

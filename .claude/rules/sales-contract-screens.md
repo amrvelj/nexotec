@@ -45,6 +45,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   asks nothing and names the car to end it at.
 - **A cancelled sale lists what is done of its registration** (`RegistrationDone`; KAN-1379, FR-S-32), in the dialog and
   on the contract after it: a cancellation takes nothing back at the Strassenverkehrsamt, nor the plate off the car.
+- **A car another contract holds** (`ReservedCarRefusal`; KAN-1588): the refusal at the creation, the change of car and «Wieder
+  öffnen» names that contract, its number a link for a role that reads contracts.
 - **«Stornieren …» asks in a dialog** (`CancelContractDialog`; KAN-1330, FR-S-11): the reason, and only what this contract
   undoes: a reserved car (`reservationId`, or a signed configured car, whose reservation is Stock's), an unsigned
   contract's trade-in valuation, a signed one's trade-in car (`tradeInCar.ts`; Stock deletes or keeps it, so the

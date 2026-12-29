@@ -201,6 +201,38 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(screen.queryByText(/can no longer be edited/)).not.toBeInTheDocument()
   })
 
+  it('another contract holds the car picked: says so with its number, a link, and what to do (KAN-1588)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'PATCH',
+        match: /^\/sales\/contracts\/k1$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'This vehicle is already reserved for another contract',
+              details: { reason: 'vehicle_reserved', reservedByContractId: 'k9', reservedByContractNumber: 'V-000009' },
+            },
+          }),
+      },
+      {
+        match: /^\/inventory\/stock-items/,
+        handler: () => ({ items: [{ id: 's9', stockNumber: 'L-900', vehicleLabel: 'Seat Leon', plate: null, vin: null }], nextCursor: null }),
+      },
+      ...baseRoutes(() => EMPTY),
+    ])
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
+    await user.type(await screen.findByPlaceholderText(i18n.t('offerWorkspace.vehicle.searchPlaceholder')), 'Leon')
+    await user.click(await screen.findByText('Seat Leon'))
+
+    const holder = await screen.findByRole('link', { name: 'V-000009' })
+    expect(holder).toHaveAttribute('href', '/sales/contracts/k9')
+    expect(holder.closest('[role=alert]')).toHaveTextContent('Dieses Fahrzeug ist reserviert (Vertrag V-000009). Wählen Sie ein anderes Fahrzeug.')
+  })
+
   it('a confirmed contract is frozen: no containers to edit', async () => {
     installFakeBackend(baseRoutes(() => ({ ...PRICED, status: 'confirmed', signedAt: '2026-10-10T09:00:00Z' })))
     renderPage()

@@ -169,12 +169,9 @@ export function DetailsTab({
   // every stock car, in the pipeline or in stock (not one that has left
   // stock), unless a contract reserves it. Then the change belongs to that
   // contract: the card offers «Vertrag bearbeiten» instead, disabled with the
-  // reason. A contract reserves a car as it is signed (`reserve_for_contract`
-  // in the confirmation, and the item a signed manual configuration creates),
-  // and a signed contract is frozen (ADR-083), so it is cancelled first. A
-  // pending contract holds the reservation only while its confirmation runs
-  // (or, after a failed one, until the nightly sweep frees it), so the reason
-  // names no status.
+  // reason. A contract reserves its car as it is created (KAN-1588), and a signed
+  // one is frozen (ADR-083). The lock holds for a pending contract too (Anto,
+  // 29.12.2026): it opens when the contract is cancelled or takes another car.
   const reservedByContract = item.reservationState === 'reserved'
   const onStock = (item.lifecycleStatus === 'pipeline' || item.lifecycleStatus === 'in_stock') && item.leftStockAt == null
   const mayEditConfiguration = canEditConfiguration && onStock && !reservedByContract

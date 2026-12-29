@@ -27,7 +27,7 @@ const ITEM: StockItemRead = {
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 }
 
-function install({ failContract = false }: { failContract?: boolean } = {}) {
+function install({ failContract = false, reserved = false }: { failContract?: boolean; reserved?: boolean } = {}) {
   return installFakeBackend([
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ITEM },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
@@ -37,7 +37,9 @@ function install({ failContract = false }: { failContract?: boolean } = {}) {
       method: 'POST',
       match: /^\/sales\/contracts$/,
       handler: () =>
-        failContract
+        reserved
+          ? status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'vehicle_reserved', reservedByContractId: 'k7', reservedByContractNumber: 'V-000007' } } })
+          : failContract
           ? status(503, { error: { code: 'unavailable', message: 'Sales unavailable', details: null } })
           : { __status: 201, body: { id: 'ct-1', version: 2 } },
     },
@@ -99,5 +101,16 @@ describe('StockDetailPage — sales actions on a car in stock (KAN-307)', () => 
     expect(await screen.findByText(i18n.t('stockDetail.errors.createContractFailed'))).toBeInTheDocument()
     expect(screen.queryByText('contract workspace')).not.toBeInTheDocument()
     expect(contract).toBeEnabled()
+  })
+
+  it('a car another contract holds names that contract, a link to it (KAN-1588)', async () => {
+    const user = userEvent.setup()
+    install({ reserved: true })
+    render()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.actions.createContract') }))
+
+    expect(await screen.findByRole('link', { name: 'V-000007' })).toHaveAttribute('href', '/sales/contracts/k7')
+    expect(screen.queryByText('contract workspace')).not.toBeInTheDocument()
   })
 })
