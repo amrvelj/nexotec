@@ -364,6 +364,23 @@ def test_a_demo_provider_connection_is_refused_on_production_before_its_adapter_
         assert db_session.query(IntegrationCallLog).count() == 1
 
 
+def test_resolve_adapter_builds_no_demo_adapter_on_production(db_session, monkeypatch):
+    built = []
+    monkeypatch.setitem(
+        gateway._ADAPTER_FACTORIES, "auto_i_dat_mock", lambda *_: built.append(1) or MockAutoIDatAdapter()
+    )
+    provider = _make_provider(db_session)
+    connection = _make_production_connection(db_session, provider)
+
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    with pytest.raises(gateway.DemoProviderOnProductionError):
+        gateway.resolve_adapter(db_session, connection)
+    assert built == []
+
+    monkeypatch.setattr(get_settings(), "environment", "staging")
+    assert isinstance(gateway.resolve_adapter(db_session, connection), MockAutoIDatAdapter)
+
+
 def test_test_connection_of_a_demo_provider_on_production_fails_as_a_test_access(db_session, monkeypatch):
     monkeypatch.setattr(get_settings(), "environment", "production")
     provider = _make_provider(db_session)

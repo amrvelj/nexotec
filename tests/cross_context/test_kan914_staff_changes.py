@@ -138,6 +138,9 @@ def test_a_read_and_a_support_session_are_no_change(work, boss, db_session):
     for entity, action in (
         ("integration_secret_ref", "secret_resolved"), ("integration_call_payload", "break_glass_read"),
         ("support_session", "start"),
+        # A refused call changes nothing (KAN-489's test access, KAN-1801's demo provider on production).
+        ("integration_connection", "sandbox_refused_in_production"),
+        ("integration_connection", "demo_refused_in_production"),
     ):
         db_session.add(AuditEvent(
             entity_type=entity, entity_id=uuid.uuid4(), tenant_id=work.id, action=action, actor_id=uuid.UUID(work.staff["id"])

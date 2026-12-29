@@ -266,9 +266,18 @@ def resolve_adapter(
     adapter here to then quietly do I/O with it would defeat both.
 
     Another context passes the `ConnectionRef` it was given (KAN-123).
+
+    KAN-1801: a demo provider's adapter is not built on production here either
+    (`DemoProviderOnProductionError`, no audit row: nothing was called, and
+    the caller's session is not this function's to commit).
     """
 
-    return _resolve_adapter(db, _connection_row(db, connection), actor_id=actor_id, purpose=purpose)
+    row = _connection_row(db, connection)
+    if current_deployment_environment() not in _NON_PRODUCTION_DEPLOYMENTS:
+        provider = provider_service.get_provider_or_404(db, row.provider_id)
+        if provider.provider_code in DEMO_PROVIDER_CODES:
+            raise DemoProviderOnProductionError(row.id)
+    return _resolve_adapter(db, row, actor_id=actor_id, purpose=purpose)
 
 
 def _correlation_id_for(passed: uuid.UUID | None) -> uuid.UUID:
@@ -355,8 +364,9 @@ def call_capability(
     writing an `integration_call_log` row for every provider request the
     block sends (KAN-486, `services/metering.py`) — or, when the adapter
     metered none, the block's one row, as before KAN-486.
-    A disabled connection, an open circuit breaker or a sandbox connection
-    on a production deployment (KAN-489; that one writes an audit row)
+    A disabled connection, an open circuit breaker, a sandbox connection
+    on a production deployment (KAN-489) or a demo provider's connection
+    there (KAN-1801; those two write an audit row)
     refuses BEFORE resolving an adapter or writing a log row at all — "no business data"
     extends to not logging a call that never reached the provider.
     Building the adapter is part of the call, not of the refusal: a
