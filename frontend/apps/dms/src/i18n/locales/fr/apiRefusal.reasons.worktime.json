@@ -1,5 +1,7 @@
 {
   "worktime_break_invalid": "La pause n'est pas valable : elle se termine après son début et vaut pour au moins un jour de la semaine.",
+  "worktime_category_in_use": "Ce type d'absence est déjà utilisé. Désactivez-le plutôt.",
+  "worktime_category_name_taken": "Il existe déjà un type d'absence de ce nom.",
   "worktime_full_week_empty": "Un modèle qui vaut comme plein temps a besoin d'au moins un jour de travail.",
   "worktime_name_taken": "Il existe déjà un modèle d'horaire de ce nom.",
   "worktime_pattern_date_taken": "Un autre modèle commence déjà ce jour-là.",

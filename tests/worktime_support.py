@@ -14,6 +14,7 @@ from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.base import utcnow
 from app.platform.organisation.models.dealership import Location
+from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
@@ -96,11 +97,33 @@ def add_break(
     return row
 
 
+def category(tenant_id: uuid.UUID, name: str = "Pikett", **fields) -> WorktimeAbsenceCategory:
+    """Not added yet: «Pikett», the Betrieb's own, all four switches off."""
+
+    return WorktimeAbsenceCategory(
+        tenant_id=tenant_id,
+        **{
+            "name": name,
+            "colour": AbsenceColour.VIOLET,
+            "counts_as_working_time": False,
+            "takes_holiday_days": False,
+            "needs_approval": False,
+            "visible_to_all": False,
+            **fields,
+        },
+    )
+
+
 # --- the API ------------------------------------------------------------------------------------
 
 ZNUENI = {
     "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
     "countsAsWorkingTime": False,
+}
+PIKETT = {
+    "name": "Pikett Abschleppdienst", "nameTranslations": {"fr": "Piquet"}, "colour": "violet",
+    "countsAsWorkingTime": True, "takesHolidayDays": False, "needsApproval": False, "visibleToAll": True,
+    "isActive": True, "sortOrder": 11,
 }
 DAY_JSON = {"startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"}
 FULL = {

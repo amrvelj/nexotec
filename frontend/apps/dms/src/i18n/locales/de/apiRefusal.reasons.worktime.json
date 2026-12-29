@@ -1,5 +1,7 @@
 {
   "worktime_break_invalid": "Die Pause ist nicht gültig: Sie endet nach ihrem Beginn und gilt an mindestens einem Wochentag.",
+  "worktime_category_in_use": "Diese Absenzart wird bereits verwendet. Deaktivieren Sie sie stattdessen.",
+  "worktime_category_name_taken": "Es gibt bereits eine Absenzart mit diesem Namen.",
   "worktime_full_week_empty": "Ein Modell, das als Vollzeit gilt, braucht mindestens einen Arbeitstag.",
   "worktime_name_taken": "Es gibt bereits ein Arbeitszeitmodell mit diesem Namen.",
   "worktime_pattern_date_taken": "An diesem Tag beginnt bereits ein anderes Modell.",

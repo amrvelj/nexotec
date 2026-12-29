@@ -16,6 +16,7 @@ from app.core.reconciliation import ReconciliationAlarm
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import Location
 from app.worktime import reconciliation
+from app.worktime.models.category import WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.person import WorktimePerson
 from app.worktime.public import (
@@ -29,7 +30,7 @@ from app.worktime.services import labels
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.postgres_only import ROW_LOCKS
-from tests.worktime_support import add_break, add_pattern, add_person, add_template
+from tests.worktime_support import add_break, add_pattern, add_person, add_template, category
 
 _LONG_AGO = dt.timedelta(hours=30)
 
@@ -95,11 +96,12 @@ def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_sessi
     pattern = add_pattern(db_session, add_person(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id))
     add_template(db_session, nowhere)
     add_break(db_session, nowhere)
+    db_session.add_all([category(nowhere), WorktimeStartingSet(tenant_id=nowhere, edition="x")])
     db_session.commit()
     assert pattern.tenant_id == nowhere
     assert {label for label, _ in _findings(db_session)} == {
         f"worktime_{table}.tenant_id -> dealership.id"
-        for table in ("person", "pattern", "pattern_day", "template", "template_day", "break")
+        for table in ("person", "pattern", "pattern_day", "template", "template_day", "break", "absence_category", "starting_set")
     }
 
 

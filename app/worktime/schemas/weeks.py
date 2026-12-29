@@ -10,12 +10,12 @@ from app.worktime.models.template import NAME_LENGTH
 from app.worktime.services.weeks import DayHours
 
 
-def _cleaned(value: object) -> object:
+def cleaned(value: object) -> object:
     return " ".join(value.split()) if isinstance(value, str) else value
 
 
 # Cleaned before it is measured: spaces that are not stored neither make a name nor make it too long.
-Name = Annotated[str, BeforeValidator(_cleaned), Field(min_length=1, max_length=NAME_LENGTH)]
+Name = Annotated[str, BeforeValidator(cleaned), Field(min_length=1, max_length=NAME_LENGTH)]
 
 
 class WorktimeDay(CamelModel):

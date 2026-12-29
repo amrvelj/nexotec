@@ -16,6 +16,7 @@ from app.platform.public import (
     location_reference_check,
     user_reference_check,
 )
+from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
@@ -24,7 +25,7 @@ from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 CONTEXT = "worktime"
 
 # Every worktime table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (WorktimePerson, WorktimePattern, WorktimeTemplate, WorktimeBreak)
+ACTOR_TABLES = (WorktimePerson, WorktimePattern, WorktimeTemplate, WorktimeBreak, WorktimeAbsenceCategory)
 
 
 def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
@@ -42,6 +43,8 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
             WorktimeTemplate,
             WorktimeTemplateDay,
             WorktimeBreak,
+            WorktimeAbsenceCategory,
+            WorktimeStartingSet,
         )
     ]
 

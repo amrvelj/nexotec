@@ -123,10 +123,12 @@ def test_only_administration_routes_pass_the_activation_gate():
         if route.endpoint.__module__.startswith("app.planning.")
         and route.endpoint.__module__.startswith(_ADMINISTRATION_MODULE_PREFIXES)
     } == {"app.planning.api.resources"}
-    # Of worktime, the breaks, the pattern templates and the users' patterns (KAN-1872), each by its own module: a router
+    # Of worktime, the breaks, the pattern templates, the users' patterns (KAN-1872) and the absence categories
+    # (KAN-1873: the kinds, about nobody), each by its own module: a router
     # for presences or absences is no administration and is not let through by the package's name.
     assert {prefix for prefix in _ADMINISTRATION_MODULE_PREFIXES if prefix.startswith("app.worktime")} == {
         "app.worktime.api.breaks",
+        "app.worktime.api.categories",
         "app.worktime.api.patterns",
         "app.worktime.api.templates",
     }

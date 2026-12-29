@@ -245,6 +245,25 @@ def test_breaks_and_pattern_templates(work):
     assert work.audited("worktime_template", "delete").before["name"] == "Vollzeit"
 
 
+def test_absence_categories(work):
+    [holidays, *others] = work.call("GET", "/worktime/absence-categories")["items"]
+    path = f"/worktime/absence-categories/{holidays['id']}"
+    # Nexotec's set is copied by nobody in particular: no change of the employee who looked first.
+    assert work.call("GET", "/staff-changes")["items"] == []
+    work.call("POST", f"{path}/confirmation", version=1)
+    assert work.audited("worktime_absence_category", "confirm").after["name"] == "Ferien"
+    entry = {key: holidays[key] for key in (
+        "name", "nameTranslations", "countsAsWorkingTime", "takesHolidayDays", "isActive", "sortOrder"
+    )}
+    work.call("PUT", path, version=2, json={**entry, "colour": "cyan", "needsApproval": False, "visibleToAll": False})
+    [change, _confirmed] = work.call("GET", "/staff-changes")["items"]
+    assert (change["area"], change["subject"], {c["field"] for c in change["changes"]}) == (
+        "working_time", "Ferien", {"colour", "needsApproval", "visibleToAll"}
+    )
+    work.call("DELETE", f"/worktime/absence-categories/{others[0]['id']}", version=1, ok=204)
+    assert work.audited("worktime_absence_category", "delete").before["name"] == "Krankheit"
+
+
 def test_a_users_working_pattern(work):
     user_id = work.staff_made_user()
     path = f"/worktime/people/{user_id}/patterns"
