@@ -26,6 +26,7 @@ import ns_serviceCatalogue from './de/serviceCatalogue.json'
 import ns_staffChanges from './de/staffChanges.json'
 import ns_standardTexts from './de/standardTexts.json'
 import ns_usersAdmin from './de/usersAdmin.json'
+import ns_workingTime from './de/workingTime.json'
 
 const bundle = {
   advanced: ns_advanced,
@@ -52,6 +53,7 @@ const bundle = {
   staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   usersAdmin: ns_usersAdmin,
+  workingTime: ns_workingTime,
 }
 
 export default bundle

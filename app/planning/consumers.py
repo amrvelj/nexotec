@@ -28,6 +28,12 @@
   a booking already on the record is not touched. A fact older than a correction of the same order
   moves nothing (`_corrected_since`).
 
+- worktime's `worktime.pattern.changed` -> `planning.person_hours_on_pattern_changed`
+  (`handle_pattern_changed_message`, KAN-1872, ADR-522 (4)): the person's whole working patterns
+  replace planning's copy of them (`services/person_hours.py`), unless a newer version is held.
+  Idempotent by `eventId` and by the version, so facts out of order end in the newest state. A
+  booking already made is not judged again.
+
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
 without the module (delivery is unordered; the sets are copied once whatever
@@ -43,8 +49,10 @@ from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
 from app.planning.services.bookings import move_order_bookings_to_vehicle
 from app.planning.services.locks import lock_bookings
+from app.planning.services.person_hours import apply_person_hours
 from app.planning.services.starting_sets import copy_starting_sets, rename_samples
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
+from app.worktime.public import PATTERN_CHANGED_EVENT
 
 STARTING_SETS_CONSUMER_NAME = "planning.starting_sets_on_module_granted"
 STARTING_SETS_EVENT_TYPE = MODULE_ENTITLEMENT_GRANTED_EVENT
@@ -52,6 +60,8 @@ SAMPLE_NAMES_CONSUMER_NAME = "planning.sample_names_on_dealership_updated"
 SAMPLE_NAMES_EVENT_TYPE = DEALERSHIP_UPDATED_EVENT
 _LANGUAGE_FIELD = "defaultCorrespondenceLanguage"
 ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME = "planning.order_bookings_on_vehicle_identified"
+PERSON_HOURS_CONSUMER_NAME = "planning.person_hours_on_pattern_changed"
+PERSON_HOURS_EVENT_TYPE = PATTERN_CHANGED_EVENT
 
 
 def handle_module_entitlement_granted_message(db: Session, message: OutboxMessage) -> None:
@@ -106,4 +116,16 @@ def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage)
         to_vehicle_id=uuid.UUID(payload["vehicleId"]),
         vehicle_label=payload.get("vehicleLabel"),
         from_vehicle_ids=[uuid.UUID(car_id) for car_id in left] if left else None,
+    )
+
+
+def handle_pattern_changed_message(db: Session, message: OutboxMessage) -> None:
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    apply_person_hours(
+        db,
+        dealership_id=message.tenant_id,
+        user_id=uuid.UUID(message.payload["userId"]),
+        version=message.payload["version"],
+        patterns=message.payload["patterns"],
     )

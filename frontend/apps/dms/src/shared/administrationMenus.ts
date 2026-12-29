@@ -67,6 +67,7 @@ export const ADMINISTRATION_MENUS: readonly AdministrationMenu[] = [
       { id: 'company', labelKey: 'shell.nav.addressAndContact' },
       { id: 'locations', labelKey: 'shell.nav.locations' },
       { id: 'users', labelKey: 'shell.nav.users' },
+      { id: 'working-time', labelKey: 'shell.nav.workingTime' },
       { id: 'read-access', labelKey: 'shell.nav.readAccess' },
       { id: 'contact-groups', labelKey: 'shell.nav.contactGroups' },
       { id: 'texts', labelKey: 'shell.nav.standardTexts' },

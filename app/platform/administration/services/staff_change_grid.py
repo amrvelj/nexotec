@@ -41,6 +41,7 @@ class StaffChangeArea(str, enum.Enum):
     STANDARD_TEXTS = "standard_texts"
     SETTINGS = "settings"
     LABOUR_RATES = "labour_rates"
+    WORKING_TIME = "working_time"
     PLANNER = "planner"
     SERVICE_CATALOGUE = "service_catalogue"
     PARTS = "parts"
@@ -75,6 +76,9 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "labour_rate_category": StaffChangeArea.LABOUR_RATES,
     "labour_rate_agreement": StaffChangeArea.LABOUR_RATES,
     "user_labour_category": StaffChangeArea.LABOUR_RATES,
+    "worktime_break": StaffChangeArea.WORKING_TIME,
+    "worktime_person": StaffChangeArea.WORKING_TIME,
+    "worktime_template": StaffChangeArea.WORKING_TIME,
     "planning_workplace_type": StaffChangeArea.PLANNER,
     "planning_technician_type": StaffChangeArea.PLANNER,
     "planning_qualification": StaffChangeArea.PLANNER,

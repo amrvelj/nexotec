@@ -27,7 +27,7 @@ const APP_SOURCE = readFileSync(join(__dirname, '..', '..', 'App.tsx'), 'utf8')
 /** The pages inside the menus of Verwaltung (KAN-910, ADR-266), the sections of «Erweitert»
  *  among them: children of a menu's route, so their paths are relative to it. */
 const PAGES_IN_MENUS = [
-  'company', 'locations', 'locations/:locationId', 'users', 'read-access', 'contact-groups', 'texts',
+  'company', 'locations', 'locations/:locationId', 'users', 'users/:userId', 'working-time', 'read-access', 'contact-groups', 'texts',
   'publishing',
   'stock',
   'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
@@ -136,6 +136,7 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
   it.each([
     '/administration/business/users',
     '/administration/business/locations/loc-1',
+    '/administration/business/users/user-2',
     '/administration/sales/publishing',
     '/administration/sales/stock',
     '/administration/workshop/parts',

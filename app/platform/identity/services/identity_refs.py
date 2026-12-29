@@ -12,6 +12,7 @@ returning rows.
 import dataclasses
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.platform.identity.models.user import User
@@ -53,3 +54,10 @@ def list_active_users_acting_in(db: Session, *, dealership_id: uuid.UUID) -> lis
 
     return [_acting_user(row) for row in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)]
 
+
+
+def get_line_manager_id(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The user's superior («Vorgesetzte Person»). It is set in the user's own Betrieb and names a
+    colleague there, so in a Betrieb where they are only a member the answer is None."""
+
+    return db.scalar(select(User.line_manager_user_id).where(User.id == user_id, User.tenant_id == dealership_id))

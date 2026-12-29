@@ -5,7 +5,8 @@ nightly refreshes of a resource's user and location names, and their ages,
 for the worker's daily jobs and heartbeat. PR-1c: the bookings — functions,
 frozen dataclasses of plain values and enums only, never a mapped class
 (ADR-162). Callers: the contexts above planning (ADR-131 as amended by
-KAN-804); planning itself calls platform only.
+KAN-804); planning itself calls platform, and worktime only from its
+consumer (the fact's name) and its reconciliation (one read), never in a request.
 
 The writes — `book`, `move`, `release`, `block` — each commit their own
 transaction (ADR-047 pattern B) and take an idempotency key: a key seen

@@ -92,6 +92,9 @@ from app.vehicle.api.identification import router as vehicle_identification_rout
 from app.vehicle.api.lookup import router as vehicle_lookup_router
 from app.vehicle.api.vehicle_mdm import router as vehicle_mdm_router
 from app.vehicle.api.vehicle_mdm_detail import router as vehicle_mdm_detail_router
+from app.worktime.api.breaks import router as worktime_breaks_router
+from app.worktime.api.patterns import router as worktime_patterns_router
+from app.worktime.api.templates import router as worktime_templates_router
 
 api_v1_router = APIRouter(prefix="/v1")
 api_v1_router.include_router(health_router)
@@ -118,6 +121,10 @@ api_v1_router.include_router(labour_rates_router)
 api_v1_router.include_router(labour_rate_agreements_router)
 # KAN-808: the planner's resources (S7), Dealer Administration behind the aftersales gate.
 api_v1_router.include_router(planning_resources_router)
+# KAN-1872: working time in Dealer Administration, part of every Betrieb.
+api_v1_router.include_router(worktime_breaks_router)
+api_v1_router.include_router(worktime_templates_router)
+api_v1_router.include_router(worktime_patterns_router)
 api_v1_router.include_router(planning_bookings_router)
 # KAN-963: Parts' units, article groups and reasons — Dealer Administration behind the aftersales gate.
 api_v1_router.include_router(parts_master_data_router)

@@ -91,21 +91,22 @@ keep breaking it · engineering headcount reaches three · a provider licence de
 isolation. Until then we build **hard seams inside one application** — no second deployable,
 second database, service template, broker or top-level `services/` directory. A trigger fired? Say so; do not act.
 
-## The thirteen bounded contexts
+## The fourteen bounded contexts
 
-Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales and sales, reporting and compliance (on top, consuming events only).
+Lowest layer first (ADR-131, 211, 522); peers: parts and inventory, aftersales and sales, reporting and compliance (on top, events only).
 
 | Context | Owns |
 |---|---|
-| `platform` | tenants/dealers, users, auth, roles, module entitlements, feature flags, reference data, locations, document templates, standard texts, branding, UI translations, staff notifications |
+| `platform` | tenants, users, auth, roles, module entitlements, feature flags, reference data, locations, document templates, standard texts, branding, UI translations, staff notifications |
+| `worktime` | working hours, breaks, presences, absences, balances (ADR-522) |
 | `planning` | resources, bookings, blocks (ADR-211, ADR-221) |
-| `integration` | the integration registry (connections, write-only secret refs, entitlements, call log, retention) + provider-gateway adapters; AI (ADR-181) |
+| `integration` | the registry (connections, write-only secret refs, entitlements, call log, retention) + provider gateways; AI (ADR-181) |
 | `vehicle` | physical vehicles, catalogue, plates, odometer, custody, provenance, the configurator |
 | `contact` | contacts (**group-scoped**, ADR-014), contact channels (ADR-067), external IDs, duplicates/merges, `VehicleParty` |
-| `valuation` | the standalone valuation application (ADR-066), tenant-private (ADR-029) |
+| `valuation` | the standalone application (ADR-066), tenant-private (ADR-029) |
 | `inventory` | stock items, pipeline vehicles, reservation, Wagenbuch, marketplace publishing |
 | `parts` | part master, stock, supplier data, purchase orders |
-| `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
+| `sales` | offers, contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
 | `finance` | *(slice 1; no table)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
 | `reporting` | projections from events (public stock) |
@@ -134,10 +135,10 @@ Stubs keep every context in the contract: never delete one or put its concerns e
    (ADR-014) live only in the files `test_no_ambient_group_read.py` allow-lists
    (`app/core/tenancy.py::get_group_read_or_404` among them); a new one is an ADR plus an
    entry, never an ambient relaxation. `/v1/public/`: tenant from the page's code (ADR-519).
-8. **Cross-cutting code lives in `app/core`**, written as if it were already an external
+8. **Cross-cutting code lives in `app/core`**, written as if already an external
    package — no imports back into a bounded context.
 9. **Postgres is the test database of record** (ADR-011). SQLite may run as a fast local lane,
-   never counting as verification or gating a merge.
+   never as verification or a merge gate.
 10. **Distributed integrity is monitored, not assumed.** Nightly reconciliation, dead-letter
     queues with alerting, sync-age alarms — in v1, never "later".
 11. **No user-facing request needs more than two synchronous hops.** A third hop means a
@@ -171,7 +172,7 @@ gain a camelCase alias when their endpoint is next touched, or retire on KAN-461
 
 ## Domain rules that apply everywhere
 
-Each line ends in the `.claude/rules/` file that holds the detail.
+Detail: the `.claude/rules/` file each line ends in.
 
 - **Tenant** (ADR-014): group → dealership → location; the **dealership** is the tenant, **Betrieb** in the UI, `dealership` in table and code (D-A-10); contacts are group-scoped (`group_id`), stock and contact history dealership-owned but readable group-wide; cost, margin, commission, discount, trade-in purchase price and valuations stay private to the legal entity; all writes require switching the active dealership — `platform-users.md`.
 - **One administration surface (A-RULE-0):** every setting a dealership owns is configured in Dealer Administration; no module ships its own settings screen — `platform-admin.md`.

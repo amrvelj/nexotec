@@ -132,6 +132,7 @@ export const onDemandTexts: TextSource = {
     vehicleCreate: 'core',
     vehicleDetail: 'core',
     vehiclesList: 'core',
+    workingTime: 'admin',
     workshop: 'workshop',
     workshopAdmin: 'core',
   },

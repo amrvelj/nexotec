@@ -1,10 +1,11 @@
-import { ArrowRightLeft, MailPlus, Pencil, PlayCircle, PauseCircle, UserX } from 'lucide-react'
+import { ArrowRightLeft, ExternalLink, MailPlus, Pencil, PlayCircle, PauseCircle, UserX } from 'lucide-react'
 import type { RowMenuGroups } from '@nexotec/ui-kit'
 import type { UserAdminRead } from '../../../../api/types'
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
 export interface UserRowMenuHandlers {
+  onOpen: () => void
   onEdit: () => void
   onResendInvitation: () => void
   onSuspend: () => void
@@ -15,7 +16,7 @@ export interface UserRowMenuHandlers {
 
 /**
  * KAN-200 — the ONE definition of what can be done to a user (ADR-061):
- * the list's row menu renders from it. There is no delete, anywhere
+ * the list's row menu and the user's own page render from it. There is no delete, anywhere
  * (A-RULE-5): a leaver is deactivated, with the reassignment step.
  * Disabled entries say why, never hide (§ The Data Grid — row menu).
  *
@@ -79,6 +80,7 @@ export function buildUserRowMenu(
     },
   ]
   return {
+    navigate: [{ label: t('usersAdmin.rowMenu.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
     edit,
     destructive: [
       {

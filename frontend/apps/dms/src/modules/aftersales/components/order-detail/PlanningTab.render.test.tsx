@@ -42,7 +42,7 @@ function resource(id: string, kind: 'person' | 'workplace', label: string, userI
     id, kind, isActive: true, locationId: 'loc-1', locationLabel: 'Aarau', name: kind === 'workplace' ? label : null,
     userId, userLabel: kind === 'person' ? label : null, personActsHere: kind === 'person' ? true : null,
     qualificationIds: [], sortOrder: 0, technicianTypeId: null, workplaceTypeId: null, version: 1,
-    workingHours: [], createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    workingHours: [], workingHoursValidFrom: null, workingHoursNextFrom: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
   } as unknown as ResourceRead
 }
 

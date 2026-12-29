@@ -67,6 +67,13 @@ WORKING_HOURS = [
     {"weekday": day, "startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:15", "secondEndsAt": "17:30"}
     for day in range(1, 6)
 ]
+# The technicians' first working pattern (ADR-522): before every sample record.
+WORKING_HOURS_FROM = "2026-01-01"
+FIXED_BREAK = {
+    "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+    "countsAsWorkingTime": False,
+}
+FULL_TIME = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": WORKING_HOURS}
 # The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
 SETTING_VALUES: dict[str, dict[str, str]] = {
     "labour_rates.rates_entered": {"choice": "net"},
@@ -412,17 +419,53 @@ def _service_packages(api: _Api, category_ids: dict[str, str]) -> None:
         print(f"Added the service package «{package['name']}».")
 
 
+def _working_time(api: _Api) -> str | None:
+    """The fixed break and the full week, each while the Betrieb has none. The id of the full week, for
+    the technicians' patterns; None when the Betrieb made its own list without it."""
+    if not api.get("Reading the fixed breaks", "/worktime/breaks")["items"]:
+        api.call("Adding the fixed break", "POST", api.betrieb + "/worktime/breaks", ok=201, json=FIXED_BREAK)
+        print(f"Added the fixed break «{FIXED_BREAK['name']}».")
+    templates = api.get("Reading the working time templates", "/worktime/templates")["items"]
+    if not templates:
+        templates = [
+            api.call("Adding the full week", "POST", api.betrieb + "/worktime/templates", ok=201, json=FULL_TIME)
+        ]
+        print(f"Added the working time template «{FULL_TIME['name']}».")
+    return next((template["id"] for template in templates if template["name"] == FULL_TIME["name"]), None)
+
+
+def _working_hours(api: _Api, user: User, template_id: str | None) -> None:
+    """A technician's first working pattern. Asked of worktime, which owns it: the planner shows it only
+    after a delivery of events."""
+    patterns = f"/worktime/people/{user.id}/patterns"
+    version = api.get(f"Reading the working hours of {user.email}", patterns)["version"]
+    if version:
+        return
+    api.call(
+        f"Setting the working hours of {user.email}",
+        "POST",
+        api.betrieb + patterns,
+        ok=201,
+        json={
+            "validFrom": WORKING_HOURS_FROM, "stamps": True, "twoWeeks": False, "templateId": template_id,
+            "days": WORKING_HOURS,
+        },
+        headers={"If-Match": str(version)},
+    )
+    print(f"Set {user.first_name} {user.last_name}'s working hours.")
+
+
 def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
     """The technicians as people in the planner, each with working hours, and the workplaces."""
+    full_time = _working_time(api)
     # Inactive ones too: one the Betrieb switched off is still its entry, and the application keeps
     # its name and its person taken, so adding it again would be refused.
     resources = api.get("Reading the planner", "/planning/resources?includeInactive=true")["items"]
     people = {resource["userId"]: resource for resource in resources if resource["kind"] == "person"}
     if people.keys() <= {str(user.id) for user in technicians}:
         for user in technicians:
-            person = people.get(str(user.id))
-            if person is None:
-                person = api.call(
+            if str(user.id) not in people:
+                api.call(
                     f"Adding {user.email} to the planner",
                     "POST",
                     api.betrieb + "/planning/resources",
@@ -430,15 +473,7 @@ def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
                     json={"kind": "person", "userId": str(user.id), "locationId": location_id},
                 )
                 print(f"Added {user.first_name} {user.last_name} to the planner.")
-            if not person["workingHours"]:
-                api.call(
-                    f"Setting the working hours of {user.email}",
-                    "PUT",
-                    f"{api.betrieb}/planning/resources/{person['id']}/working-hours",
-                    json={"days": WORKING_HOURS},
-                    headers={"If-Match": str(person["version"])},
-                )
-                print(f"Set {user.first_name} {user.last_name}'s working hours.")
+            _working_hours(api, user, full_time)
     places = {resource["name"] for resource in resources if resource["kind"] == "workplace"}
     if places <= set(WORKPLACES):
         for name in WORKPLACES:

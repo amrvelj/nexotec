@@ -78,6 +78,7 @@ from app.valuation.daily_jobs import run_daily_configuration_labels as run_daily
 from app.valuation.daily_jobs import run_daily_unused_provider_quote_purge
 from app.vehicle.daily_jobs import run_daily_unattached_configuration_purge
 from app.vehicle.public import run_daily_plate_lookup_purge
+from app.worktime import public as worktime_public
 
 # The log lines of the wrappers below are the worker's, as before KAN-865.
 logger = logging.getLogger("app.worker")
@@ -156,6 +157,24 @@ def _refresh_planning_location_labels(db: Session) -> None:
     logger.info(
         "planning.location_labels: %d planner resource(s) relabelled, %d left alone "
         "(no location of the resource's business)",
+        len(report.changed),
+        len(report.unresolved),
+    )
+
+
+def _refresh_worktime_person_labels(db: Session) -> None:
+    report = worktime_public.refresh_person_labels(db)
+    logger.info(
+        "worktime.person_labels: %d person(s) relabelled, %d left alone (no such user)",
+        len(report.changed),
+        len(report.unresolved),
+    )
+
+
+def _refresh_worktime_break_locations(db: Session) -> None:
+    report = worktime_public.refresh_break_location_labels(db)
+    logger.info(
+        "worktime.break_locations: %d break(s) relabelled, %d left alone (no location of the break's business)",
         len(report.changed),
         len(report.unresolved),
     )
@@ -240,6 +259,11 @@ def register_daily_jobs() -> None:
        its configuration's label, read through app.vehicle.public in the
        valuation's own Betrieb (ADR-029). The appraised car's own columns
        (ADR-066) and Sales' frozen copies (ADR-041) are never touched.
+    7j. ``worktime.person_labels`` — KAN-1872 (ADR-522): the copy of the
+       user's name on a person whose working time is kept, through
+       app.platform.public. A deactivated user's label is kept as it was.
+    7k. ``worktime.break_locations`` — KAN-1872: the same for the location's
+       name on a fixed break that holds at one location only.
     8. ``reconciliation.run_all`` — the nightly cross-context reconciliation
        (P-10, CLAUDE.md rule 10). There are no cross-context foreign keys
        anywhere in this codebase, so the database cannot detect a dangling
@@ -378,6 +402,8 @@ def register_daily_jobs() -> None:
     register_daily_job("parts.supplier_labels", run_daily_parts_supplier_labels)
     register_daily_job("parts.location_labels", run_daily_parts_location_labels)
     register_daily_job("valuation.configuration_labels", run_daily_valuation_configuration_labels)
+    register_daily_job("worktime.person_labels", _refresh_worktime_person_labels)
+    register_daily_job("worktime.break_locations", _refresh_worktime_break_locations)
     register_daily_job("reconciliation.run_all", run_all_daily)
     register_daily_job("inventory.orphaned_reservations.release", run_daily_reservation_sweep)
     # 9b. KAN-724: a stock item a vehicle merge had to leave on the duplicate follows once nothing blocks it.
