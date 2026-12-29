@@ -49,6 +49,7 @@ from app.contact.models.stock_item_booking import StockItemBooking
 from app.contact.models.vehicle_party import VehicleParty
 from app.core.audit_model import AuditEvent
 from app.core.daily_scheduler_model import DailyJobRun
+from app.core.due_work_model import DueWork, WorkerHeartbeat
 from app.core.idempotency_model import IdempotencyRecord
 from app.core.outbox_model import OutboxMessage
 from app.core.processed_event_model import ProcessedEvent
@@ -229,6 +230,7 @@ __all__ = [
     "DealershipSettings",
     "DocumentLink",
     "DocumentTemplate",
+    "DueWork",
     "ExportJob",
     "GbpDriftCheck",
     "GbpLinkState",
@@ -417,6 +419,7 @@ __all__ = [
     "VehicleParty",
     "VehiclePlate",
     "VehicleStockHolding",
+    "WorkerHeartbeat",
     "WorkingHours",
     "WorkplaceType",
 ]

@@ -85,6 +85,7 @@ def test_the_worker_freezes_after_its_registrations_before_the_first_poll(monkey
     monkeypatch.setattr(worker, "poll_once", lambda db, transport: steps.append("poll") or _NoClaims())
     monkeypatch.setattr(worker, "run_due_daily_jobs", lambda db: [])
     monkeypatch.setattr(worker, "send_due_marketplace_feeds", lambda factory: 0)
+    monkeypatch.setattr(worker, "_run_due_work", lambda: None)  # KAN-1592: not this test's
     monkeypatch.setattr(worker, "_heartbeat", lambda db, transport: None)
 
     worker.run(max_iterations=1)

@@ -10,7 +10,8 @@ Q2 A) — the page itself stays every role's.
 Platform side: `GET/POST /platform/status-incidents` and
 `PATCH /platform/status-incidents/{id}` — platform staff open, edit and end
 Nexotec's own incidents (with a second factor in the session for writes, as
-for the legal documents). No external status-page service (D-A-38).
+for the legal documents). No external status-page service (D-A-38). `GET /platform/worker-status`
+says whether the background worker runs in this environment (KAN-1592, ADR-427).
 """
 
 import uuid
@@ -21,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal, require_access_role, require_mfa_session
 from app.core.base import utcnow
 from app.core.concurrency import check_version, require_if_match
+from app.core.due_work import worker_state
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import require_read
 from app.core.status import StatusState
@@ -33,6 +35,7 @@ from app.platform.administration.schemas.status_page import (
     StatusIncidentUpdate,
     StatusItemRead,
     StatusPageRead,
+    WorkerStatusRead,
     incident_read,
 )
 from app.platform.administration.services import status_incidents, status_page
@@ -75,6 +78,19 @@ def get_status_page(
 
 
 # --- Platform Administration › Status --------------------------------------------------------
+
+
+@router.get("/platform/worker-status", response_model=WorkerStatusRead)
+def get_worker_status(
+    principal: Principal = Depends(require_access_role()),  # platform_admin only
+    db: Session = Depends(get_db),
+):
+    """Whether the background worker runs in this environment (KAN-1592, ADR-427): its heartbeat
+    is at most five minutes old. Without it no event is delivered, no nightly job and no work that
+    falls due at a moment runs here (Render's staging provisions none, ADR-081)."""
+
+    state = worker_state(db, now=utcnow())
+    return WorkerStatusRead(running=state.running, last_beat_at=state.last_beat_at)
 
 
 @router.get("/platform/status-incidents", response_model=StatusIncidentList)

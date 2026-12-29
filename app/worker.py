@@ -34,6 +34,7 @@ from app.contact.public import (
 )
 from app.core.daily_scheduler import run_due_daily_jobs
 from app.core.deployment_environment import require_valid_deployment_environment
+from app.core.due_work import dead_due_work_count, oldest_due_lag_seconds, record_worker_heartbeat, run_due_work
 from app.core.heap_freeze import freeze_start_up_heap
 from app.core.observability import (
     configure_logging,
@@ -41,6 +42,8 @@ from app.core.observability import (
     configure_tracing,
     record_consumer_lag_seconds,
     record_dead_letter_count,
+    record_due_work_dead_count,
+    record_due_work_lag_seconds,
     record_label_age_seconds,
     record_outbox_lag_seconds,
 )
@@ -128,6 +131,14 @@ def _register_ci_smoke_test_probe(transport: InProcessTransport) -> None:
 
 
 def _heartbeat(db, transport: InProcessTransport) -> None:
+    # KAN-1592 (ADR-427): the beat other code reads (Nexotec's status page), committed at once.
+    record_worker_heartbeat(db)
+    db.commit()
+    due_lag = oldest_due_lag_seconds(db)
+    due_dead = dead_due_work_count(db)
+    record_due_work_lag_seconds(due_lag)
+    record_due_work_dead_count(due_dead)
+
     lag = oldest_pending_age_seconds(db)
     dead = dead_letter_count(db)
     record_outbox_lag_seconds(lag)
@@ -181,6 +192,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
         extra={
             "oldestPendingAgeSeconds": lag,
             "deadLetterCount": dead,
+            "dueWorkLagSeconds": due_lag,
+            "dueWorkDeadCount": due_dead,
             "consumerLagSeconds": consumer_lags,
             "reconciliationAgeSeconds": reconciliation_age,
             "vehiclePartyLabelAgeSeconds": vehicle_party_label_age,
@@ -199,6 +212,19 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
             "valuationConfigurationLabelAgeSeconds": valuation_configuration_label_age,
         },
     )
+
+
+def _run_due_work() -> None:
+    """KAN-1592 (ADR-427): one pass over the due rows. A failing row is the harness's to retry;
+    anything the pass itself raises (the database gone) is logged and never stops the loop."""
+
+    try:
+        due = run_due_work(SessionLocal)
+    except Exception:
+        logger.exception("due work pass failed")
+        return
+    if due.done or due.retried or due.dead:
+        logger.info("due work", extra={"done": len(due.done), "retried": len(due.retried), "dead": len(due.dead)})
 
 
 def register_exports() -> None:
@@ -273,6 +299,7 @@ def run(*, max_iterations: int | None = None) -> None:
         if ran:
             logger.info("daily jobs ran", extra={"jobs": ran})
         send_due_marketplace_feeds(SessionLocal)  # KAN-1032 (ADR-307): feeds whose edits went quiet
+        _run_due_work()  # KAN-1592 (ADR-427): work that fell due at a moment
 
         if result.claimed:
             logger.info(
