@@ -146,6 +146,28 @@ describe('UserFormDialog (KAN-200)', () => {
     expect(patch.body).toEqual({ department: 'Verkauf', isDealerManager: false })
   })
 
+  // KAN-1830: only a stale version is «inzwischen geändert»; a taken address has its own words (validation test).
+  it('a stale version still says the user was changed meanwhile', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'PATCH',
+        match: /\/users\/u-1$/,
+        handler: () =>
+          status(409, { error: { code: 'conflict', message: 'User has been modified.', details: { currentVersion: 4, ifMatchVersion: 3 } } }),
+      },
+    ])
+    renderWithProviders(
+      <UserFormDialog opened onClose={() => {}} dealershipId={DEALERSHIP} user={existing()} locations={LOCATIONS} colleagues={[COLLEAGUE]} selfId="u-9" onSaved={() => {}} />,
+    )
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByLabelText(/^Abteilung/), 'Verkauf')
+    await user.click(dialog.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('usersAdmin.form.conflict'))
+    expect(screen.getByRole('alert')).not.toHaveTextContent(i18n.t('apiRefusal.reasons.user_email_taken'))
+  })
+
   it('uploads a new signature image as the raw body with If-Match', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([

@@ -162,6 +162,7 @@
   "use_activation_procedure": "Ein Betrieb wird über die Aktivierung aktiv geschaltet, nicht über diese Änderung.",
   "use_offboarding_procedure": "Ein Betrieb wird über «Betrieb beenden» beendet, nicht über diese Änderung.",
   "user_last_manager_of_sister": "Ein Benutzer dieses Betriebs ist der letzte Betriebs-Admin eines anderen Betriebs. Geben Sie jenem Betrieb zuerst einen weiteren Betriebs-Admin.",
+  "user_email_taken": "Es gibt bereits einen Benutzer mit dieser E-Mail-Adresse. Geben Sie eine andere E-Mail-Adresse ein.",
   "vat_rate_out_of_range": "Der MWST-Satz liegt zwischen 0 und unter 100 % und hat höchstens zwei Dezimalstellen, z. B. 8.10.",
   "read_without_prices_writer": "«Darf lesen, ohne Preise» ist für eine Rolle, die in diesem Modul selbst arbeitet, nicht möglich.",
   "finance_reads_every_figure": "Die Rolle «Finanzen» liest jedes Modul mit Preisen; diese Einstellung lässt sich nicht ändern.",
