@@ -1,4 +1,4 @@
-import { Alert, List, Text } from '@mantine/core'
+import { Alert, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { formatDateOnly } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -21,20 +21,20 @@ export function RegistrationDone({ contractId }: { contractId: string }) {
   if (done.length === 0 && !assignedPlate) return null
   return (
     <Alert color="yellow" title={t('contractDetail.registration.doneTitle')} data-testid="registration-done">
-      <List size="sm">
+      <ul style={{ margin: 0, paddingLeft: 20 }}>
         {done.map((point) => (
-          <List.Item key={point.code}>
+          <Text component="li" size="sm" key={point.code}>
             {point.date
               ? `${t(`contractDetail.registration.date.${point.code}`)} ${formatDateOnly(point.date, locale)}`
               : t(pointLabelKey(point.code, paper))}
-          </List.Item>
+          </Text>
         ))}
         {assignedPlate && (
-          <List.Item>
+          <Text component="li" size="sm">
             {t('contractDetail.registration.donePlate', { plate: assignedPlate.plate, date: formatDateOnly(assignedPlate.validFrom, locale) })}
-          </List.Item>
+          </Text>
         )}
-      </List>
+      </ul>
     </Alert>
   )
 }
