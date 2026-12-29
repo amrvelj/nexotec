@@ -21,6 +21,7 @@ from app.worktime.services.absences import AbsenceEntry, Actor
 from app.worktime.services.starting_set import rename_samples
 from tests.append_only_support import assert_delete_refused, assert_update_refused
 from tests.postgres_only import POSTGRES_SQL, ROW_LOCKS
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.worktime_absence_support import FRI, THU, TODAY, YESTERDAY, Garage
 from tests.worktime_support import PIKETT, Betrieb, add_pattern, add_person
 
@@ -399,7 +400,7 @@ def test_of_two_entries_at_once_the_second_sees_the_first(engine, garage):
         thread.join(1)
         assert outcome == []
         sessions[0].commit()
-        thread.join(20)
+        thread.join(LOCK_WAIT_SECONDS)
         assert outcome == ["worktime_absence_overlaps"]
     finally:
         for session in sessions:
