@@ -239,6 +239,7 @@
       "contact_group_inactive": "Nexotec has withdrawn this contact group.",
       "setting_value_stale": "The value no longer fits this setting and counts as not set there.",
       "labour_category_missing": "This business has no active labour category named like a category of this package.",
+      "planner_need_missing": "This business has no entry in its planner lists named like a need of this package (technician type, qualification or workplace type).",
       "module_not_held": "One of the two businesses does not hold the Aftersales module.",
       "subset_not_available": "This area cannot be copied at the moment.",
       "time_unit_differs": "This package's times are entered in another unit than this business uses.",

@@ -4,6 +4,7 @@ outside all ten context packages, like app.main and app.db — nothing but
 this composition role.
 """
 
+from app.aftersales.models.due_date import ServiceDueDate, ServiceDueKind
 from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
@@ -30,6 +31,12 @@ from app.aftersales.models.service_package import ServicePackage, ServicePackage
 from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
+from app.aftersales.models.work_needs import (
+    ServiceOrderJobQualification,
+    ServicePackageQualification,
+    ServiceWorkKind,
+    ServiceWorkKindQualification,
+)
 from app.contact.models.contact import (
     Contact,
     ContactAddress,
@@ -95,7 +102,7 @@ from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
 from app.planning.models.person_hours import PersonHours
-from app.planning.models.resource import Resource, ResourceQualification
+from app.planning.models.resource import Resource, ResourceDepartment, ResourceQualification
 from app.planning.models.starting_set import StartingSet
 from app.platform.administration.models.dealership_reset import TestDealershipReset
 from app.platform.administration.models.export_job import ExportJob
@@ -315,6 +322,7 @@ __all__ = [
     "ReferenceList",
     "ReferenceValue",
     "Resource",
+    "ResourceDepartment",
     "ResourceQualification",
     "RoleReadAccess",
     "SalesContract",
@@ -332,6 +340,8 @@ __all__ = [
     "SalesOfferVersion",
     "SalesStockItemPurchase",
     "SendingIdentity",
+    "ServiceDueDate",
+    "ServiceDueKind",
     "ServiceOrder",
     "ServiceOrderBillingInvoice",
     "ServiceOrderBillingPackage",
@@ -343,6 +353,7 @@ __all__ = [
     "ServiceOrderJob",
     "ServiceOrderJobAnswer",
     "ServiceOrderJobAnswerLine",
+    "ServiceOrderJobQualification",
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderQualityCheck",
@@ -353,10 +364,13 @@ __all__ = [
     "ServiceOrderWorkshopStatus",
     "ServicePackage",
     "ServicePackagePosition",
+    "ServicePackageQualification",
     "ServiceQuickChoice",
     "ServiceQuickChoiceEntry",
     "ServiceStay",
     "ServiceStayPayment",
+    "ServiceWorkKind",
+    "ServiceWorkKindQualification",
     "SettingValue",
     "SettingValueChange",
     "SetupChecklistRegression",

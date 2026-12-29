@@ -26,18 +26,23 @@ from app.aftersales.services.service_packages import (
     clean_translations,
     create_package,
     list_packages,
+    needs_of_packages,
     positions_of,
     snapshot,
     unit_in_force_of,
 )
+from app.aftersales.services.work_needs import NeedSet, NeedsInput, resolve
 from app.core import configuration_copy as seam
 from app.core.configuration_copy import CopiedItem
 from app.core.errors import UnprocessableEntityError
+from app.core.text_fold import fold_name
 from app.parts.public import active_articles_by_number, article_labels, articles_for_package, check_quantity
+from app.planning.public import PlannerList, all_list_entries, list_entries_of
 from app.platform.public import labour_categories_of_dealership, labour_time_unit
 
 
-def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per_hour: Decimal | None) -> str:
+def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per_hour: Decimal | None,
+               needs: NeedSet) -> str:
     """What the commit's write does to a package the dry run cannot write
     (KAN-863). One whose category arrives cannot equal a package of the
     target's (that category's id does not exist yet), so a package of the same
@@ -65,13 +70,60 @@ def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per
         )
         for item in data.positions
     ]
+    current_needs = needs_of_packages(db, [mine])[mine.id]
     after = {
-        **snapshot(mine, wanted),
+        **snapshot(mine, wanted, needs),
         "name": clean_name(data.name),
         "nameTranslations": clean_translations(data.name_translations),
         "isActive": data.is_active,
     }
-    return seam.UNCHANGED if after == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
+    before = snapshot(mine, positions_of(db, [mine.id])[mine.id], current_needs)
+    return seam.UNCHANGED if after == before else seam.OVERWRITTEN
+
+
+class _TargetLists:
+    """KAN-1389 (ADR-517): a package's needs name the source's planner list entries; the target's
+    entries of the same name (case ignored, `fold_name`) stand in for them."""
+
+    def __init__(self, db: Session, *, source_dealership_id: uuid.UUID, target_dealership_id: uuid.UUID) -> None:
+        self._db, self._source, self._target_id = db, source_dealership_id, target_dealership_id
+        self._target = {
+            kind: {fold_name(entry.name): entry.id for entry in all_list_entries(
+                db, kind, dealership_id=target_dealership_id)}
+            for kind in PlannerList
+        }
+
+    def _match(self, kind: PlannerList, entry_id: uuid.UUID, label: str) -> uuid.UUID | None:
+        found = list_entries_of(self._db, kind, dealership_id=self._source, ids=[entry_id]).get(entry_id)
+        return self._target[kind].get(fold_name(found.name if found is not None else label))
+
+    def needs(self, needs: NeedSet) -> tuple[NeedsInput, NeedSet] | None:
+        """The target's ids for each need and the needs as the target names them; None when the target
+        lacks one (the package is skipped whole, `planner_need_missing`)."""
+
+        technician = workplace = None
+        if needs.technician_type is not None:
+            technician = self._match(PlannerList.TECHNICIAN_TYPE, needs.technician_type.id, needs.technician_type.label)
+            if technician is None:
+                return None
+        if needs.workplace_type is not None:
+            workplace = self._match(PlannerList.WORKPLACE_TYPE, needs.workplace_type.id, needs.workplace_type.label)
+            if workplace is None:
+                return None
+        qualifications = []
+        for entry in needs.qualifications:
+            matched = self._match(PlannerList.QUALIFICATION, entry.id, entry.label)
+            if matched is None:
+                return None
+            qualifications.append(matched)
+        data = NeedsInput(
+            technician_type_id=technician, qualification_ids=tuple(qualifications), workplace_type_id=workplace,
+            no_workplace_needed=needs.no_workplace_needed,
+        )
+        return data, self._resolved(data)
+
+    def _resolved(self, data: NeedsInput) -> NeedSet:
+        return resolve(self._db, dealership_id=self._target_id, data=data)
 
 
 def _quantity_fits(quantity: Decimal, takes_decimals: bool) -> bool:
@@ -110,6 +162,9 @@ class ServiceCatalogueCopier:
       (`article_quantity_unfit`), never converted.
       The quantity is copied as it is; the target's unit rule is checked on
       the write, as for a package typed there.
+    - A package's needs (KAN-1389, ADR-517) name the Betrieb's own planner lists: each entry is
+      matched in the target by its name, case ignored; a package one of whose needs the target's
+      lists lack is skipped whole (`planner_need_missing`).
     - A package's times keep their unit (ruling 183); a package whose unit or
       work units per hour differ from what the target has in force is skipped
       (`time_unit_differs`) rather than converted.
@@ -216,6 +271,10 @@ class ServiceCatalogueCopier:
         existing = {
             package.name.lower(): package for package in list_packages(db, dealership_id=target_dealership_id)
         }
+        # KAN-1389: the packages' needs, matched by name in the target's planner lists.
+        source_needs = needs_of_packages(db, packages)
+        target_lists = _TargetLists(db, source_dealership_id=source_dealership_id,
+                                    target_dealership_id=target_dealership_id)
         items: list[CopiedItem] = []
         for package in packages:
             rows = positions[package.id]
@@ -264,14 +323,20 @@ class ServiceCatalogueCopier:
                         check_needed=row.check_needed,
                     )
                 )
+            matched = target_lists.needs(source_needs[package.id]) if skip is None else None
+            if skip is None and matched is None:
+                skip = "planner_need_missing"
             if skip is not None:
                 items.append(CopiedItem(key=package.name, outcome=seam.SKIPPED, label=package.name, reason=skip))
                 continue
+            assert matched is not None
+            needs_input, needs = matched
             data = PackageInput(
                 name=package.name,
                 name_translations=dict(package.name_translations) if package.name_translations else None,
                 is_active=True,
                 positions=inputs,
+                needs=needs_input,
             )
             mine = existing.get(package.name.lower())
             if mine is not None and not mine.is_active:
@@ -279,7 +344,7 @@ class ServiceCatalogueCopier:
                                         reason="package_inactive_here"))
                 continue
             if predicted:
-                items.append(CopiedItem(key=package.name, outcome=_predicted(db, mine, data, after_per_hour),
+                items.append(CopiedItem(key=package.name, outcome=_predicted(db, mine, data, after_per_hour, needs),
                                         label=package.name))
                 continue
             if mine is None:

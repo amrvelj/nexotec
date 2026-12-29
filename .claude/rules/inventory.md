@@ -116,13 +116,8 @@ Its sub-areas have their own inventory-*.md. Last verified against main@e3ef324 
 ## Reservations, the sweep, numbers
 - A manual configuration's pipeline item is created reserved for its contract; a stock car's
   reservation is Sales' synchronous call (ADR-047 Pattern B): `inventory-reservation.md`.
-- **The nightly orphan sweep frees a car whose contract is not signed** (Anto):
-  `inventory.orphaned_reservations.release`, registered after `reconciliation.run_all`, releases a
-  reservation whose contract is cancelled (per life, KAN-928), missing or pending (confirmed and invoiced keep it);
-  a pending contract's reservation from the last hour waits (a confirmation commits the reservation
-  before the contract). Statuses are Stock's contract projection's — a contract with a fact not
-  yet applied keeps its car (`events-stock-sales.md`). A failed release logs
-  ERROR, retried next night.
+- **A contract holds its car, signed or not, until it is cancelled** (Anto, 24.12.2026, replacing 7.10.2026;
+  ADR-420, KAN-1587); the nightly orphan sweep frees only what no open contract names: `inventory-reservation.md`.
 - **The ageing alert** (FR-I-14, ADR-440): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
   `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
   30/60/90; `get_ageing_alert_thresholds`); platform tells the managers. Reserved cars wait (KAN-1671). `ageing_checked_days` is its

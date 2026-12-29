@@ -18,7 +18,7 @@ the nightly reconciliation names a person whose pattern changed in between, and
 the person's next fact puts the copy right.
 
 Revision ID: 7e3d5f08a1b9
-Revises: 8fb1233779c7
+Revises: c866f6b2d508
 Create Date: 2026-12-28 23:15:00.000000
 
 """
@@ -32,7 +32,7 @@ import app.core.types
 
 # revision identifiers, used by Alembic.
 revision: str = '7e3d5f08a1b9'
-down_revision: Union[str, Sequence[str], None] = '8fb1233779c7'
+down_revision: Union[str, Sequence[str], None] = 'c866f6b2d508'
 branch_labels: Union[str, Sequence[str], None] = None
 # worktime's copy reads the table this revision drops.
 depends_on: Union[str, Sequence[str], None] = 'd4a6190be27c'

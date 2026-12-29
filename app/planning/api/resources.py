@@ -111,6 +111,7 @@ def _technician_type(entry: Any) -> TechnicianTypeRead:
         seed_code=entry.seed_code,
         rank=entry.rank,
         counted_time_factor=entry.counted_time_factor,
+        only_with_trained_person=entry.only_with_trained_person,
     )
 
 
@@ -369,6 +370,7 @@ def _hours_fields(patterns: list[HoursPattern], today: dt.date) -> dict[str, Any
 def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resource]) -> list[ResourceRead]:
     ids = [resource.id for resource in resources]
     qualifications = service.qualifications_of(db, ids)
+    departments = service.departments_of(db, ids)
     users = {resource.user_id for resource in resources if resource.user_id is not None}
     hours = patterns_of(db, dealership_id=dealership_id, user_ids=users)
     today = today_in_session_zone()[0]
@@ -388,6 +390,8 @@ def _resource_reads(db: Session, dealership_id: uuid.UUID, resources: list[Resou
             technician_type_id=resource.technician_type_id,
             qualification_ids=qualifications[resource.id],
             **_hours_fields(hours[resource.user_id] if resource.user_id is not None else [], today),
+            departments=departments[resource.id],
+            is_parking_place=resource.is_parking_place if resource.kind is ResourceKind.WORKPLACE else None,
             is_active=resource.is_active,
             sort_order=resource.sort_order,
             version=resource.version,
@@ -440,6 +444,7 @@ def create_resource(
             technician_type_id=body.technician_type_id,
             qualification_ids=body.qualification_ids,
             sort_order=body.sort_order,
+            departments=body.departments,
         )
     else:
         resource = service.create_workplace(
@@ -450,6 +455,8 @@ def create_resource(
             location_id=body.location_id,
             workplace_type_id=body.workplace_type_id,
             sort_order=body.sort_order,
+            departments=body.departments,
+            is_parking_place=body.is_parking_place,
         )
     db.commit()
     return _one(db, dealership_id, resource.id)

@@ -72,6 +72,7 @@ from tests.sales.test_sales_manual_configuration_link import (
     _stock_buys_it,
     _stock_creates_the_pipeline_item,
 )
+from tests.sales_contract_projection_support import state_named_car
 from tests.stock_support import supplier_contact
 
 
@@ -195,6 +196,28 @@ def _contract_projection(event_type: str, status: ProjectedContractStatus):
         return message, projected
 
     return fixture
+
+
+def _contract_projection_vehicle_changed(db_session, engine, monkeypatch):
+    """KAN-1587 — a pending contract's car: Stock's projection names it once."""
+
+    contract, _ = _pending_manual_contract(db_session, _dealership(db_session))
+    car = uuid.uuid4()
+    message = state_named_car(
+        db_session, tenant_id=contract.tenant_id, contract_id=contract.id, stock_item_id=car,
+        contract_number=contract.contract_number,
+    )
+
+    def named(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(InventorySalesContract).where(
+                InventorySalesContract.contract_id == contract.id,
+                InventorySalesContract.named_stock_item_known,
+                InventorySalesContract.named_stock_item_id == car,
+            )
+        )
+
+    return message, named
 
 
 def _stock_item_added(db_session, engine, monkeypatch):
@@ -2091,6 +2114,7 @@ _FIXTURES: dict[str, Fixture] = {
     "inventory.sales_contract_projection_on_created": _contract_projection(
         "sales.contract.created", ProjectedContractStatus.PENDING
     ),
+    "inventory.sales_contract_projection_on_vehicle_changed": _contract_projection_vehicle_changed,
     "inventory.sales_contract_projection_on_confirmed": _contract_projection(
         "sales.contract.confirmed", ProjectedContractStatus.CONFIRMED
     ),

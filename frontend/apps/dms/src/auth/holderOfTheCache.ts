@@ -16,6 +16,10 @@ import { endTheSessionOfRequests } from '../api/client'
  * KAN-1645: the answer to a save still on its way reaches nobody (`endTheSessionOfRequests`), so it writes nothing
  * back, whichever way its page would; and no save of the next holder waits for it.
  *
+ * KAN-1844: somebody signing in where nobody was (`signedIn`) ends what was asked before as well. The page asks «who
+ * am I» when it opens, and an answer of the time before, a 401 or another person, would end or replace the session just
+ * begun. A session read from the cookie the page opened with ends nothing: what was asked meanwhile went out under it.
+ *
  * KAN-914: the Betrieb a Nexotec employee opens (`shared/commissioning`) changes hands the same way, with
  * `first` its holder from the start: a choice is a change of session's subject, though not of session.
  */
@@ -29,12 +33,12 @@ export function useHolderOfTheCache(first: string | null = null) {
     notifyManager.schedule(() => void queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }))
   }, [emptied, queryClient])
   return useCallback(
-    (holder: string | null) => {
+    (holder: string | null, signedIn = false) => {
       const before = last.current
       last.current = holder
-      if (before === null || before === holder) return
+      if (before === holder || (before === null && !signedIn)) return
       endTheSessionOfRequests()
-      if (holder === null) {
+      if (before === null || holder === null) {
         queryClient.clear()
         return
       }

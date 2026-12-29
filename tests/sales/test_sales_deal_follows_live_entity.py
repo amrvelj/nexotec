@@ -268,7 +268,7 @@ def test_a_freed_offer_is_found_in_the_queue_and_under_its_heir_after_a_hand_ove
 
 def _deal_row_findings(db_session) -> dict[str, set[uuid.UUID]]:
     from app.core.reconciliation import find_rows_in_state
-    from app.sales.reconciliation import deal_row_checks
+    from app.sales.services.deal_row_checks import deal_row_checks
 
     db_session.expire_all()
     return {
@@ -375,7 +375,7 @@ def test_the_nightly_run_persists_a_deal_row_finding(client, db_session):
 
     from app.core.reconciliation import ReconciliationAlarm, run_reconciliation
     from app.core.reconciliation_model import ReconciliationOrphan
-    from app.sales.reconciliation import deal_row_checks
+    from app.sales.services.deal_row_checks import deal_row_checks
 
     _dealership, _seller, offer, _contract = _offer_with_buyer_and_contract(client)
     db_session.get(SalesDeal, uuid.UUID(offer["id"])).contact_label = "Somebody Else"

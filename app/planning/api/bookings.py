@@ -97,6 +97,7 @@ def create_block(
             starts_at=body.starts_at,
             ends_at=body.ends_at,
             note=body.note,
+            reason=body.block_reason,
             idempotency_key=None,
         )
     )

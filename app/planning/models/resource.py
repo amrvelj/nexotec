@@ -6,7 +6,13 @@ each at one location of the Betrieb.
   technician type and qualifications. The working hours are worktime's;
   planning reads its copy of them (`models/person_hours.py`).
 - A **workplace** is a named place at a location (a lift, a diagnosis bay),
-  with a workplace type; its name is unique at its location.
+  with a workplace type; its name is unique at its location. A workplace may
+  be a **parking place** (`is_parking_place`): a place where a car only
+  stands (slice 6, 3.2; ADR-518).
+- **Departments** (ruling 293; ADR-518): a person or a workplace belongs to
+  one or several of the three workshop departments of the shared core
+  (`app.core.workshop_departments`), shipped as Werkstatt — one row each in
+  `planning_resource_department`, written as a set with the resource.
 
 The user and the location are platform's: the three-column pattern (id,
 label, `label_refreshed_at`; rule 2, ADR-221 T5). The list entries are
@@ -36,6 +42,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
+from app.core.workshop_departments import WorkshopDepartment
 from app.db import Base
 from app.planning.models.lists import NAME_LENGTH
 from app.planning.models.tenancy import PlanningTenantMixin
@@ -69,6 +76,7 @@ class Resource(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMi
             "AND user_label_refreshed_at IS NULL AND technician_type_id IS NULL)",
             name="ck_planning_resource_shape",
         ),
+        CheckConstraint("kind = 'workplace' OR is_parking_place = false", name="ck_planning_resource_parking_place"),
         Index(
             "uq_planning_resource_tenant_user",
             "tenant_id",
@@ -106,6 +114,28 @@ class Resource(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMi
     technician_type_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default=text("0"))
+    # A workplace where a car only stands (ADR-518); always false for a person.
+    is_parking_place: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+
+class ResourceDepartment(PrimaryKeyMixin, PlanningTenantMixin, Base):
+    """A workshop department a person or a workplace belongs to (ruling 293;
+    ADR-518). Written as a set with the resource; a resource holds one at least."""
+
+    __tablename__ = "planning_resource_department"
+    __table_args__ = (
+        UniqueConstraint("resource_id", "department", name="uq_planning_resource_department_resource_department"),
+        ForeignKeyConstraint(
+            ["resource_id", "tenant_id"],
+            ["planning_resource.id", "planning_resource.tenant_id"],
+            name="fk_planning_resource_department_resource_tenant",
+        ),
+    )
+
+    resource_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
+    department: Mapped[WorkshopDepartment] = mapped_column(StoredEnum(WorkshopDepartment, length=16), nullable=False)
 
 
 class ResourceQualification(PrimaryKeyMixin, PlanningTenantMixin, Base):

@@ -44,5 +44,10 @@
   "registration_keeper_is_buyer": "Dieser Kontakt ist der Käufer und damit bereits der Halter. Wählen Sie einen Halter nur, wenn es jemand anderes ist.",
   "registration_keeper_merged": "Dieser Kontakt wurde mit einem anderen zusammengeführt. Wählen Sie als Halter den Kontakt, in den er zusammengeführt wurde.",
   "registration_point_not_listed": "Dieser Punkt steht nicht mehr auf der Liste, weil inzwischen jemand anderes gewählt hat, wer einlöst. Die Liste ist neu geladen.",
-  "registration_vehicle_unknown": "Für dieses Fahrzeug gibt es noch keinen Fahrzeugdatensatz. Die Punkte lassen sich erledigen, sobald er da ist."
+  "registration_vehicle_unknown": "Für dieses Fahrzeug gibt es noch keinen Fahrzeugdatensatz. Die Punkte lassen sich erledigen, sobald er da ist.",
+  "contract_not_confirmed": "Der Vertrag ist nicht bestätigt. Erst danach lässt sich vermerken, dass der Eintausch da ist.",
+  "no_trade_in": "Dieser Vertrag hat keinen Eintausch.",
+  "trade_in_already_received": "Der Eintausch ist bereits als da vermerkt, seit {{date}}.",
+  "trade_in_not_received": "Der Eintausch ist nicht als da vermerkt; es gibt nichts zurückzunehmen.",
+  "trade_in_received_not_by_seller": "Dieser Vermerk kam mit der Rechnungsanforderung oder der Übergabe und lässt sich nicht zurücknehmen."
 }

@@ -69,6 +69,7 @@ from sqlalchemy.orm import Mapped, column_property, mapped_column
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.aftersales.models.service_stay import ServiceOrderWorkshopStatus
+from app.aftersales.models.work_needs import NEED_LABEL_LENGTH, JobNeedsSource, NeedsMixin, needs_checks
 from app.core.append_only import refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
@@ -327,9 +328,16 @@ ServiceOrder.workshop_status = column_property(  # type: ignore[attr-defined]
 )
 
 
-class ServiceOrderJob(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
+class ServiceOrderJob(NeedsMixin, PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     __tablename__ = "service_order_job"
     __table_args__ = (
+        *needs_checks("service_order_job"),
+        # KAN-1389 (ADR-517): the hours to plan, typed by the advisor, are above zero.
+        CheckConstraint("hours_to_plan IS NULL OR hours_to_plan > 0", name="ck_service_order_job_hours_to_plan"),
+        # A kind of work picked keeps the name it was picked under.
+        CheckConstraint(
+            "(work_kind_id IS NULL) = (work_kind_label IS NULL)", name="ck_service_order_job_work_kind"
+        ),
         CheckConstraint(
             "(addition_of_job_id IS NULL) = (addition_number IS NULL)",
             name="ck_service_order_job_addition",
@@ -382,6 +390,22 @@ class ServiceOrderJob(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
         GUID(), ForeignKey("service_order_job.id"), nullable=True, index=True
     )
     addition_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # KAN-1389 (slice 6, 3.1; ADR-517): what the job needs (`NeedsMixin`, its qualifications in
+    # `service_order_job_qualification`) and where that came from — a package, a kind of work, or
+    # the advisor; None: nobody gave the job any, «Anforderungen unbekannt» (ruling 31).
+    needs_source: Mapped[JobNeedsSource | None] = mapped_column(
+        StoredEnum(JobNeedsSource, length=16), nullable=True
+    )
+    # The kind of work picked (ruling 31) and its name then: a copy, as the needs it brought are.
+    # The kind may be deleted since; the job keeps what was picked.
+    work_kind_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="The service_work_kind picked (same context); no FK: a kind may be deleted."
+    )
+    work_kind_label: Mapped[str | None] = mapped_column(String(NEED_LABEL_LENGTH), nullable=True)
+    # The hours to plan the advisor typed (a wish «nach Aufwand», ruling 279); they replace the
+    # labour time sold. None: the planner plans the time sold, else one step of the grid.
+    hours_to_plan: Mapped[Decimal | None] = mapped_column(TIME_TYPE, nullable=True)
 
 
 def live_job() -> ColumnElement[bool]:

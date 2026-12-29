@@ -33,6 +33,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "planning.location_labels",
     "aftersales.order_labels",
     "aftersales.package_labels",
+    "aftersales.due_date_labels",  # KAN-1529
     "platform.labour_rate_agreement_labels",
     "parts.supplier_labels",
     "parts.location_labels",

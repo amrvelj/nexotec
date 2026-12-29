@@ -50,6 +50,7 @@ from typing import Any
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.aftersales.models.due_date import ServiceDueDate, ServiceDueKind
 from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
@@ -77,11 +78,22 @@ from app.aftersales.models.service_package import ServicePackage, ServicePackage
 from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
+from app.aftersales.models.work_needs import (
+    ServiceOrderJobQualification,
+    ServicePackageQualification,
+    ServiceWorkKind,
+    ServiceWorkKindQualification,
+)
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.parts.public import article_not_of_dealership
-from app.planning.public import booking_reference_check, booking_starts_elsewhere
+from app.planning.public import (
+    PlannerList,
+    booking_reference_check,
+    booking_starts_elsewhere,
+    list_entry_not_of_dealership,
+)
 from app.platform.public import (
     NumberRangeDocumentType,
     actor_reference_checks,
@@ -109,7 +121,36 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
                 ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
-                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry)
+                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry,
+                ServiceDueKind, ServiceDueDate, ServicePackageQualification, ServiceWorkKind,
+                ServiceWorkKindQualification, ServiceOrderJobQualification)
+
+
+# KAN-1389 (ADR-517 (8)): every copy of a planner list entry what work needs names (rule 2) must name an
+# entry of that list of its own Betrieb. A finding is an entry the Betrieb deleted since (the label
+# refresh keeps its last name and restamps it, so this is what reports it), another list's, or another
+# Betrieb's (a row written wrong).
+def _need_not_of_its_betrieb(
+    kind: PlannerList, model: type[Any], column: InstrumentedAttribute[Any], label: str
+) -> StateCheck:
+    def where() -> ColumnElement[bool]:
+        return list_entry_not_of_dealership(kind, column, model.tenant_id, correlate=model)
+
+    return StateCheck(label=label, source_model=model, source_row_id_column=model.id, where=where)
+
+
+def _need_reference_checks() -> list[StateCheck]:
+    checks: list[StateCheck] = []
+    for model in (ServicePackage, ServiceWorkKind, ServiceOrderJob):
+        for kind, column in ((PlannerList.TECHNICIAN_TYPE, model.technician_type_id),
+                             (PlannerList.WORKPLACE_TYPE, model.workplace_type_id)):
+            checks.append(_need_not_of_its_betrieb(
+                kind, model, column, f"{model.__tablename__}.{column.key} names no planning_{kind.value} of its business"))
+    for qualified in (ServicePackageQualification, ServiceWorkKindQualification, ServiceOrderJobQualification):
+        checks.append(_need_not_of_its_betrieb(
+            PlannerList.QUALIFICATION, qualified, qualified.qualification_id,
+            f"{qualified.__tablename__}.qualification_id names no planning_qualification of its business"))
+    return checks
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -235,6 +276,7 @@ def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay
 
 
 CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
+    *_need_reference_checks(),
     _names_an_untaken_configuration(),
     _vin_entered_but_not_followed(ServiceOrder),
     _vin_entered_but_not_followed(ServiceStay),
@@ -303,6 +345,21 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_row_id_column=ServiceStay.id,
         source_fk_column=ServiceStay.vehicle_configuration_id,
         nullable=True,
+    ),
+    # KAN-1529: a due date's car (rule 2), and one still on a merged record after the merge consumer.
+    vehicle_reference_check(
+        label="service_due_date.vehicle_id -> vehicle_mdm.id",
+        source_model=ServiceDueDate,
+        source_row_id_column=ServiceDueDate.id,
+        source_fk_column=ServiceDueDate.vehicle_id,
+    ),
+    StateCheck(
+        label="service_due_date.vehicle_id names a merged vehicle record",
+        source_model=ServiceDueDate,
+        source_row_id_column=ServiceDueDate.id,
+        where=lambda: vehicle_is_merged(
+            ServiceDueDate.vehicle_id, updated_before=utcnow() - _MERGE_GRACE, correlate=ServiceDueDate
+        ),
     ),
     location_reference_check(
         label="service_stay.location_id -> location.id",

@@ -131,10 +131,10 @@ Stubs keep every context in the contract: never delete one or put its concerns e
 6. **Every consumer is idempotent** by `eventId` against a processed-events table. Delivery is
    at-least-once.
 7. **Tenant scope comes from the token, never from a path or body parameter.** Cross-tenant
-   reads return **404, never 403** — a 403 confirms the record exists. The one exception,
-   group-scoped reads (ADR-014), lives only in the files `test_no_ambient_group_read.py`
-   allow-lists (`get_group_read_or_404` in `app/core/tenancy.py` among them); a new one is an
-   ADR plus an allowlist entry, never an ambient relaxation of the tenant filter.
+   reads return **404, never 403** — a 403 confirms the record exists. Group-scoped reads
+   (ADR-014) live only in the files `test_no_ambient_group_read.py` allow-lists
+   (`app/core/tenancy.py::get_group_read_or_404` among them); a new one is an ADR plus an
+   entry, never an ambient relaxation. `/v1/public/`: tenant from the page's code (ADR-519).
 8. **Cross-cutting code lives in `app/core`**, written as if already an external
    package — no imports back into a bounded context.
 9. **Postgres is the test database of record** (ADR-011). SQLite may run as a fast local lane,

@@ -52,7 +52,8 @@
     "workplaces": "Arbeitsplätze",
     "note": "Notiz",
     "noteHint": "Optional, höchstens 200 Zeichen.",
-    "none": "– keine –"
+    "none": "– keine –",
+    "blockReason": "Grund"
   },
   "booking": {
     "title": "Buchung ändern",
@@ -107,5 +108,16 @@
     "failed": "Die Blockierung konnte nicht gespeichert werden.",
     "marked_one": "Eine Buchung ist jetzt als «neu einplanen» markiert.",
     "marked_other": "{{count, number}} Buchungen sind jetzt als «neu einplanen» markiert."
+  },
+  "departments": {
+    "workshop": "Werkstatt",
+    "body_shop": "Carrosserie",
+    "paint_shop": "Lackiererei"
+  },
+  "blockReasons": {
+    "absent": "Abwesend",
+    "school": "Schule",
+    "course": "Kurs",
+    "other": "Sonstiges"
   }
 }

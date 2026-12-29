@@ -27,7 +27,7 @@ from app.worktime.public import pattern_states
 from tests.migration_support import migrated_copy, run_alembic
 
 _WORKTIME_BEFORE = "5b8e2c91d7f3"
-_PLANNING_BEFORE = "8fb1233779c7"
+_PLANNING_BEFORE = "c866f6b2d508"
 _PLANNING_AFTER = "7e3d5f08a1b9"
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")

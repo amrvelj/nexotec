@@ -44,5 +44,10 @@
   "registration_keeper_is_buyer": "This contact is the buyer and so already the keeper. Choose a keeper only if it is somebody else.",
   "registration_keeper_merged": "This contact has been merged into another. Choose the contact it was merged into as the keeper.",
   "registration_point_not_listed": "This point is no longer on the list, because somebody has changed who registers the vehicle. The list has been reloaded.",
-  "registration_vehicle_unknown": "This vehicle has no vehicle record yet. The points can be completed as soon as it has one."
+  "registration_vehicle_unknown": "This vehicle has no vehicle record yet. The points can be completed as soon as it has one.",
+  "contract_not_confirmed": "The contract is not confirmed. The arrival of the trade-in is noted once it is.",
+  "no_trade_in": "This contract has no trade-in.",
+  "trade_in_already_received": "The trade-in is already noted as here, since {{date}}.",
+  "trade_in_not_received": "The trade-in is not noted as here; there is nothing to take back.",
+  "trade_in_received_not_by_seller": "This note came with the invoice request or the handover and cannot be taken back."
 }

@@ -24,7 +24,8 @@
     "createTitle": "Add technician type",
     "editTitle": "Edit technician type",
     "deleteTitle": "Delete technician type",
-    "noFactor": "Clocked time"
+    "noFactor": "Clocked time",
+    "onlyWithTrainedPerson": "Only together with a trained person"
   },
   "qualifications": {
     "title": "Qualifications",
@@ -106,7 +107,9 @@
     "empty": "No resources yet. Add people and workplaces so the planner can book them.",
     "emptyAtLocation": "This location has no resources yet.",
     "locationInactive": "Location inactive",
-    "tableLabel": "Resources at {{location}}"
+    "tableLabel": "Resources at {{location}}",
+    "parkingPlace": "Parking place",
+    "parkingPlaceHint": "A vehicle only stands here; nobody works on it."
   },
   "resourceDialog": {
     "personCreateTitle": "Add person",
@@ -146,5 +149,8 @@
     "person": "Choose a person.",
     "workplaceName": "Enter the workplace name.",
     "location": "Choose a location."
+  },
+  "departments": {
+    "label": "Departments"
   }
 }

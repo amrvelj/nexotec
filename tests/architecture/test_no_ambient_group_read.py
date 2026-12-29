@@ -55,6 +55,9 @@ _ALLOWED_FILES = {
     _APP_ROOT / "contact" / "services" / "contact_common.py",
     _APP_ROOT / "contact" / "services" / "contact_merge.py",
     _APP_ROOT / "contact" / "services" / "contact_search.py",
+    # KAN-1516 (slice 10, O-5; ADR-515): the candidates for a typed person, read group-wide like
+    # the search beside it, by the caller's own group only.
+    _APP_ROOT / "contact" / "services" / "contact_candidates.py",
     _APP_ROOT / "contact" / "services" / "trade_in_holders.py",
     _APP_ROOT / "contact" / "services" / "vehicle_party.py",
     _APP_ROOT / "contact" / "services" / "vehicle_party_locks.py",

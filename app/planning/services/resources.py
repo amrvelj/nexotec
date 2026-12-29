@@ -7,7 +7,12 @@ each at one location.
   included — reactivate it instead. A person has a technician type,
   qualifications; the working hours are worktime's.
 - A workplace has a name, unique at its location ignoring case (409
-  `planning_workplace_name_taken`), and a workplace type.
+  `planning_workplace_name_taken`), and a workplace type; it may be a parking
+  place (`is_parking_place`, a place where a car only stands; ADR-518).
+- Both belong to one or several workshop departments (ruling 293; ADR-518),
+  Werkstatt when none is named; an empty set is refused (a schema 422 at the
+  API). A person's hours count once whatever their
+  departments (the readers of later tickets).
 - A field of the other kind is refused (422 `planning_person_only`,
   `planning_workplace_only`); a list entry of another Betrieb, or none, is
   422 `planning_list_entry_unknown`.
@@ -43,8 +48,9 @@ from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.text_collation import TextSortKey
 from app.core.text_fold import fold_name
+from app.core.workshop_departments import DEFAULT_WORKSHOP_DEPARTMENT, WorkshopDepartment, in_list_order
 from app.planning.models.booking import ReplanCause
-from app.planning.models.resource import Resource, ResourceKind, ResourceQualification
+from app.planning.models.resource import Resource, ResourceDepartment, ResourceKind, ResourceQualification
 from app.planning.services import lists
 from app.planning.services.booking_marks import mark_bookings_of_resource
 from app.planning.services.locks import lock_master_data
@@ -61,9 +67,11 @@ CHANGEABLE = (
     "qualification_ids",
     "is_active",
     "sort_order",
+    "departments",
+    "is_parking_place",
 )
 _PERSON_ONLY = ("technician_type_id", "qualification_ids")
-_WORKPLACE_ONLY = ("name", "workplace_type_id")
+_WORKPLACE_ONLY = ("name", "workplace_type_id", "is_parking_place")
 
 
 # --- reads ----------------------------------------------------------------------------------
@@ -119,6 +127,21 @@ def qualifications_of(db: Session, resource_ids: Collection[uuid.UUID]) -> dict[
     return found
 
 
+def departments_of(db: Session, resource_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, list[WorkshopDepartment]]:
+    """Each resource's departments, in the list's order (ruling 293)."""
+
+    found: dict[uuid.UUID, set[WorkshopDepartment]] = {resource_id: set() for resource_id in resource_ids}
+    if resource_ids:
+        rows = db.execute(
+            select(ResourceDepartment.resource_id, ResourceDepartment.department).where(
+                ResourceDepartment.resource_id.in_(set(resource_ids))
+            )
+        )
+        for resource_id, department in rows:
+            found[resource_id].add(department)
+    return {resource_id: in_list_order(held) for resource_id, held in found.items()}
+
+
 def user_ids_with_a_resource(db: Session, *, dealership_id: uuid.UUID) -> set[uuid.UUID]:
     rows = db.scalars(
         select(Resource.user_id).where(Resource.tenant_id == dealership_id, Resource.user_id.is_not(None))
@@ -148,6 +171,19 @@ def _check_qualifications(db: Session, dealership_id: uuid.UUID, ids: Sequence[u
     if len(known) != len(wanted):
         raise _refuse_unknown_entry()
     return wanted
+
+
+def _check_departments(departments: Sequence[WorkshopDepartment] | None) -> list[WorkshopDepartment]:
+    """One or several of the three, once each; none named is Werkstatt."""
+
+    if departments is None:
+        return [DEFAULT_WORKSHOP_DEPARTMENT]
+    cleaned = in_list_order(departments)
+    if not cleaned:
+        # The API refuses an empty set as a schema 422 (`Departments`, min_length 1); here only a
+        # caller's mistake arrives.
+        raise ValueError("a resource belongs to one department at least")
+    return cleaned
 
 
 def _refuse_name_taken() -> ConflictError:
@@ -180,7 +216,9 @@ def _refuse_person_twice() -> ConflictError:
     )
 
 
-def _audit(resource: Resource, qualification_ids: Sequence[uuid.UUID]) -> dict[str, Any]:
+def _audit(
+    resource: Resource, qualification_ids: Sequence[uuid.UUID], departments: Sequence[WorkshopDepartment]
+) -> dict[str, Any]:
     return {
         "kind": resource.kind.value,
         "locationId": str(resource.location_id),
@@ -191,6 +229,8 @@ def _audit(resource: Resource, qualification_ids: Sequence[uuid.UUID]) -> dict[s
         "qualificationIds": [str(q) for q in qualification_ids],
         "isActive": resource.is_active,
         "sortOrder": resource.sort_order,
+        "departments": [department.value for department in departments],
+        "isParkingPlace": resource.is_parking_place,
     }
 
 
@@ -217,7 +257,9 @@ def create_person(
     technician_type_id: uuid.UUID | None = None,
     qualification_ids: Sequence[uuid.UUID] = (),
     sort_order: int = 0,
+    departments: Sequence[WorkshopDepartment] | None = None,
 ) -> Resource:
+    held_departments = _check_departments(departments)
     lock_master_data(db, dealership_id)
     user_label = person_label_for(db, dealership_id=dealership_id, user_id=user_id)
     location_label = location_label_for(db, dealership_id=dealership_id, location_id=location_id)
@@ -244,6 +286,7 @@ def create_person(
     db.add(resource)
     _flush(db, _refuse_person_twice())
     _write_qualifications(db, resource, qualifications)
+    _write_departments(db, resource, held_departments)
     record_audit_event(
         db,
         entity_type=ENTITY_TYPE,
@@ -251,7 +294,7 @@ def create_person(
         tenant_id=dealership_id,
         action="create",
         actor_id=actor_id,
-        after=_audit(resource, qualifications),
+        after=_audit(resource, qualifications, held_departments),
     )
     return resource
 
@@ -265,8 +308,11 @@ def create_workplace(
     location_id: uuid.UUID,
     workplace_type_id: uuid.UUID | None = None,
     sort_order: int = 0,
+    departments: Sequence[WorkshopDepartment] | None = None,
+    is_parking_place: bool = False,
 ) -> Resource:
     cleaned = lists.clean_name(name)
+    held_departments = _check_departments(departments)
     lock_master_data(db, dealership_id)
     location_label = location_label_for(db, dealership_id=dealership_id, location_id=location_id)
     _check_entry(db, lists.WORKPLACE_TYPES, dealership_id, workplace_type_id)
@@ -279,6 +325,7 @@ def create_workplace(
         location_label_refreshed_at=utcnow(),
         name=cleaned,
         workplace_type_id=workplace_type_id,
+        is_parking_place=is_parking_place,
         is_active=True,
         sort_order=sort_order,
         created_by=actor_id,
@@ -286,6 +333,7 @@ def create_workplace(
     )
     db.add(resource)
     _flush(db, _refuse_name_taken())
+    _write_departments(db, resource, held_departments)
     record_audit_event(
         db,
         entity_type=ENTITY_TYPE,
@@ -293,7 +341,7 @@ def create_workplace(
         tenant_id=dealership_id,
         action="create",
         actor_id=actor_id,
-        after=_audit(resource, []),
+        after=_audit(resource, [], held_departments),
     )
     return resource
 
@@ -307,13 +355,20 @@ def _write_qualifications(db: Session, resource: Resource, qualification_ids: Se
     db.flush()
 
 
+def _write_departments(db: Session, resource: Resource, departments: Sequence[WorkshopDepartment]) -> None:
+    db.execute(delete(ResourceDepartment).where(ResourceDepartment.resource_id == resource.id))
+    for department in departments:
+        db.add(ResourceDepartment(tenant_id=resource.tenant_id, resource_id=resource.id, department=department))
+    db.flush()
+
+
 def _refuse_other_kind(resource: Resource, changes: dict[str, Any]) -> None:
     """A field of the other kind, sent with a value, is refused; sent empty it
     says what the resource already is."""
 
     def sent(field: str) -> bool:
         value = changes.get(field)
-        return field in changes and value is not None and value != [] and value != ()
+        return field in changes and value is not None and value is not False and value != [] and value != ()
 
     if resource.kind is ResourceKind.WORKPLACE and any(sent(field) for field in _PERSON_ONLY):
         raise UnprocessableEntityError(
@@ -321,7 +376,8 @@ def _refuse_other_kind(resource: Resource, changes: dict[str, Any]) -> None:
         )
     if resource.kind is ResourceKind.PERSON and any(sent(field) for field in _WORKPLACE_ONLY):
         raise UnprocessableEntityError(
-            "A name and a workplace type are a workplace's.", details={"reason": "planning_workplace_only"}
+            "A name, a workplace type and the parking place are a workplace's.",
+            details={"reason": "planning_workplace_only"},
         )
 
 
@@ -345,7 +401,8 @@ def change_resource(
     check_version(resource.version, expected_version, entity_name="Resource")
     _refuse_other_kind(resource, changes)
     held = qualifications_of(db, [resource.id])[resource.id]
-    before = _audit(resource, held)
+    held_departments = departments_of(db, [resource.id])[resource.id]
+    before = _audit(resource, held, held_departments)
     now = utcnow()
 
     location_id = changes.get("location_id")
@@ -366,6 +423,8 @@ def change_resource(
         if "workplace_type_id" in changes:
             _check_entry(db, lists.WORKPLACE_TYPES, dealership_id, changes["workplace_type_id"])
             resource.workplace_type_id = changes["workplace_type_id"]
+        if changes.get("is_parking_place") is not None:
+            resource.is_parking_place = changes["is_parking_place"]
     else:
         if "technician_type_id" in changes:
             _check_entry(db, lists.TECHNICIAN_TYPES, dealership_id, changes["technician_type_id"])
@@ -388,12 +447,16 @@ def change_resource(
         resource.is_active = changes["is_active"]
     if changes.get("sort_order") is not None:
         resource.sort_order = changes["sort_order"]
+    if changes.get("departments") is not None:
+        held_departments = _check_departments(changes["departments"])
 
-    after = _audit(resource, held)
+    after = _audit(resource, held, held_departments)
     if after == before:
         return resource
     if after["qualificationIds"] != before["qualificationIds"]:
         _write_qualifications(db, resource, held)
+    if after["departments"] != before["departments"]:
+        _write_departments(db, resource, held_departments)
     resource.version += 1
     resource.updated_by = actor_id
     _flush(db, _refuse_name_taken())

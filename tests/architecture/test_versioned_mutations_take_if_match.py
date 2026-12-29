@@ -121,6 +121,8 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/planning/blocks": _NEW_ROW,
     # KAN-818: a new service package (the package is the aggregate; a change is its PUT with If-Match).
     "/v1/dealerships/{dealership_id}/aftersales/service-packages": _NEW_ROW,
+    # KAN-1389: a new kind of work (the kind is the aggregate; a change is its PUT, a delete its DELETE, with If-Match).
+    "/v1/dealerships/{dealership_id}/aftersales/work-kinds": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/locations/{location_id}/closures": "a new closure row (KAN-204), versioned "
     "itself; the location's version does not move",
     "/v1/dealerships/{dealership_id}/standard-texts/{category}": "a new standard-text row (KAN-208); with isDefault "

@@ -52,7 +52,8 @@
     "workplaces": "Workplaces",
     "note": "Note",
     "noteHint": "Optional, at most 200 characters.",
-    "none": "– none –"
+    "none": "– none –",
+    "blockReason": "Reason"
   },
   "booking": {
     "title": "Change booking",
@@ -107,5 +108,16 @@
     "failed": "The block could not be saved.",
     "marked_one": "One booking is now marked «reschedule».",
     "marked_other": "{{count, number}} bookings are now marked «reschedule»."
+  },
+  "departments": {
+    "workshop": "Workshop",
+    "body_shop": "Body shop",
+    "paint_shop": "Paint shop"
+  },
+  "blockReasons": {
+    "absent": "Absent",
+    "school": "School",
+    "course": "Course",
+    "other": "Other"
   }
 }

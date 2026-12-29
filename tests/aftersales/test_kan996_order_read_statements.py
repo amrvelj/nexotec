@@ -28,6 +28,8 @@ from tests.aftersales.service_order_support import (
 # KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
 # before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
 # KAN-950 adds one to the order's read on every road: the Stammnummer of the car's record.
+# KAN-1389 adds two that are not reached here, each once per order: the jobs' qualifications while a
+# job was given needs, and the planner's grid (O6) while a job has neither hours typed nor time sold.
 CEILING = 24
 
 

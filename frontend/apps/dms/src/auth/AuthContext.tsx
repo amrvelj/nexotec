@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 import { useHolderOfTheCache } from './holderOfTheCache'
@@ -44,7 +44,8 @@ interface AuthContextValue {
    * (already applied here) or the MFA step the caller has to complete. */
   login: (email: string, password: string) => Promise<LoginStepResponse>
   /** Applies a session another call minted (the MFA step, an accepted
-   * invitation) — the same thing `login` does on its own success. */
+   * invitation) — the same thing `login` does on its own success. What was
+   * asked before it has nothing to say about it (KAN-1844). */
   completeLogin: (session: LoginResponse) => void
   /** Re-reads the session from the server (after enrolling a factor, say). */
   refresh: () => Promise<void>
@@ -73,9 +74,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   const holdCacheFor = useHolderOfTheCache()
+  const signIns = useRef(0)
 
-  const applySession = useCallback((res: LoginResponse) => {
-    holdCacheFor(`${res.user.id}/${res.activeDealership.id}`)
+  const applySession = useCallback((res: LoginResponse, signedIn = false) => {
+    holdCacheFor(`${res.user.id}/${res.activeDealership.id}`, signedIn)
     setSignedInUser(res.user.id)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
@@ -87,7 +89,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMayDeliverEventsOnDemand(res.mayDeliverEventsOnDemand ?? false)
     setMfaEnrolmentRequired(res.mfaEnrolmentRequired ?? false)
     setLegalAcceptanceDue(res.legalAcceptanceDue ?? null)
+    // Whoever is signed in is known now. After a sign-in the opening «who am I» below may never be heard.
+    setLoading(false)
   }, [holdCacheFor])
+
+  const completeLogin = useCallback((session: LoginResponse) => {
+    signIns.current += 1
+    applySession(session, true)
+  }, [applySession])
 
   const clearSession = useCallback(() => {
     holdCacheFor(null)
@@ -115,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // a page reload — see GET /v1/auth/me's docstring for why this exists.
     api
       .get<LoginResponse>('/auth/me')
-      .then(applySession)
+      .then((res) => applySession(res))
       .catch(clearSession)
       .finally(() => setLoading(false))
   }, [applySession, clearSession])
@@ -125,10 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const step = await api.post<LoginStepResponse>('/auth/login', { email, password }, undefined, { mayRepeat: true, outlivesSession: true })
       // A new sign-in prompts again (FR-A-39: «at every login»).
       setLegalPromptDismissed(false)
-      if (step.session) applySession(step.session)
+      if (step.session) completeLogin(step.session)
       return step
     },
-    [applySession]
+    [completeLogin]
   )
 
   const refresh = useCallback(async () => {
@@ -136,11 +145,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applySession])
 
   const logout = useCallback(async () => {
+    const before = signIns.current
     try {
       await api.post('/auth/logout', undefined, undefined, { outlivesSession: true })
-    } finally {
-      clearSession()
+    } catch (err) {
+      // Somebody signed in meanwhile: the sign-out that failed was not theirs. One that succeeded took their cookie too.
+      if (signIns.current === before) clearSession()
+      throw err
     }
+    clearSession()
   }, [clearSession])
 
   const switchDealership = useCallback(
@@ -155,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // session itself — and with it the active dealership — is
         // unchanged.
         if (err instanceof ApiError && err.status === 403) {
-          void api.get<LoginResponse>('/auth/me').then(applySession, () => undefined)
+          void api.get<LoginResponse>('/auth/me').then((read) => applySession(read), () => undefined)
         }
         throw err
       }
@@ -180,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dismissLegalPrompt: () => setLegalPromptDismissed(true),
         loading,
         login,
-        completeLogin: applySession,
+        completeLogin,
         refresh,
         logout,
         switchDealership,

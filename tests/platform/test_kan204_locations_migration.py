@@ -170,6 +170,9 @@ def test_the_backfills_give_every_site_its_defaults_and_every_betrieb_a_first_lo
             )
             before = conn.execute(dealers).scalar_one()
             rerun = conn.begin_nested()
+            # KAN-1504 made `public_page_code` NOT NULL, given by the model to every new location; this
+            # frozen SQL predates it. Inside the rolled-back savepoint only, the column gets a default.
+            conn.execute(text("ALTER TABLE location ALTER COLUMN public_page_code SET DEFAULT left(md5(gen_random_uuid()::text), 22)"))
             conn.execute(text(_load_migration().FIRST_LOCATION_SQL))
             assert conn.execute(dealers).scalar_one() == before == 4
             rerun.rollback()

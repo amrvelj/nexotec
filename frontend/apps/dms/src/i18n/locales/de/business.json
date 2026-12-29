@@ -239,6 +239,7 @@
       "contact_group_inactive": "Diese Kontaktgruppe hat Nexotec eingestellt.",
       "setting_value_stale": "Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht angegeben.",
       "labour_category_missing": "Dieser Betrieb hat keine aktive Arbeitskategorie mit dem Namen einer Kategorie dieses Pakets.",
+      "planner_need_missing": "Dieser Betrieb hat in seinen Planer-Listen keinen Eintrag mit dem Namen eines Bedarfs dieses Pakets (Technikertyp, Qualifikation oder Arbeitsplatztyp).",
       "module_not_held": "Einer der beiden Betriebe hat das Modul Aftersales nicht.",
       "subset_not_available": "Dieser Bereich kann zurzeit nicht übernommen werden.",
       "time_unit_differs": "Die Zeiten dieses Pakets sind in einer anderen Einheit erfasst, als dieser Betrieb sie erfasst.",

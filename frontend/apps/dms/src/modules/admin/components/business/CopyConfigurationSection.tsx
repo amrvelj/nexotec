@@ -56,6 +56,8 @@ const KNOWN_REASONS = new Set([
   'article_quantity_unfit',
   'module_not_held',
   'package_inactive_here',
+  // KAN-1389: a package's need (technician type, qualification, workplace type) the target's planner lists lack.
+  'planner_need_missing',
   'subset_not_available',
   'time_unit_differs',
 ])

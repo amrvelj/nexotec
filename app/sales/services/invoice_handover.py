@@ -43,10 +43,16 @@ def _clock() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
-def swiss_today() -> dt.date:
-    """The day invoicing is requested, in Switzerland — never the UTC day."""
+def swiss_day(moment: dt.datetime) -> dt.date:
+    """The day of an instant in Switzerland — never the UTC day."""
 
-    return _clock().astimezone(ZoneInfo(get_settings().session_timezone)).date()
+    return moment.astimezone(ZoneInfo(get_settings().session_timezone)).date()
+
+
+def swiss_today() -> dt.date:
+    """The day invoicing is requested, in Switzerland."""
+
+    return swiss_day(_clock())
 
 
 def handover_payload(

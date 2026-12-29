@@ -394,6 +394,8 @@ const REASON_KEYS: Record<string, string> = {
       'vehicle_label_blank',
       'vehicle_left_stock',
       'vehicle_not_purchased',
+      // KAN-1587 — another contract holds the car (with its number, or `…_unnamed`).
+      'vehicle_reserved',
       'vin_already_in_stock',
       // KAN-1263 — «Letzte MFK» is never in the future.
       'last_mfk_date_in_future',
@@ -519,6 +521,12 @@ const REASON_KEYS: Record<string, string> = {
       'invoice_plate_vehicle_unknown',
       // KAN-539 — «Rechnung anfordern» once per contract.
       'invoice_already_requested',
+      // KAN-1566 — «Eintausch ist da» and taking it back.
+      'contract_not_confirmed',
+      'no_trade_in',
+      'trade_in_already_received',
+      'trade_in_not_received',
+      'trade_in_received_not_by_seller',
       // KAN-146 — a purchase booked once, and «Einkauf stornieren».
       'purchase_already_booked',
       'purchase_not_booked',

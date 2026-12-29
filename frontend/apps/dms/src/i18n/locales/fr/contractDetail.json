@@ -217,5 +217,15 @@
     "submit": "Confirmer"
   },
   "openOffer": "Ouvrir l’offre {{offerNumber}}",
-  "signedAt": "Signé le {{date}}"
+  "signedAt": "Signé le {{date}}",
+  "tradeInArrival": {
+    "withContact": "Reprise {{vehicle}} : encore chez le contact.",
+    "note": "La reprise est arrivée",
+    "notedBy": "Reprise arrivée le {{date}} · notée par {{name}}",
+    "noted": "Reprise arrivée le {{date}}",
+    "withInvoiceRequest": "Reprise arrivée le {{date}} · avec la demande de facture",
+    "withHandover": "Reprise arrivée le {{date}} · avec la remise",
+    "takeBack": "Annuler",
+    "failed": "L'arrivée de la reprise n'a pas pu être enregistrée. Veuillez réessayer."
+  }
 }

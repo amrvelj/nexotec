@@ -24,12 +24,12 @@ from app.core.sorting import build_page_for_sort
 from app.core.updated_since import updated_since_clause
 from app.db import SessionLocal
 from app.inventory.public import release, reserve_for_contract
-from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
+from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract, TradeInReceivedSource
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
-from app.sales.services import contract_terms, ownership
+from app.sales.services import contract_terms, ownership, trade_in_arrival
 from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.configuration_reference import (
     publish_held_configurations,
@@ -56,7 +56,7 @@ from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
 from app.sales.services.numbering import allocate_contract_number, take_offer_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
-from app.sales.services.priced_deal import refresh_offer_or_404, require_editable, require_pending
+from app.sales.services.priced_deal import has_trade_in, refresh_offer_or_404, require_editable, require_pending
 from app.sales.services.pricing import apply_margin
 from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
@@ -782,6 +782,15 @@ def request_invoice(
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
     contract.invoice_requested_by = actor_id
     contract.invoice_requested_by_label = actor_label(db, actor_id)
+    if has_trade_in(contract) and contract.trade_in_received_at is None:
+        # KAN-1566 (FR-S-33): the trade-in is in the house at the latest now; this refuses nothing.
+        trade_in_arrival.note(
+            db,
+            contract=contract,
+            source=TradeInReceivedSource.INVOICE_REQUEST,
+            at=contract.invoice_requested_at,
+            actor_id=actor_id,
+        )
     contract.updated_by = actor_id
     contract.version += 1
     publish(

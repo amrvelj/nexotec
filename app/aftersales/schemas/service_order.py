@@ -26,6 +26,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.models.service_stay import ArrivalChannel, DepartureKind, TakerKind, WorkshopStatus
 from app.aftersales.models.stay_payment import PaymentMethod
+from app.aftersales.schemas.work_needs import HoursToPlanRead, JobNeedsRead, JobNeedsState
 from app.core.money import PriceEntry
 from app.core.permissions import WORKSHOP_FIGURE
 from app.core.schemas import CamelModel
@@ -464,6 +465,8 @@ class JobRead(CamelModel):
     # What the «Ergänzung» costs more than what was accepted: its lines less the accepted lines its
     # copies would replace (D4 follow-up A, «+CHF x mehr als angenommen»). Null for another job.
     addition_more: AmountRead | None = None
+    # KAN-1389 (slice 6, 3.1): what the job needs, where that came from, and the kind of work picked.
+    needs: JobNeedsRead
 
 
 class VatLineRead(CamelModel):
@@ -826,6 +829,10 @@ class JobPlanningRead(CamelModel):
     people: int
     bookable: bool
     bookings: list[OrderBookingRead]
+    # KAN-1389 (slice 6, 3.1): «Anforderungen unbekannt» while `unknown` (ruling 31), and the hours
+    # to plan — typed, else sold, else one step of the grid, said by `source` (check 605).
+    needs_state: JobNeedsState
+    hours_to_plan: HoursToPlanRead
 
 
 class AppointmentSlotRead(CamelModel):

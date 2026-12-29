@@ -270,6 +270,12 @@ def test_service_catalogue(work):
     work.call("PUT", f"/aftersales/service-packages/{package['id']}", version=package["version"], json={"name": "Reifenwechsel"})
     row = work.audited("service_package", "update")
     assert (row.before["name"], row.after["name"]) == ("Radwechsel", "Reifenwechsel")
+    # KAN-1389: a kind of work, beside the catalogue.
+    kind = work.call("POST", "/aftersales/work-kinds", json={"name": "Diagnose", "needs": {"noWorkplaceNeeded": True}},
+                     ok=201)
+    assert work.audited("service_work_kind", "create").after["noWorkplaceNeeded"] is True
+    work.call("PUT", f"/aftersales/work-kinds/{kind['id']}", version=kind["version"], json={"name": "Fehlersuche"})
+    assert work.audited("service_work_kind", "update").after["name"] == "Fehlersuche"
 
 
 def test_parts_master_data(work):

@@ -103,6 +103,10 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the language as it now stands (re-read through `platform.public`; the old name moves into `name_translations`; a
   name the list already uses is skipped), audit `starting_set_renamed` (no actor). The language is set on the
   Betrieb screen only (Anto, 2026-11-27, option A).
+- **Built (KAN-1390; ADR-518), slice 6 3.2's data:** a resource's workshop departments (one or more of
+  `app/core/workshop_departments.py`, P-9; default Werkstatt), a workplace's `is_parking_place`, a technician
+  type's «nur zusammen» (`only_with_trained_person`), a block's `block_reason` (absent · school · course ·
+  other, no health reason; «Sonstiges» when not sent). The rules on them are later tickets.
 - **Setup-checklist item `planner_resources`** (KAN-1336, ADR-444; `services/setup_checklist.py`, registered in
   `app/checklist_registry.py`): a reminder, complete while one active location has an active workplace and an active
   person who works in the Betrieb.
