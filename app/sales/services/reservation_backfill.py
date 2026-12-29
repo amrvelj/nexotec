@@ -5,7 +5,8 @@ reservation asks for one here, the oldest first, so of two contracts on one car 
 Each contract is a unit of its own: locked, asked for on a session of its own
 (`contract_reservation.take`, ADR-047), then committed with `sales.contract.vehicle_changed`, from
 which Stock's projection learns which car the contract names. No version bump: an open screen stays
-valid. A second run finds only the contracts refused before, asks again and changes nothing.
+valid. A second run finds only the contracts refused before, asks again and changes nothing; one cut
+off between the two commits finds the reservation Stock made and takes it.
 """
 
 import logging
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
+from app.core.correlation import correlation_scope
 from app.core.errors import ConflictError
 from app.core.outbox import OutboxEvent, publish
 from app.sales.models.contract import ContractStatus, SalesContract
@@ -60,15 +62,16 @@ def reserve_waiting(session_factory: Callable[[], Session]) -> Counter[str]:
         ids = waiting(db)
         db.rollback()
         counts: Counter[str] = Counter()
-        for contract_id in ids:
-            try:
-                outcome = _reserve_one(db, contract_id, session_factory)
-            except Exception:
-                logger.exception("contract_reservation_backfill_failed", extra={"contractId": str(contract_id)})
-                outcome = FAILED
-            db.rollback()
-            if outcome is not None:
-                counts[outcome] += 1
+        with correlation_scope():  # one run, one correlation id on every fact
+            for contract_id in ids:
+                try:
+                    outcome = _reserve_one(db, contract_id, session_factory)
+                except Exception:
+                    logger.exception("contract_reservation_backfill_failed", extra={"contractId": str(contract_id)})
+                    outcome = FAILED
+                db.rollback()
+                if outcome is not None:
+                    counts[outcome] += 1
         return counts
     finally:
         db.close()

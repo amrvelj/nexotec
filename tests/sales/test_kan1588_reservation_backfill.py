@@ -3,6 +3,7 @@ again; the nightly checks name an open contract that holds none; Bestand and the
 car of an unsigned contract is reserved.
 """
 
+import threading
 import uuid
 from unittest.mock import patch
 
@@ -20,10 +21,11 @@ from app.reporting.consumers import handle_website_listing_changed_message
 from app.reporting.public import list_public_stock
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.reconciliation import CHECKS as SALES_CHECKS
-from app.sales.services import contract_reservation
+from app.sales.services import contract_reservation, reservation_backfill
 from app.sales.services.reservation_backfill import FAILED, RESERVED, reserve_waiting
 from scripts import backfill_pending_contract_reservations as job
 from tests.platform.test_dealership import _bearer, _token
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.contract_support import from_before_the_rule
 from tests.sales.test_kan1588_contract_reservation import _VEHICLE_CHANGED, _Desk
 from tests.website_listing_support import ready_item, website_ready_dealership
@@ -99,6 +101,7 @@ def test_of_two_contracts_on_one_car_the_older_gets_it_every_time(desk):
 
 def test_it_asks_for_nothing_but_an_unsigned_contracts_stock_car(desk):
     held, cancelled = desk.contract_on(desk.car()), desk.contract_on(desk.car())
+    signed_id = _from_before(desk, desk.confirm(desk.contract_on(desk.car())))
     _from_before(desk, cancelled)
     cancelled_id = desk.cancel(cancelled).id
     without_id = desk.contract_without_car().id
@@ -107,6 +110,7 @@ def test_it_asks_for_nothing_but_an_unsigned_contracts_stock_car(desk):
 
     assert _state(desk, held.id)[1] is not None
     assert _state(desk, cancelled_id)[1] is None
+    assert _state(desk, signed_id)[:2] == (ContractStatus.CONFIRMED, None)
     assert _state(desk, without_id)[1] is None
 
 
@@ -126,6 +130,59 @@ def test_one_that_fails_is_counted_and_the_next_one_still_gets_its_car(desk):
 
     assert desk.holder(second_car) == second_id
     assert reserve_waiting(desk.factory) == {RESERVED: 1}
+
+
+def test_a_run_cut_off_after_stock_reserved_is_finished_by_the_next_one(desk):
+    car = desk.car()
+    contract_id = _from_before(desk, desk.contract_on(car))
+
+    with patch.object(reservation_backfill, "publish", side_effect=RuntimeError("cut off before Sales commits")):
+        assert reserve_waiting(desk.factory) == {FAILED: 1}
+    held = desk.reservation(car)
+    assert (desk.holder(car), _state(desk, contract_id)[1]) == (contract_id, None)
+    assert held is not None
+
+    assert reserve_waiting(desk.factory) == {RESERVED: 1}
+    assert _state(desk, contract_id)[1] == held == desk.reservation(car)
+
+
+def test_two_runs_at_the_same_moment_reserve_once(desk):
+    car = desk.car()
+    contract = desk.contract_on(car)
+    contract_id = _from_before(desk, contract)
+    both_have_the_list = threading.Barrier(2, timeout=LOCK_WAIT_SECONDS)
+    waiting = reservation_backfill.waiting
+    counted: list[dict[str, int]] = []
+
+    def read_together(db):
+        ids = waiting(db)
+        both_have_the_list.wait()
+        return ids
+
+    with patch.object(reservation_backfill, "waiting", read_together):
+        runs = [threading.Thread(target=lambda: counted.append(reserve_waiting(desk.factory))) for _ in range(2)]
+        for run in runs:
+            run.start()
+        for run in runs:
+            run.join(LOCK_WAIT_SECONDS)
+
+    assert sorted(counted, key=len) == [{}, {RESERVED: 1}]
+    assert desk.holder(car) == contract_id
+    assert len(desk.payloads(contract, _VEHICLE_CHANGED)) == 1
+
+
+def test_one_run_is_one_correlation_id(desk):
+    contracts = [_from_before(desk, desk.contract_on(desk.car())) for _ in range(2)]
+
+    assert reserve_waiting(desk.factory) == {RESERVED: 2}
+
+    with desk.factory() as fresh:
+        ids = fresh.scalars(
+            select(OutboxMessage.correlation_id).where(
+                OutboxMessage.aggregate_id.in_(contracts), OutboxMessage.event_type == _VEHICLE_CHANGED
+            )
+        ).all()
+    assert (len(ids), len(set(ids))) == (2, 1)
 
 
 def test_the_script_writes_only_with_commit_and_names_no_contract(desk, monkeypatch, capsys):
