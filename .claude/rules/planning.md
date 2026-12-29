@@ -21,9 +21,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   core · platform · worktime · planning · integration · vehicle · contact · valuation · inventory/parts ·
   sales/aftersales · finance · reporting/compliance. Sales, Aftersales and Stock all book people,
   workplaces and cars; a planner inside one of the peers could not be called by the other, and
-  `platform` is already the largest package. **`planning` calls `platform` only** — never
-  `integration` (publishing to a connected calendar, if ever wanted, is `integration` consuming
-  planning's events). `test_context_dependency_direction.py` enforces both directions.
+  `platform` is already the largest package. **`planning` calls `platform`, and `worktime.public`
+  only outside a request** (consumer and reconciliation: `planning-hours.md`) — never `integration` (publishing to a
+  connected calendar, if ever wanted, is `integration` consuming planning's events). `test_context_dependency_direction.py` enforces both directions.
 - **Built (KAN-808 PR-1a; ADR-221):** the S7 lists (workplace types, technician types with rank and
   counted-time factor, qualifications — «mandatory» stored only) and the resources: a person (a user
   who works in the Betrieb, one per user per Betrieb, at one location; Anto 2026-11-25) or a workplace

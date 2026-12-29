@@ -18,12 +18,13 @@ rank:
     finance · reporting and compliance (on top, consuming events only)
 
 `worktime` (KAN-1872, ADR-522) sits directly above `platform` and calls it
-only; planning reads what it needs of it from its own copy, fed by facts.
+only; planning judges bookings from its own copy of it, fed by facts.
 
 `planning` (KAN-804, amending ADR-131) sits directly above `worktime`: Sales,
 Aftersales and Stock all book people, workplaces and cars, and a planner
 inside one of the peers could not be called by the other. It calls
-`platform` only.
+`platform`, and of `worktime` only the fact's name (its consumer) and one read
+(its reconciliation), never in a request.
 
 `contact` sits above `vehicle`: `VehicleParty` is contact-owned data about a
 vehicle, and vehicle master data serves every context above it (ADR-131 gives

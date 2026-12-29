@@ -15,9 +15,10 @@ side: worktime.md. -->
 
 - **Working hours are worktime's (ADR-522 (3); KAN-1872).** Planning keeps a copy, `planning_person_hours`: one row
   per user and Betrieb, planner person or not, holding the `patterns` of `worktime.pattern.changed` as stated and the
-  owner's version. Its only writer is the consumer `planning.person_hours_on_pattern_changed`: an older version changes
-  nothing, the same one is written again (a restatement repairs). No request calls worktime (rule 11); the one read
-  through `worktime.public`, `pattern_states`, is the reconciliation's.
+  owner's version. Its only writer is the consumer `planning.person_hours_on_pattern_changed` (migration
+  `7e3d5f08a1b9` filled it once): an older version changes nothing, the same one is written again (a restatement
+  repairs). No request calls worktime (rule 11); the one read through `worktime.public`, `pattern_states`, is the
+  reconciliation's.
 - **Reading the copy (`services/person_hours.py`):** no pattern in force = unknown, quiet; in force without that day =
   off, warned. `ResourceRead.workingHours` is the week running today; `workingHoursValidFrom` null says unknown, so an
   empty list alone never does. A new pattern judges no booking already made.

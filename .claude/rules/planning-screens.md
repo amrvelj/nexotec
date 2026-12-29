@@ -20,8 +20,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
   from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate
   (a confirm that says its bookings are marked) and reactivate; `personActsHere: false` marked «Arbeitet nicht mehr
-  hier»; the working week a PUT with If-Match. Every versioned write sends If-Match; a refusal shows through
-  `apiRefusalText`, a stale 409 with «Neu laden». The booking UI is the planner page (below).
+  hier»; the working week read-only for everybody (worktime's: `planning-hours.md`). Every versioned write sends
+  If-Match; a refusal shows through `apiRefusalText`, a stale 409 with «Neu laden». The booking UI is the planner page (below).
 - **Built (KAN-809; ADR-231): the planner page** `/planner` (`modules/planning`, sidebar «Planer» with
   `aftersales`), PL1: one Europe/Zurich day of one location (both in the URL), a row per person and per
   workplace in the kit's `ResourceDayGrid`, off-duty hatched, «neu einplanen» in words. API
