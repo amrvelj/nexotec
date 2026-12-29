@@ -70,6 +70,8 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     # write that voids that row; neither answers anything.
     "lock_for_replacement",
     "void_assignment",
+    # KAN-1379: whether a loaded row ever covered a day.
+    "was_valid",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,
     # it reads no row at all.
     "swiss_today",

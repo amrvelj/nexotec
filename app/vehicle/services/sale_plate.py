@@ -10,7 +10,8 @@ agreed to move the plate from, at the versions they saw.
 so that assignment was never true: it is voided (its last day before its first), not ended as a plate
 the car gave back. The wrong plate is then free the same day, and the car carries one plate, not two
 until midnight. What is taken back is only the assignment this contract recorded (`vehicle_sale_plate`
-remembers it), and only while it is still open: somebody who ended it in Vehicles knew better.
+remembers it), and only while it is still open: somebody who ended it in Vehicles knew better. A plate
+somebody entered in Vehicles is never taken back, also when the contract states the same one.
 
 The latest statement wins. A lower or equal revision changes nothing, so a redelivery and a late
 older fact are the same no-op, and a skipped fact loses nothing.
@@ -20,7 +21,9 @@ and the alarm brings the plate to a person (rule 10). That is so when the plate 
 after the user agreed to the move.
 
 `record_plate_on_invoice_requested` (`plate_handover.py`) keeps serving the facts published before
-KAN-1379, which carried the plate; `remember_first_plate` is its half here.
+KAN-1379, which carried the plate; `remember_first_plate` is its half here. Such a contract's first
+numbered statement already replaces one: `invoiceRequestedAt` tells its assignment from an entry made
+in Vehicles, which was there before the request (`_replaced_assignment`).
 """
 
 from __future__ import annotations
@@ -77,6 +80,7 @@ class SalePlateFact:
     move_from: Sequence[PlateVersionRef]
     actor_id: uuid.UUID | None
     occurred_at: dt.datetime
+    invoice_requested_at: dt.datetime | None
 
 
 def remember_first_plate(
@@ -121,6 +125,8 @@ def _locked_row(
         .with_for_update()
         .execution_options(populate_existing=True)
     ).one()
+    if contract_number is not None and row.contract_number != contract_number:
+        row.contract_number, row.contract_number_refreshed_at = contract_number, occurred_at
     return row, created is not None
 
 
@@ -147,6 +153,11 @@ def apply_sale_plate(db: Session, fact: SalePlateFact) -> None:
         # Merged away while this waited for the locks: the next attempt names the survivor.
         raise ConflictError("The vehicle record was merged meanwhile.", details={"reason": "vehicle_merged"})
 
+    if replaced is not None and stated is not None and _says(replaced, stated):
+        # Stated again as it stands: nothing was typed wrong.
+        row.plate_id, row.revision, row.updated_at = replaced.id, fact.revision, utcnow()
+        db.flush()
+        return
     if replaced is not None and replaced.valid_to is None:
         void_assignment(
             db, replaced, actor_id=fact.actor_id, tenant_id=fact.tenant_id,
@@ -180,16 +191,27 @@ def apply_sale_plate(db: Session, fact: SalePlateFact) -> None:
 def _replaced_assignment(
     db: Session, fact: SalePlateFact, *, row: VehicleSalePlate, first_seen: bool, vehicle_id: uuid.UUID
 ) -> VehiclePlate | None:
-    """The assignment this contract recorded before. A contract Vehicle never saw was invoiced before
-    KAN-1379: its assignment is the one of this Betrieb with that plate on that car from that day."""
+    """The assignment this contract recorded before.
+
+    A contract invoiced before KAN-1379 has no row here, and its first numbered statement replaces the
+    plate its invoice request carried: the assignment of this Betrieb with that plate on that car from
+    that day, recorded since the request. An older one was entered in Vehicles, and the request found it
+    there. When a later statement is the first to arrive, the ones before it recorded nothing."""
 
     if row.plate_id is not None:
         return assignments_named(db, group_id=fact.group_id, plate_ids=[row.plate_id])[0]
-    if not first_seen or fact.replaces is None:
+    if not first_seen or fact.revision != 1 or fact.replaces is None or fact.invoice_requested_at is None:
         return None
     return sale_assignment_from(
         db, group_id=fact.group_id, recording_tenant_id=fact.tenant_id, vehicle_id=vehicle_id,
         plate=fact.replaces.plate, canton=fact.replaces.canton, valid_from=fact.replaces.valid_from,
+        recorded_since=fact.invoice_requested_at,
+    )
+
+
+def _says(assignment: VehiclePlate, stated: StatedPlate) -> bool:
+    return assignment.valid_to is None and (assignment.plate, assignment.canton, assignment.valid_from) == (
+        stated.plate, stated.canton, stated.valid_from
     )
 
 
@@ -208,7 +230,7 @@ def apply_sale_plate_message(db: Session, message: OutboxMessage) -> None:
     if message.tenant_id is None:
         raise ValueError(f"{EVENT_TYPE} message {message.id} has no tenant_id.")
     payload = message.payload or {}
-    recorded_by = payload.get("recordedBy")
+    recorded_by, invoiced = payload.get("recordedBy"), payload.get("invoiceRequestedAt")
     apply_sale_plate(
         db,
         SalePlateFact(
@@ -225,5 +247,6 @@ def apply_sale_plate_message(db: Session, message: OutboxMessage) -> None:
             ],
             actor_id=uuid.UUID(recorded_by) if recorded_by else None,
             occurred_at=message.occurred_at,
+            invoice_requested_at=dt.datetime.fromisoformat(invoiced) if invoiced else None,
         ),
     )

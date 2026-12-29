@@ -109,8 +109,10 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   recorded from `sales.contract.plate_recorded` (`services/sale_plate.py`, KAN-1379): the contract's latest
   statement (`revision`) wins; the assignment it replaces was never true and is voided (`valid_to` the day
   before `valid_from`: «berichtigt, war nie gültig»), only while open and only the contract's own
-  (`vehicle_sale_plate`). A refusal is raised: retried, then dead-lettered. `vehicle.plate_on_invoice_requested`
-  serves the older facts. The incumbent-DMS import (FR-V-08) is not built.
+  (`vehicle_sale_plate`; for a contract invoiced earlier, the one recorded since its invoice request), never
+  an entry made in Vehicles. Every read of `vehicle_plate` leaves voided rows out (`WAS_VALID`, `was_valid`),
+  but the car's own history. A refusal is raised: retried, then dead-lettered.
+  `vehicle.plate_on_invoice_requested` serves the older facts. The incumbent-DMS import (FR-V-08) is not built.
 - `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
 - Audit rows of a plate write carry the plate, validity and plate group (KAN-1169); its facts
   `vehicle.vehicle_plate.recorded` / `.ended` carry car and validity, **never the plate value**. Every write

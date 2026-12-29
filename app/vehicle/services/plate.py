@@ -121,9 +121,19 @@ def _try_normalise(*, canton: str, plate: str) -> tuple[str, str] | None:
         return None
 
 
+def was_valid(row: VehiclePlate) -> bool:
+    """False for a voided assignment (`void_assignment`): it was never true and covers no day. Every reader
+    of the register leaves those out; `WAS_VALID` is the same in SQL."""
+
+    return row.valid_to is None or row.valid_to >= row.valid_from
+
+
+WAS_VALID = or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= VehiclePlate.valid_from)
+
+
 def overlaps(row: VehiclePlate, *, valid_from: dt.date, valid_to: dt.date | None) -> bool:
-    if row.valid_to is not None and row.valid_to < row.valid_from:
-        return False  # voided (KAN-1379): it covers no day
+    if not was_valid(row):
+        return False
     starts_before_new_ends = valid_to is None or row.valid_from <= valid_to
     ends_after_new_starts = row.valid_to is None or row.valid_to >= valid_from
     return starts_before_new_ends and ends_after_new_starts
@@ -557,9 +567,11 @@ def sale_assignment_from(
     plate: str,
     canton: str,
     valid_from: dt.date,
+    recorded_since: dt.datetime,
 ) -> VehiclePlate | None:
     """The assignment of a known car a sale of this Betrieb recorded before contracts remembered theirs
-    (KAN-1379): this plate, from this day; None when there is none, or when it was voided."""
+    (KAN-1379): this plate, from this day, recorded at `recorded_since` or later; None when there is
+    none, or when it was voided."""
 
     rows = db.scalars(
         select(VehiclePlate)
@@ -571,10 +583,13 @@ def sale_assignment_from(
             VehiclePlate.valid_from == valid_from,
             VehiclePlate.recording_tenant_id == recording_tenant_id,
             VehiclePlate.source == PlateSource.REGISTER,
+            VehiclePlate.created_at >= recorded_since,
+            WAS_VALID,
         )
         .order_by(VehiclePlate.id.desc())
-    ).all()
-    return next((row for row in rows if row.valid_to is None or row.valid_to >= row.valid_from), None)
+        .limit(1)
+    )
+    return rows.one_or_none()
 
 
 def locked_assignment(db: Session, plate_id: uuid.UUID) -> VehiclePlate | None:
@@ -657,7 +672,7 @@ def resolve_plate(
         VehiclePlate.group_id == group_id,
         VehiclePlate.plate == plate,
         VehiclePlate.canton == canton,
-        or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= VehiclePlate.valid_from),
+        WAS_VALID,
     )
     if not include_historical:
         stmt = stmt.where(
@@ -679,7 +694,7 @@ def list_plates_for_vehicle(db: Session, *, vehicle_id: uuid.UUID, group_id: uui
         db.scalars(
             select(VehiclePlate)
             .where(VehiclePlate.vehicle_id == vehicle_id, VehiclePlate.group_id == group_id)
-            .order_by(VehiclePlate.valid_from.desc())
+            .order_by(VehiclePlate.valid_from.desc(), VehiclePlate.id.desc())
         ).all()
     )
 
@@ -770,6 +785,7 @@ def next_plate_change_of(vehicle_id: Any, *, group_id: Any, today: dt.date) -> C
             VehiclePlate.group_id == group_id,
             VehiclePlate.vehicle_id == vehicle_id,
             or_(ahead, VehiclePlate.valid_to >= today),
+            WAS_VALID,
         )
         .correlate_except(VehiclePlate)
         .scalar_subquery()

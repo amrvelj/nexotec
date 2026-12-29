@@ -64,7 +64,9 @@ def _message(event_type: str, contract_id: uuid.UUID, payload: dict) -> OutboxMe
     )
 
 
-def _fact(contract_id, vehicle_id, revision, stated, *, replaces=None, move_from=(), actor=None) -> OutboxMessage:
+def _fact(
+    contract_id, vehicle_id, revision, stated, *, replaces=None, move_from=(), actor=None, invoiced=None
+) -> OutboxMessage:
     return _message(
         "sales.contract.plate_recorded",
         contract_id,
@@ -73,6 +75,7 @@ def _fact(contract_id, vehicle_id, revision, stated, *, replaces=None, move_from
             "vehicleId": str(vehicle_id), "revision": revision, **stated, "replaces": replaces,
             "moveFrom": [{"plateId": str(ref.plate_id), "version": ref.version} for ref in move_from],
             "recordedBy": str(actor) if actor else None,
+            "invoiceRequestedAt": invoiced.isoformat() if invoiced else None,
         },
     )
 
@@ -274,32 +277,87 @@ def test_a_pending_old_invoice_request_records_its_plate_and_can_be_corrected(db
     car, contract = _car(db_session), uuid.uuid4()
     _apply(db_session, _old_invoice_requested(contract, car, WRONG, today))
     assert _current(db_session, car) == WRONG
-    assert db_session.scalars(select(VehicleSalePlate.revision)).one() == 0
+    remembered = db_session.scalars(select(VehicleSalePlate)).one()
+    assert (remembered.revision, remembered.contract_number) == (0, None)
 
-    _apply(db_session, _fact(contract, car, 2, _plate(RIGHT, today), replaces=_plate(WRONG, today)))
+    _apply(db_session, _fact(contract, car, 1, _plate(RIGHT, today), replaces=_plate(WRONG, today)))
 
     assert _history(db_session, car) == [(WRONG, today, today - A_DAY), (RIGHT, today, None)]
+    assert db_session.scalars(select(VehicleSalePlate.contract_number)).one() == "C-001379"
 
 
 def test_an_old_invoice_request_that_arrives_after_the_correction_changes_nothing(db_session, today):
     car, contract = _car(db_session), uuid.uuid4()
-    _apply(db_session, _fact(contract, car, 2, _plate(RIGHT, today), replaces=_plate(WRONG, today)))
+    _apply(db_session, _fact(contract, car, 1, _plate(RIGHT, today), replaces=_plate(WRONG, today)))
 
     _apply(db_session, _old_invoice_requested(contract, car, WRONG, today))
 
     assert _history(db_session, car) == [(RIGHT, today, None)]
 
 
-def test_a_plate_recorded_before_contracts_were_remembered_is_found_by_car_plate_and_day(db_session, today):
-    car, contract = _car(db_session), uuid.uuid4()
-    sold = today - 40 * A_DAY
-    seed_plate(
-        db_session, vehicle_id=car, group_id=GROUP, plate=WRONG, valid_from=sold, recording_tenant_id=TENANT
+@pytest.mark.parametrize(("requested", "voided"), [(-A_DAY, True), (A_DAY, False)], ids=["the-sale's", "older"])
+def test_a_plate_recorded_before_contracts_were_remembered(db_session, today, requested, voided):
+    """The invoice request recorded it, unless it was there before: then somebody had entered it in
+    Vehicles, and the request found it on the car."""
+
+    car, contract, sold = _car(db_session), uuid.uuid4(), today - 40 * A_DAY
+    row = seed_plate(db_session, vehicle_id=car, group_id=GROUP, plate=WRONG, valid_from=sold, recording_tenant_id=TENANT)
+    db_session.commit()
+
+    _apply(
+        db_session,
+        _fact(contract, car, 1, _plate(RIGHT, sold), replaces=_plate(WRONG, sold), invoiced=row.created_at + requested),
     )
 
-    _apply(db_session, _fact(contract, car, 2, _plate(RIGHT, sold), replaces=_plate(WRONG, sold)))
+    assert _history(db_session, car) == [(WRONG, sold, sold - A_DAY if voided else None), (RIGHT, sold, None)]
 
-    assert _history(db_session, car) == [(WRONG, sold, sold - A_DAY), (RIGHT, sold, None)]
+
+def test_an_entry_made_in_vehicles_stays_when_the_contracts_first_statement_never_arrived(db_session, today):
+    car, contract = _car(db_session), uuid.uuid4()
+    seed_plate(db_session, vehicle_id=car, group_id=GROUP, plate=WRONG, valid_from=today, recording_tenant_id=TENANT)
+    long_ago = dt.datetime.now(dt.UTC) - A_DAY
+
+    _apply(
+        db_session,
+        _fact(contract, car, 2, _plate(RIGHT, today), replaces=_plate(WRONG, today), invoiced=long_ago),
+    )
+
+    assert _history(db_session, car) == [(WRONG, today, None), (RIGHT, today, None)]
+
+
+def test_the_same_statement_again_leaves_the_assignment_alone(db_session, today):
+    car, contract = _car(db_session), uuid.uuid4()
+    _apply(db_session, _fact(contract, car, 1, _plate(RIGHT, today)))
+    _apply(db_session, _fact(contract, car, 2, _plate(RIGHT, today), replaces=_plate(RIGHT, today)))
+    assert _history(db_session, car) == [(RIGHT, today, None)]
+
+    _apply(db_session, _fact(contract, car, 3, NO_PLATE, replaces=_plate(RIGHT, today)))
+    assert _history(db_session, car) == [(RIGHT, today, today - A_DAY)]
+
+
+@pytest.mark.parametrize("first_day", [-5, 0, 5])
+def test_no_reader_of_the_register_finds_a_voided_assignment(db_session, today, first_day):
+    """Each way the register is read, but for the car's own history, which shows it as never valid."""
+
+    car, contract, day = _car(db_session), uuid.uuid4(), today + first_day * A_DAY
+    _apply(db_session, _fact(contract, car, 1, _plate(WRONG, day)))
+    _apply(db_session, _fact(contract, car, 2, NO_PLATE, replaces=_plate(WRONG, day)))
+    voided = db_session.scalars(select(VehiclePlate).where(VehiclePlate.vehicle_id == car)).one()
+
+    assert not plate_service.was_valid(voided)
+    for historical in (False, True):
+        found = resolve_plate(
+            db_session, plate=WRONG, canton="ZH", group_id=GROUP, include_historical=historical, as_of=day
+        )
+        assert found == []
+    assert _current(db_session, car) is None
+    of_the_list = [
+        of(VehicleMdm.id, group_id=GROUP, today=today)
+        for of in (plate_service.current_plate_of, plate_service.next_plate_change_of)
+    ]
+    assert tuple(db_session.execute(select(*of_the_list).where(VehicleMdm.id == car)).one()) == (None, None)
+    assert not plate_service.overlaps(voided, valid_from=day - A_DAY, valid_to=None)
+    assert plate_service.list_plates_for_vehicle(db_session, vehicle_id=car, group_id=GROUP) == [voided]
 
 
 # --- what Sales asks before it states a correction ----------------------------------
