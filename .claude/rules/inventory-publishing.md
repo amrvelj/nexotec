@@ -52,7 +52,8 @@ Split out of `inventory.md` (KAN-1264), which still holds the rest of Stock.
   listing's, then `Marke`/`Typ` when nothing names them and, on AutoScout24, `VehicleType` for a
   motorcycle (Anto, 2026-12-03, until MotoScout24); the adapter refuses the same
   listing again in the feed. A body code of the list the AS24 file has no word for (added at run time) leaves
-  `Aufbau` unmet, code `body_style_not_worded` (KAN-1665; `integration.public.marketplace_lacks_body_style_word`). The file carries `Zusatztitel`, `Bemerkungen` and
+  `Aufbau` unmet, code `body_style_not_worded`, and the feed refuses such a car published before (KAN-1665, ADR-530;
+  `listing_identity.body_style_not_worded`). The file carries `Zusatztitel`, `Bemerkungen` and
   `Zustandsbeschreibung`; `Händlerbemerkungen` never leaves. Its column order is final (§4.3):
   `Ausstattung` stays empty until KAN-925 PR-2, `Hauptbild`/`Zusatzbilder` until PR-3b.
 - **The Betrieb's website is stated, never transmitted** (KAN-225, ADR-174;

@@ -84,3 +84,46 @@ def test_a_body_typed_by_hand_goes_as_typed(db_session):
 
     check = _aufbau(db_session, item)
     assert (check.met, check.code) == (True, None)
+
+
+def test_a_car_published_before_its_body_became_an_unworded_code_is_refused_in_the_feed(db_session, monkeypatch):
+    """Published while its body was worded; the body then follows its configuration to a code AutoScout24
+    cannot word (`configuration.updated`). The feed would carry the raw code, so it is refused as for any
+    listing that cannot be mapped: nothing is sent, the row says why."""
+
+    from app.inventory.models.stock_item_publishing import TransmissionStatus
+    from app.inventory.services import marketplace_transmission
+    from app.inventory.services.publishing import get_or_create_publishing, publish
+    from tests.inventory.test_inventory_marketplace_transmission import (
+        FakeMarketplaceAdapter,
+        _make_connection,
+        _make_provider,
+        _register_fake,
+    )
+
+    _body_list(db_session, "sedan", "estate", "roadster")
+    item = _ready_car(db_session, "estate")
+    _make_connection(db_session, _make_provider(db_session), tenant_id=item.tenant_id)
+    publish(db_session, item=item, channel=_AS24, actor_id=uuid.uuid4())
+    item.body_style = "roadster"
+    db_session.commit()
+    adapter = FakeMarketplaceAdapter()
+    _register_fake(monkeypatch, adapter)
+
+    marketplace_transmission.assemble_and_transmit(db_session, tenant_id=item.tenant_id, channel=_AS24)
+
+    assert adapter.transmitted == []
+    row = get_or_create_publishing(db_session, item, _AS24)
+    assert row.transmission_status == TransmissionStatus.FAILED
+    assert row.last_transmission_error is not None and row.last_transmission_error.startswith("Aufbau:")
+
+
+def test_the_screen_knows_every_code_stock_names_a_condition_by():
+    """The banner says a coded condition in the UI language (`blockingConditionText.ts::BLOCKING_CODES`); a
+    code the server starts sending without its sentence there would read as the field's generic one."""
+
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    screen = (root / "frontend/apps/dms/src/modules/stock/components/stock-detail/blockingConditionText.ts").read_text()
+    assert f"'{BODY_STYLE_NOT_WORDED}'" in screen

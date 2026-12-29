@@ -17,7 +17,7 @@
     "other": "This is missing for the marketplace."
   },
   "blockingConditionByCode": {
-    "body_style_not_worded": "AutoScout24 has no word for this body style yet; Nexotec has to map it first."
+    "body_style_not_worded": "AutoScout24 does not recognise this body style yet; Nexotec has to map it first."
   },
   "channelsTitle": "Channels",
   "published": "Published",
