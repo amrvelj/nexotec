@@ -35,7 +35,9 @@ a line). Written by KAN-1872 (2026-12-28). -->
   balances are built.
 - **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
   Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every
-  Betrieb. A PUT replaces the whole record and every field is required, so none is reset by being left out; one that says what is stored writes nothing. The session guard names
+  Betrieb. A PUT replaces the whole record, so every field
+  of the record is required and none is reset by being left out (inside a day, `week` defaults to 1 and the second
+  interval to none); one that says what is stored writes nothing. The session guard names
   these modules and `api/patterns.py`, never the package: a router for presences or absences is work and must not pass
   there.
 - **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`). The week

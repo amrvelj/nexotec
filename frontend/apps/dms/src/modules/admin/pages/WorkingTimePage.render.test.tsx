@@ -215,6 +215,14 @@ describe('the fixed breaks', () => {
 describe('the pattern templates', () => {
   const grid = () => screen.findByRole('table', { name: t('workingTime.templates.title') })
 
+  it('offers nothing to change to whoever may not write', async () => {
+    install({ canWrite: false })
+    open('?list=templates')
+    const row = (await within(await grid()).findByText('Werkstatt Vollzeit')).closest('[role="row"]') as HTMLElement
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('workingTime.templates.add') })).not.toBeInTheDocument()
+  })
+
   it('opens from the switch and lists days, rhythm, hours a week, full time and stamping', async () => {
     const user = userEvent.setup()
     install()
