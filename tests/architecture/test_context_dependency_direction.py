@@ -133,6 +133,8 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-862: names every context's configuration reader for Vehicle's purge and for the fence
     # around a user who writes `record` configurations only; left daily_job_registry for it.
     "configuration_host_registry": _COMPOSITION_ROOT_RANK,
+    # KAN-1873 (ADR-522): hands planning's list of planned people to worktime, which sits below it.
+    "planned_people_registry": _COMPOSITION_ROOT_RANK,
 }
 
 # The upward imports that exist today, each with the ticket that removes it

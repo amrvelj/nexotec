@@ -4,8 +4,9 @@ calls platform only.
 
 For the contexts above: the name of the fact `worktime.pattern.changed`, and `pattern_states`, the
 read a nightly reconciliation compares its copy with. No request may call it: a request reads its own
-copy (rule 11). For the composition roots: the exporter, the ownership provider, and the nightly
-label refreshes with their ages for the worker's heartbeat.
+copy (rule 11). For the composition roots: the exporter, the ownership provider, the nightly
+label refreshes with their ages for the worker's heartbeat, and `register_planned_people`, through which
+planning says whom it plans (KAN-1873).
 """
 
 from app.worktime.ownership import WorktimeOwnershipProvider
@@ -18,6 +19,7 @@ from app.worktime.services.labels import (
 )
 from app.worktime.services.pattern_facts import PATTERN_CHANGED_EVENT
 from app.worktime.services.pattern_states import PatternState, pattern_states
+from app.worktime.services.viewers import register_planned_people
 
 __all__ = [
     "PATTERN_CHANGED_EVENT",
@@ -29,4 +31,5 @@ __all__ = [
     "pattern_states",
     "refresh_break_location_labels",
     "refresh_person_labels",
+    "register_planned_people",
 ]

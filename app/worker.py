@@ -67,6 +67,7 @@ from app.inventory.public import (
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
 from app.parts import public as parts_public
+from app.planned_people_registry import register_planned_people_reader
 from app.planning.public import oldest_location_label_age_seconds as oldest_planning_location_label_age_seconds
 from app.planning.public import (
     oldest_person_label_age_seconds,
@@ -253,6 +254,8 @@ def register_process_registries() -> None:
     register_setting_declarations()
     # KAN-963 (ADR-266): the checklist items owned above platform, for the checklist's daily job.
     register_checklist_contributions()
+    # KAN-1873: whom planning plans, for whatever tells of an absence.
+    register_planned_people_reader()
 
 
 def run(*, max_iterations: int | None = None) -> None:
