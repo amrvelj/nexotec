@@ -49,6 +49,9 @@ def capture_call_payload(
 
 
 def _cutoff_datetime(*, today: dt.date, retention_days: int) -> dt.datetime:
+    # UTC on purpose (KAN-1795): the cutoff is a whole number of days back from midnight UTC, against the
+    # call log's UTC timestamps. Nobody reads this day; the Swiss day would move a purge by an hour or two,
+    # which changes no retention period.
     cutoff_date = today - dt.timedelta(days=retention_days)
     return dt.datetime.combine(cutoff_date, dt.time.min, tzinfo=dt.UTC)
 

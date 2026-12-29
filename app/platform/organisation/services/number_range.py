@@ -24,8 +24,10 @@ platform admin, with a reason, audited.
 ADR-443 (KAN-1335): a module that numbered on its own before passes the
 last number its own counter handed out as `continue_after`. A range that has
 handed out nothing takes that sequence over — current value and freeze — and
-one an instance still running the old code numbered past catches up, so no
-number repeats during a rolling deploy.
+one that code from before KAN-1335 numbered past (after a rollback, or in a
+worker not yet deployed, which numbers stock items) catches up, so no number
+repeats. The web service never runs old and new side by side: Render stops
+its old instance before the new one starts (`render.yaml`, KAN-402).
 """
 
 import datetime as dt
@@ -530,8 +532,9 @@ def _continue(db: Session, row: NumberRange, *, after: int) -> bool:
 
     A range at `None` takes the sequence over: its current value becomes
     `after`, and it is frozen, since the Betrieb has issued numbers in it
-    (A-RULE-3). A range behind `after` was passed by an instance still running
-    the old code and catches up. The Betrieb's own pattern stays. Only one
+    (A-RULE-3). A range behind `after` was passed by the code from before
+    KAN-1335 (after a rollback, or in a worker not yet deployed) and catches
+    up. The Betrieb's own pattern stays. Only one
     that could never print — `{location_code}` for a document that knows no
     location (the screen took it until KAN-1335), or a counter too short for
     the next number — gives way to the seed: nothing was ever printed with it.

@@ -232,7 +232,7 @@
   },
   "workshopStatus": {
     "not_planned": "Nicht eingeplant",
-    "planned": "Geplant",
+    "planned": "Eingeplant",
     "car_here": "Fahrzeug ist da",
     "in_work": "In Arbeit",
     "work_done": "Arbeit erledigt",

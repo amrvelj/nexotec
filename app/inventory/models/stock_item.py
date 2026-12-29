@@ -146,8 +146,9 @@ class DeleteBlocker(str, enum.Enum):
 class StockNumberSequence(Base):
     """The counter Stock numbered with before KAN-1335, one row per tenant. It
     numbers nothing any more: a stock number comes from the Betrieb's
-    `stock_number` range in Platform, and this row is only kept in step for an
-    instance still running the old code (ADR-443, `services/stock_number.py`).
+    `stock_number` range in Platform, and this row is only kept in step so that
+    the code from before KAN-1335 numbers on correctly: after a rollback, or in
+    a worker not yet deployed (ADR-443, `services/stock_number.py`).
     """
 
     __tablename__ = "stock_number_sequence"
