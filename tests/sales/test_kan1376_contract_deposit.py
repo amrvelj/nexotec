@@ -299,8 +299,9 @@ def _confirmed_payload(db_session, contract_id) -> dict:
     ).one().payload
 
 
-def test_the_limit_and_the_day_are_judged_again_before_anything_is_reserved(client, db_session):
+def test_the_limit_and_the_day_are_judged_again_before_stock_is_asked(client, db_session):
     contract_id, headers = _pending(db_session)
+    held = db_session.get(SalesContract, contract_id).reservation_id
     for wrong, reason in (
         ({"deposit_amount": Decimal("38000.05"), "deposit_due_date": None}, "deposit_above_payable"),
         ({"deposit_amount": Decimal("100.00"), "deposit_due_date": dt.date(2020, 1, 1)}, "deposit_due_date_past"),
@@ -311,11 +312,11 @@ def test_the_limit_and_the_day_are_judged_again_before_anything_is_reserved(clie
 
     db_session.expire_all()
     contract = db_session.get(SalesContract, contract_id)
-    assert (contract.status, contract.reservation_id) == (ContractStatus.PENDING, None)
+    assert held is not None and (contract.status, contract.reservation_id) == (ContractStatus.PENDING, held)
     reserved = db_session.scalar(
         select(func.count()).where(OutboxMessage.event_type == "inventory.stock_item.reserved")
     )
-    assert reserved == 0
+    assert reserved == 1  # by the creation (KAN-1588)
 
 
 def test_both_figures_freeze_with_the_signature(client, db_session):

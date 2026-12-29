@@ -615,6 +615,8 @@ _READS = {
     # KAN-1129 (superseding ADR-085): a plate read is no longer audited, so these commit nothing —
     # SELECTs of the group's plate register (the hand-over check also names the other car).
     "app.vehicle.public.check_plate_handover",
+    "app.vehicle.public.normalise_kontrollschild",  # KAN-1379: a spelling, no session
+    "app.vehicle.public.sale_plate_applied",  # KAN-1379: an EXISTS for reconciliation, reads nothing itself
     "app.vehicle.public.check_order_plate",
     "app.vehicle.public.known_cars_by_plate",
     "app.vehicle.public.current_plates",

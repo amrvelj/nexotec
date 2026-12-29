@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Alert, Radio, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Radio, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError } from '../../../../api/client'
-import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
-import { formatDateOnly } from '../../../../shared/format'
+import { isStaleVersion } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
-import { CANTON_CODES, holdersOf, type PlateHolder } from '../../../vehicle'
+import { holdersOf, type PlateHolder } from '../../../vehicle'
+import { movesOf, PlateFields, PlateMoveQuestion, plateRefusalText, type TypedPlate } from './PlateFields'
+import { useRegistrationRead } from './useContractRegistration'
 
 /** What «Rechnung anfordern» sends (`POST /sales/contracts/{id}/request-invoice`):
- * nothing for «ohne Kontrollschild», else the plate with its canton and the
- * moves the user confirmed. */
+ * nothing for «ohne Kontrollschild» or the plate the registration has already, else the plate
+ * with its canton; and the moves the user confirmed. */
 export interface RequestInvoiceBody {
   plate?: string
   canton?: string
@@ -19,90 +19,87 @@ export interface RequestInvoiceBody {
 }
 
 type Choice = 'with' | 'without'
+const NO_PLATE: TypedPlate = { canton: '', number: '' }
 
 /**
- * KAN-523 — «Rechnung anfordern» with the plate the car leaves with (Anto,
- * 2026-11-01: the plate is entered in this step, which later becomes
- * «Rechnung generieren»). The user says which plate, or «ohne
- * Kontrollschild». When the plate is current on another car of the group the
- * API refuses and names that car; the dialog asks «move it to this car?»,
- * exactly as Vehicle 360's «Kontrollschild erfassen» does, and sends the
- * request again with the answer. No Wechselschild here: a sold car leaves
- * with its own plate.
+ * KAN-523 — «Rechnung anfordern» with the plate the car leaves with (Anto, 2026-11-01). KAN-1379
+ * (FR-S-16): the plate has one editor, «Einlösung». Typed there, it is shown here; empty there, this
+ * step asks as before and the answer is on that list afterwards; «Ohne Einlösung» has none. When the
+ * plate is current on another car of the group the API refuses and names that car; the dialog asks
+ * «move it to this car?», exactly as Vehicle 360's «Kontrollschild erfassen» does.
  */
 export function RequestInvoiceDialog({
+  contractId,
   opened,
   onClose,
   onRequest,
 }: {
+  contractId: string
   opened: boolean
   onClose: () => void
-  /** Sends the request; rejects with the API's refusal. */
-  onRequest: (body: RequestInvoiceBody | undefined) => Promise<void>
+  /** Sends the request; rejects with the API's refusal. `plate`: the one the car gets with it. */
+  onRequest: (body: RequestInvoiceBody | undefined, plate: string | undefined) => Promise<void>
 }) {
-  const { t, i18n } = useTranslation()
-  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const { t } = useTranslation()
+  const registration = useRegistrationRead(contractId, opened)
   const [choice, setChoice] = useState<Choice | null>(null)
-  const [canton, setCanton] = useState<string | null>(null)
-  const [plate, setPlate] = useState('')
+  const [typed, setTyped] = useState<TypedPlate>(NO_PLATE)
   const [holders, setHolders] = useState<PlateHolder[] | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const withPlate = choice === 'with'
+  const stored = registration.data?.points.find((point) => point.code === 'plates')?.plate ?? null
+  const unregistered = registration.data?.mode === 'none'
+  const asks = stored === null && !unregistered
+  const withPlate = asks && choice === 'with'
+  const number = typed.number.trim()
   // KAN-847: the submit is never held back; it says what is missing and sends nothing.
   const missing = useMissingFields({
-    choice: choice === null ? t('contractDetail.requestInvoice.missing.choice') : undefined,
-    canton: withPlate && !canton ? t('contractDetail.requestInvoice.missing.canton') : undefined,
-    plate: withPlate && plate.trim() === '' ? t('contractDetail.requestInvoice.missing.plate') : undefined,
+    choice: asks && choice === null ? t('contractDetail.requestInvoice.missing.choice') : undefined,
+    canton: withPlate && !typed.canton ? t('contractDetail.requestInvoice.missing.canton') : undefined,
+    number: withPlate && number === '' ? t('contractDetail.requestInvoice.missing.plate') : undefined,
   })
   const resetMissing = missing.reset
 
   useEffect(() => {
     if (!opened) return
     setChoice(null)
-    setCanton(null)
-    setPlate('')
+    setTyped(NO_PLATE)
     setHolders(null)
     setError(null)
     resetMissing()
   }, [opened, resetMissing])
 
   const confirming = holders !== null && holders.length > 0
+  const plate = stored ?? (withPlate ? `${typed.canton} ${number}`.trim() : undefined)
 
   const send = async () => {
     if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
-    const body: RequestInvoiceBody | undefined = withPlate
-      ? {
-          plate: plate.trim(),
-          canton: canton!,
-          ...(confirming ? { moveFrom: holders.map((h) => ({ plateId: h.plateId, version: h.version })) } : {}),
-        }
-      : undefined
+    const body: RequestInvoiceBody = {
+      ...(withPlate ? { plate: number, canton: typed.canton } : {}),
+      ...(confirming ? { moveFrom: movesOf(holders) } : {}),
+    }
     try {
-      await onRequest(body)
+      // A plate the car has already is no news.
+      await onRequest(Object.keys(body).length > 0 ? body : undefined, registration.data?.assignedPlate ? undefined : plate)
       onClose()
     } catch (err) {
       const found = holdersOf(err)
       if (found) setHolders(found)
-      else if (isStaleVersion(err)) {
+      else {
         // The other car's assignment, or the contract, changed meanwhile: ask
         // the register again on the next click rather than resend old versions.
-        setHolders(null)
-        setError(apiRefusalText(t, err, 'contractDetail.requestInvoice.error'))
-      } else if (err instanceof ApiError && err.details?.reason === 'plate_move_before_start') {
-        // The plate's validity is the contract's delivery date, which this
-        // dialog does not offer to change — say what the user can do here.
-        setError(t('contractDetail.requestInvoice.moveBeforeStart'))
-      } else setError(apiRefusalText(t, err, 'contractDetail.requestInvoice.error'))
+        if (isStaleVersion(err)) setHolders(null)
+        setError(plateRefusalText(t, err, 'contractDetail.requestInvoice.error'))
+      }
+      // The list may have got its plate, or lost its points, since it was read.
+      if (err instanceof ApiError && err.status === 409) void registration.refetch()
     } finally {
       setSubmitting(false)
     }
   }
-
-  const typed = `${canton ?? ''} ${plate.trim()}`.trim()
 
   return (
     <FormDialog
@@ -111,7 +108,7 @@ export function RequestInvoiceDialog({
       title={t('contractDetail.requestInvoice.title')}
       submitLabel={confirming ? t('contractDetail.requestInvoice.moveSubmit') : t('contractDetail.requestInvoice.submit')}
       cancelLabel={t('common.cancel')}
-      submitting={submitting}
+      submitting={submitting || registration.isLoading}
       onSubmit={send}
     >
       <Stack gap="sm">
@@ -120,66 +117,48 @@ export function RequestInvoiceDialog({
             {error}
           </Alert>
         )}
-        <Text size="sm">{t('contractDetail.requestInvoice.hint')}</Text>
-        <Radio.Group
-          value={choice}
-          onChange={(value) => {
-            setChoice(value as Choice)
-            setHolders(null)
-          }}
-          error={missing.error('choice')}
-        >
-          <Stack gap="xs">
-            <Radio value="with" label={t('contractDetail.requestInvoice.withPlate')} disabled={confirming} />
-            <Radio value="without" label={t('contractDetail.requestInvoice.withoutPlate')} disabled={confirming} />
-          </Stack>
-        </Radio.Group>
-        {withPlate && (
+        {registration.isError && <Text size="sm">{t('contractDetail.registration.loadFailed')}</Text>}
+        {stored !== null && (
+          <div data-testid="request-invoice-plate">
+            <Text size="sm" c="dimmed">
+              {t('contractDetail.registration.point.plates')}
+            </Text>
+            <Text fw={600}>{stored}</Text>
+            <Text size="sm">{t('contractDetail.requestInvoice.plateFromRegistration')}</Text>
+          </div>
+        )}
+        {unregistered && <Text size="sm">{t('contractDetail.requestInvoice.withoutRegistration')}</Text>}
+        {asks && !registration.isLoading && (
           <>
-            <Select
-              label={t('vehicleDetail.plates.canton')}
-              data={CANTON_CODES}
-              value={canton}
+            <Text size="sm">{t('contractDetail.requestInvoice.hint')}</Text>
+            <Radio.Group
+              value={choice}
               onChange={(value) => {
-                setCanton(value)
+                setChoice(value as Choice)
                 setHolders(null)
               }}
-              searchable
-              required
-              disabled={confirming}
-              error={missing.error('canton')}
-            />
-            <TextInput
-              label={t('vehicleDetail.plates.number')}
-              placeholder="123456"
-              value={plate}
-              onChange={(e) => {
-                setPlate(e.currentTarget.value)
-                setHolders(null)
-              }}
-              required
-              disabled={confirming}
-              error={missing.error('plate')}
-            />
+              error={missing.error('choice')}
+            >
+              <Stack gap="xs">
+                <Radio value="with" label={t('contractDetail.requestInvoice.withPlate')} disabled={confirming} />
+                <Radio value="without" label={t('contractDetail.requestInvoice.withoutPlate')} disabled={confirming} />
+              </Stack>
+            </Radio.Group>
+            {withPlate && (
+              <PlateFields
+                value={typed}
+                onChange={(next) => {
+                  setTyped(next)
+                  setHolders(null)
+                }}
+                required
+                disabled={confirming}
+                errors={{ canton: missing.error('canton'), number: missing.error('number') }}
+              />
+            )}
           </>
         )}
-        {confirming && (
-          <Alert color="yellow" role="status" title={t('vehicleDetail.plates.onOtherVehicleTitle')}>
-            <Stack gap="xs">
-              {holders.map((holder) => (
-                <Text size="sm" key={holder.plateId}>
-                  {t('vehicleDetail.plates.onOtherVehicle', {
-                    plate: typed,
-                    vehicle: holder.vehicleNumber ?? '',
-                    vin: holder.vin ?? '',
-                    since: formatDateOnly(holder.validFrom, locale),
-                  })}
-                </Text>
-              ))}
-              <Text size="sm">{t('vehicleDetail.plates.moveQuestion')}</Text>
-            </Stack>
-          </Alert>
-        )}
+        {confirming && <PlateMoveQuestion plate={plate ?? ''} holders={holders} />}
       </Stack>
     </FormDialog>
   )

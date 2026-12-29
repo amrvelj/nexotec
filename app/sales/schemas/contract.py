@@ -215,7 +215,9 @@ class ContractInvoiceRequest(CamelModel):
     """KAN-523 — «Rechnung anfordern» with the plate the car leaves with
     (Anto, 2026-11-01: entered in this step). `plate` and `canton` together,
     or neither («ohne Kontrollschild»). The body is optional: a request
-    without one hands the car over without a plate, as before.
+    without one types no plate. A plate the registration has already
+    (KAN-1379) is used without being sent; another one is 409
+    `invoice_plate_already_set`.
 
     When the plate is current on another car of the dealer group the request
     is refused (409 `plate_current_on_other_vehicle`, the cars in
@@ -230,8 +232,6 @@ class ContractInvoiceRequest(CamelModel):
     def _plate_and_canton_together(self) -> "ContractInvoiceRequest":
         if (self.plate is None) != (self.canton is None):
             raise ValueError("plate and canton are given together, or neither")
-        if self.plate is None and self.move_from:
-            raise ValueError("moveFrom answers about a plate; none is given")
         return self
 
 

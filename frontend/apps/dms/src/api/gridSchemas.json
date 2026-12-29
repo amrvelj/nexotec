@@ -1895,6 +1895,10 @@
             "value": "publishing"
           },
           {
+            "labelKey": "staffChanges.area.valuations",
+            "value": "valuations"
+          },
+          {
             "labelKey": "staffChanges.area.ai_prompts",
             "value": "ai_prompts"
           },

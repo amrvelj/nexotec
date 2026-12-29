@@ -21,7 +21,7 @@ from sqlalchemy import select
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.i18n import format_date_ch
 from app.core.outbox_model import OutboxMessage
-from app.inventory.models.stock_item import ReservationState, StockItem
+from app.inventory.models.stock_item import StockItem
 from app.platform.documents.models.standard_text import StandardText
 from app.platform.public import StandardTextAppliesTo, StandardTextSlot
 from app.sales.models.contract import ContractStatus, SalesContract
@@ -249,9 +249,9 @@ def test_a_footer_that_cannot_be_filled_holds_the_signing_but_not_the_contract(d
     assert refused.value.details["reason"] == "standard_text_placeholder_unresolved"
     db_session.expire_all()
     assert db_session.get(SalesContract, contract.id).status == ContractStatus.PENDING
-    # Refused before the car was reserved, not after and undone.
-    assert db_session.get(StockItem, item.id).reservation_state == ReservationState.NONE
-    assert not db_session.scalars(
+    # The car stays the contract's, reserved once, at its creation (KAN-1588).
+    assert db_session.get(StockItem, item.id).reserved_by_contract_id == contract.id
+    [_] = db_session.scalars(
         select(OutboxMessage).where(
             OutboxMessage.aggregate_id == item.id, OutboxMessage.event_type == "inventory.stock_item.reserved"
         )
@@ -290,7 +290,7 @@ def test_a_legal_text_the_betrieb_lacks_holds_the_signing_but_not_the_contract(d
     assert refused.value.details == {"reason": "contract_text_missing", "slot": slot.value}
     db_session.expire_all()
     assert db_session.get(SalesContract, contract.id).status == ContractStatus.PENDING
-    assert db_session.get(StockItem, item.id).reservation_state == ReservationState.NONE
+    assert db_session.get(StockItem, item.id).reserved_by_contract_id == contract.id
 
     for row in db_session.scalars(select(StandardText).where(StandardText.slot == slot)):
         row.active = True

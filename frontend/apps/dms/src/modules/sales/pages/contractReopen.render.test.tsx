@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_GATED_CAPABILITIES, ALL_READABLE_MODULES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
 import { ContractDetailContent } from './ContractDetailPage'
 import { SalesListPage } from './SalesListPage'
@@ -58,6 +58,7 @@ const session = (writableCapabilities: string[]): FakeRoute => ({
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements: ['sales'],
+    readableModules: ALL_READABLE_MODULES,
     writableCapabilities,
   }),
 })
@@ -142,6 +143,45 @@ describe('a cancelled contract — «Wieder öffnen» in its overflow (KAN-928)'
     await user.click(screen.getByRole('menuitem', { name: new RegExp(reopen()) }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.reasons.offer_already_contracted'))
+  })
+
+  it('says when another contract has the car meanwhile, and names it (KAN-1588)', async () => {
+    const user = userEvent.setup()
+    detail({}, [
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/reopen$/,
+        handler: () => ({ __status: 409, body: { error: { code: 'conflict', message: 'x', details: { reason: 'vehicle_reserved', reservedByContractId: 'k7', reservedByContractNumber: 'V-000007' } } } }),
+      },
+    ])
+    renderDetail()
+
+    await openOverflow(user)
+    await user.click(screen.getByRole('menuitem', { name: new RegExp(reopen()) }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(i18n.t('contractDetail.errors.reopenReserved', { contractNumber: 'V-000007' }))
+    expect(within(alert).getByRole('link', { name: 'V-000007' })).toHaveAttribute('href', '/sales/contracts/k7')
+  })
+
+  it('says when the car was deleted in stock meanwhile (KAN-1588)', async () => {
+    const user = userEvent.setup()
+    detail({}, [
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/reopen$/,
+        handler: () => ({
+          __status: 409,
+          body: { error: { code: 'conflict', message: 'x', details: { reason: 'vehicle_removed_from_stock', stockItemId: 's1' } } },
+        }),
+      },
+    ])
+    renderDetail()
+
+    await openOverflow(user)
+    await user.click(screen.getByRole('menuitem', { name: new RegExp(reopen()) }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('contractDetail.errors.reopenCarDeleted'))
   })
 
   it('is not offered on a pending contract', async () => {

@@ -56,11 +56,12 @@ Last verified against main@e3ef324 (2026-12-21). -->
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
 - **«Fahrzeug nicht mehr im Lager»** (Anto, 2026-12-11; KAN-926, ADR-461): on `inventory.stock_item.deleted`,
   `sales.stock_item_deleted` stamps `vehicle_removed_from_stock_at` on every draft and open offer and pending contract on the
-  car (audit row, deal row, **no version bump**; a contract from a stamped offer takes it). A column of its own, not a vehicle-changed
+  car (audit row, deal row, **no version bump**). A column of its own, not a vehicle-changed
   field: nothing to refresh from or ignore, only another car clears it. The screens show it instead of «geändert», and the
   stock number is no link. A flagged contract's confirmation is 409 `vehicle_removed_from_stock` before its valuation is
-  consumed (Stock's reservation refuses it too). A reopened deal asks `inventory.public.stock_item_deleted_at`; a copied
-  offer starts without the car. Sending a stamped offer is not refused.
+  consumed (Stock's reservation refuses it too). A reopened offer asks `inventory.public.stock_item_deleted_at`; a copied
+  one starts without the car. Sending a stamped offer is not refused. A contract holds its car (KAN-1588): none is made from a
+  stamped offer or reopened on a deleted car (the same 409), and only one from before the rule can carry the stamp.
 - **What the car cost** (KAN-1067, ADR-434): Stock states `inventory.stock_item.cost_changed` with every booked
   `landed_cost` (`ledger.record_cost`), the car and no amount (ADR-029). On it, on `purchased` and on `storno`, Sales
   re-reads the cost through `inventory.public` for the deals that follow it (`sales-pricing.md`).
@@ -91,7 +92,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   storno keeps the hold. The identity PATCH and the detail read count it plus unapplied `vin_assigned`
   facts (outbox first), on the record and every record merged into it (KAN-706). Inventory reports a stock
   item naming a merged record an hour after the merge. Reconciliation reports a differing row, a held item missing, dangling references.
-- **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId`, `contractNumber` and (KAN-928) `reopenCount` (`services/contract_events.py::contract_envelope`), `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
+- **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId`, `contractNumber` and (KAN-928) `reopenCount` (`services/contract_events.py::contract_envelope`), `created`, `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
 - **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
   consumer when it creates the pipeline item, read through `valuation.public` in the same
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production

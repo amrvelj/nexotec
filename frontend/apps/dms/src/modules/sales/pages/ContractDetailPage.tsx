@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Anchor, Group, Stack, Text, Title } from '@mantine/core'
@@ -29,6 +29,7 @@ import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { TradeInArrival, showsTradeInArrival } from '../components/contract-detail/TradeInArrival'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
+import { RegistrationDone } from '../components/contract-detail/RegistrationDone'
 import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
 import { contractTermsBlocked, isContractTextRefusal, useContractTerms } from '../components/contract-detail/useContractTerms'
 import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
@@ -55,6 +56,7 @@ import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '
 import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import type { SalesContractRead, ValuationRead } from '../../../api/types'
 import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
+import { ReservedCarRefusal } from '../../../shared/ReservedCarRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
@@ -103,7 +105,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // renews its kind's key.
   const confirmKey = useIdempotencyKey()
   const cancelKey = useIdempotencyKey()
-  const [editError, setEditError] = useState<string | null>(null)
+  const [editError, setEditError] = useState<ReactNode>(null)
   // KAN-288 — a typed price still waiting out its debounce, or a save on its
   // way to the server. Confirming meanwhile would sign the previous figure
   // and drop the typed one (the edit section unmounts on confirm), so the
@@ -190,7 +192,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // A refused edit is said in the user's language, keyed off the 409's
   // shape (never the backend's English message), and the page refetches so
   // it shows what the contract now is — confirmed in another tab, say.
-  const editRefusalMessage = (err: unknown): string => {
+  const editRefusalMessage = (err: unknown): ReactNode => {
     const noAnswer = noAnswerText(t, err)
     if (noAnswer) return noAnswer
     if (err instanceof ApiError && err.status === 409) {
@@ -198,6 +200,16 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       if (details.currentVersion != null) return t('contractDetail.errors.editRefused.staleVersion')
       if (details.reason === 'contract_not_pending') return t('apiRefusal.reasons.contract_not_pending')
       if (details.reason === 'contract_priced_without_inputs') return t('apiRefusal.reasons.contract_priced_without_inputs')
+      // KAN-1588: the car picked for this contract is another contract's, sold or deleted.
+      if (['vehicle_reserved', 'vehicle_left_stock', 'vehicle_removed_from_stock'].includes(String(details.reason))) {
+        return (
+          <ReservedCarRefusal
+            error={err}
+            fallbackKey="contractDetail.errors.editRefused.generic"
+            reservedKey="contractDetail.errors.editRefused.vehicleReserved"
+          />
+        )
+      }
     }
     if (err instanceof ApiError && err.details?.reason === 'contract_text_unknown') {
       return t('apiRefusal.reasons.contract_text_unknown')
@@ -301,7 +313,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [invoiceDialogOpen, setInvoiceDialogOpen] = useState(false)
   const [invoiceNotice, setInvoiceNotice] = useState<string | null>(null)
   const requestInvoiceKey = useIdempotencyKey()
-  const requestInvoice = async (body: RequestInvoiceBody | undefined) => {
+  const requestInvoice = async (body: RequestInvoiceBody | undefined, plate: string | undefined) => {
     const contract = contractQuery.data
     if (!contract) return
     const path = `/sales/contracts/${id}/request-invoice`
@@ -311,11 +323,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     })
     requestInvoiceKey.renew()
     queryClient.setQueryData(['sales-contract', id], updated)
-    setInvoiceNotice(
-      body?.plate
-        ? t('contractDetail.requestInvoice.requestedWithPlate', { plate: `${body.canton ?? ''} ${body.plate}`.trim() })
-        : t('contractDetail.requestInvoice.requested'),
-    )
+    // KAN-1379: the plate is on the registration's list now, and on the car from today.
+    void queryClient.invalidateQueries({ queryKey: ['sales-contract-registration', id] })
+    setInvoiceNotice(plate ? t('contractDetail.requestInvoice.requestedWithPlate', { plate }) : t('contractDetail.requestInvoice.requested'))
   }
 
   const confirm = async (body?: ConfirmContractBody) => {
@@ -659,6 +669,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           {t('contractDetail.openOffer', { offerNumber: contract.offerNumber ?? '' }).trim()}
         </Anchor>
       )}
+      {/* KAN-1379 (FR-S-32): a cancelled sale takes nothing back at the Strassenverkehrsamt. */}
+      {contract.status === 'cancelled' && contract.signedAt && <RegistrationDone contractId={id} />}
       {/* KAN-1566 (FR-S-33): «Eintausch ist da», noted with one click on a signed contract. */}
       {showsTradeInArrival(contract) && (
         <TradeInArrival
@@ -767,7 +779,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
       {/* Keyed: another contract's dialog starts without this one's reason. */}
       <CancelContractDialog key={id} contract={contract} opened={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} onCancelContract={cancel} />
-      <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
+      <RequestInvoiceDialog contractId={id} opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>
   )
 }

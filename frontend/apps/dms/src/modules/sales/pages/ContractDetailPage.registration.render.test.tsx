@@ -244,8 +244,8 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     await user.click(plates.getByRole('radio', { name: 'Eigene des Käufers' }))
     await user.click(await plates.findByLabelText('Fahrzeugausweis des bisherigen Fahrzeugs erhalten'))
     await waitFor(() => expect(puts(fake)).toEqual([
-      ['plates', '0', { state: 'open', plateKind: 'own', previousDocumentReceived: false }],
-      ['plates', '1', { state: 'open', plateKind: 'own', previousDocumentReceived: true }],
+      ['plates', '0', { state: 'open', plateKind: 'own', previousDocumentReceived: false, plate: null, canton: null }],
+      ['plates', '1', { state: 'open', plateKind: 'own', previousDocumentReceived: true, plate: null, canton: null }],
     ]))
   })
 
@@ -382,9 +382,9 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     expect(puts(fake)).toEqual([
       ['papers_in', '0', { state: 'done' }],
       ['papers_in', '1', { state: 'open' }],
-      ['plates', '0', { state: 'open', plateKind: 'own', previousDocumentReceived: false }],
-      ['plates', '1', { state: 'open', plateKind: 'own', previousDocumentReceived: true }],
-      ['plates', '2', { state: 'done', plateKind: 'own', previousDocumentReceived: true }],
+      ['plates', '0', { state: 'open', plateKind: 'own', previousDocumentReceived: false, plate: null, canton: null }],
+      ['plates', '1', { state: 'open', plateKind: 'own', previousDocumentReceived: true, plate: null, canton: null }],
+      ['plates', '2', { state: 'done', plateKind: 'own', previousDocumentReceived: true, plate: null, canton: null }],
     ])
     expect(screen.queryByText(/in der Zwischenzeit geändert/)).toBeNull()
   })

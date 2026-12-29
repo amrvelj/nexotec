@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_GATED_CAPABILITIES, ALL_READABLE_MODULES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import type { SalesOfferRead } from '../../../api/types'
 import { OfferDetailContent } from './OfferDetailPage'
 import { SalesListPage } from './SalesListPage'
@@ -47,6 +47,7 @@ const session = (writableCapabilities: string[]): FakeRoute => ({
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements: ['sales'],
+    readableModules: ALL_READABLE_MODULES,
     writableCapabilities,
   }),
 })
@@ -120,6 +121,23 @@ describe('the sent offer — «Vertrag erstellen» is its primary (KAN-921)', ()
     await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts$/, 'POST')).toHaveLength(2))
     const [first, second] = backend.callsTo(/^\/sales\/contracts$/, 'POST').map((c) => c.headers.get('Idempotency-Key'))
     expect(second).toBe(first)
+  })
+
+  it('names the contract that holds the car, a link to it (KAN-1588)', async () => {
+    const user = userEvent.setup()
+    detail({}, [
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts$/,
+        handler: () => ({ __status: 409, body: { error: { code: 'conflict', message: 'x', details: { reason: 'vehicle_reserved', reservedByContractId: 'k7', reservedByContractNumber: 'V-000007' } } } }),
+      },
+    ])
+    renderDetail()
+
+    await user.click(await screen.findByRole('button', { name: createContract() }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.vehicle_reserved', { contractNumber: 'V-000007' }))
+    expect(within(alert).getByRole('link', { name: 'V-000007' })).toHaveAttribute('href', '/sales/contracts/k7')
   })
 
   it.each([

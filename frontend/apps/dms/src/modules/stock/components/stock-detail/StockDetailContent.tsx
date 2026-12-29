@@ -1,7 +1,7 @@
 // The stock item 360 content (ADR-059's prop-driven entry point), out of
 // pages/StockDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 3a: a module's door never names a page).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Anchor, Button, Group, Loader, Stack } from '@mantine/core'
@@ -45,6 +45,7 @@ import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useR
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { formatDate } from '../../../../shared/format'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { ReservedCarRefusal } from '../../../../shared/ReservedCarRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { PageLoading } from '../../../../shared/PageLoading'
 import { stockItemDeleted, stockItemWritten } from './stockItemWritten'
@@ -211,7 +212,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const contractCreateKey = useIdempotencyKey()
   const navigate = useNavigate()
   const [creating, setCreating] = useState<'offer' | 'contract' | null>(null)
-  const [createError, setCreateError] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<ReactNode>(null)
   // KAN-571 — the row menu's actions: those whose dialog lives on the
   // Details tab go there; «Zustand ändern» has its own dialog here.
   const [detailsAction, setDetailsAction] = useState<DetailsTabAction | null>(null)
@@ -327,7 +328,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       contractCreateKey.renew()
       navigate(`/sales/contracts/${created.id}`)
     } catch (err) {
-      setCreateError(apiRefusalText(t, err, 'stockDetail.errors.createContractFailed'))
+      setCreateError(<ReservedCarRefusal error={err} fallbackKey="stockDetail.errors.createContractFailed" />)
     } finally {
       setCreating(null)
     }

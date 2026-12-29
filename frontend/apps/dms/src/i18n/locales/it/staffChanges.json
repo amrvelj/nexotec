@@ -46,6 +46,7 @@
     "sign_in": "Sicurezza",
     "modules": "Moduli",
     "publishing": "Pubblicazione",
+    "valuations": "Valutazioni",
     "ai_prompts": "Testi IA",
     "integrations": "Integrazioni",
     "other": "Altro"
@@ -252,6 +253,7 @@
     "withdrawnAt": "Ritirato",
     "workingHours": "Orari di lavoro",
     "workplaceTypeId": "Tipo di postazione",
-    "yearlyReset": "Nuovo inizio ogni anno"
+    "yearlyReset": "Nuovo inizio ogni anno",
+    "sortIndex": "Ordine"
   }
 }

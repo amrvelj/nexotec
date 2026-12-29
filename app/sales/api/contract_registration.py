@@ -2,6 +2,7 @@
 signed contract. Whoever may write contracts keeps it; the contract's version never moves."""
 
 import uuid
+from collections.abc import Callable
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -17,7 +18,7 @@ from app.core.permissions import (
     require_read,
     require_write,
 )
-from app.db import get_db
+from app.db import get_db, get_session_factory
 from app.sales.models.contract import SalesContract
 from app.sales.models.contract_registration import RegistrationPointCode
 from app.sales.schemas.contract_registration import (
@@ -64,6 +65,7 @@ def update_contract_registration(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     """Who registers, «Halter, falls abweichend» and the remark. `If-Match` is the registration's
     own version (0 for the first). 409 `contract_not_signed`, `registration_keeper_merged`; 422
@@ -79,6 +81,7 @@ def update_contract_registration(
         if_match=if_match,
         changes={field: getattr(body, field) for field in body.model_fields_set},
         actor_id=principal.user_id,
+        session_factory=session_factory,
     )
     return _read(db, contract)
 
@@ -91,16 +94,22 @@ def save_contract_registration_point(
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
 ):
     """One point, whole, under its own `If-Match` (0 for the first), so two people ticking two
     points never collide. «MFK» is added to the garage's list by saving it open. 409
     `contract_not_signed`, `registration_point_not_listed`, `registration_vehicle_unknown`; 422
-    `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`."""
+    `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`.
+
+    KAN-1379: the plate typed at «Kontrollschilder» is stated to the vehicles' register once «eingelöst
+    am» is set, and every correction after it. 409 `plate_current_on_other_vehicle` names the group's
+    other car until `moveFrom` confirms the move; 422 `plate_invalid`, `plate_canton_invalid`."""
 
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     contract_registration_edit.save_point(
         db,
         contract=contract,
+        group_id=principal.group_id,
         code=code,
         if_match=if_match,
         point=contract_registration_edit.PointInput(
@@ -109,7 +118,12 @@ def save_contract_registration_point(
             insurer=body.insurer,
             plate_kind=body.plate_kind,
             previous_document_received=body.previous_document_received,
+            plate=body.plate,
+            canton=body.canton,
+            plate_sent="plate" in body.model_fields_set,
+            move_from=[(move.plate_id, move.version) for move in body.move_from],
         ),
         actor_id=principal.user_id,
+        session_factory=session_factory,
     )
     return _read(db, contract)

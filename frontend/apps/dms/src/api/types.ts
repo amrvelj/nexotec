@@ -804,6 +804,9 @@ export type OutboxDrainRead = Schemas['OutboxDrainRead']
 // KAN-963 — Parts' master data on Verwaltung › Werkstatt: units, article groups, reasons.
 export type PartsUnitRead = Schemas['PartsUnitRead']
 export type PartsArticleGroupRead = Schemas['PartsArticleGroupRead']
+// KAN-1435: the Betrieb's own deductions for valuations.
+export type DeductionPresetRead = Schemas['DeductionPresetRead']
+export type DeductionPresetList = Schemas['DeductionPresetList']
 export type PartsReasonRead = Schemas['PartsReasonRead']
 export type PartsReasonKind = Schemas['PartsReasonKind']
 

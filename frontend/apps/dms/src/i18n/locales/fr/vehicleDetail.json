@@ -63,6 +63,7 @@
     "validFrom": "Valide à partir de",
     "validTo": "Valide jusqu’à",
     "current": "actuelle",
+    "voided": "corrigée, n’a jamais été valable",
     "none": "Aucune plaque enregistrée",
     "wechselschild": "Plaque interchangeable",
     "fromWorkshop": "Atelier, avant le VIN",

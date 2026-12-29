@@ -126,7 +126,7 @@
     "attachError": "Die Konfiguration konnte nicht zugeordnet werden. Bitte erneut versuchen.",
     "edit": "Konfiguration bearbeiten",
     "editContract": "Vertrag bearbeiten",
-    "reservedByContract": "Ein Vertrag reserviert dieses Fahrzeug. Solange er es reserviert, bleibt die Konfiguration unverändert: Sie lässt sich erst ändern, wenn der Vertrag storniert ist.",
+    "reservedByContract": "Ein Vertrag reserviert dieses Fahrzeug. Solange er es reserviert, bleibt die Konfiguration unverändert: Sie lässt sich erst ändern, wenn der Vertrag storniert ist oder ein anderes Fahrzeug hat.",
     "reloadDetails": "Katalogdaten neu laden",
     "reloadDetailsHint": "Fragt Optionen, Farben, Reifendaten, Bilder und Energieetikette bei auto-i-dat neu ab und ersetzt die gespeicherten Daten dieses Betriebs.",
     "reloadDetailsError": "Die Katalogdaten konnten nicht neu geladen werden.",
@@ -208,8 +208,8 @@
       "purchasePrice": "{{price}} weicht stark vom Einkaufspreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
       "valuation": "{{price}} weicht stark von der Bewertung ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel."
     },
-    "reservedBy": "Dieses Fahrzeug ist durch den Vertrag {{contract}} reserviert. Der Vertrag behält seinen Preis.",
-    "reservedByUnnamed": "Dieses Fahrzeug ist durch einen Vertrag reserviert. Der Vertrag behält seinen Preis.",
+    "reservedBy": "Dieses Fahrzeug ist durch den Vertrag {{contract}} reserviert. Der Preis im Vertrag ändert sich dadurch nicht von selbst.",
+    "reservedByUnnamed": "Dieses Fahrzeug ist durch einen Vertrag reserviert. Der Preis im Vertrag ändert sich dadurch nicht von selbst.",
     "notConfirmed": "Nicht gespeichert — der Preis wurde nicht bestätigt."
   },
   "offersContracts": {

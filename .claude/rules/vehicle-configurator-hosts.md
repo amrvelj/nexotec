@@ -26,7 +26,7 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@e3ef
 - Stock → add to pipeline: both (`build` factory order, `record` bought in) · Stock → «Konfiguration
   zuordnen» (no configuration yet): both, `record` first, VIN prefilled · Stock → «Konfiguration
   bearbeiten» on every item with one that no contract reserves: its own mode only, its PATCH the only
-  write (a reserved item shows «Vertrag bearbeiten» disabled: a signed contract is frozen) · Offer
+  write (a reserved item shows «Vertrag bearbeiten» disabled, its contract signed or not) · Offer
   and pending contract → new configuration: `build` only; → trade-in: `record`, via the valuation
   path · Valuation → `record` only · Aftersales → order without VIN: `record` only
   (`vehicle-configurator-record-writers.md`).
