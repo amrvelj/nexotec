@@ -17,6 +17,9 @@
     "publishingProfile": "Manca un dato nel profilo di pubblicazione.",
     "other": "Questo dato manca per il marketplace."
   },
+  "blockingConditionByCode": {
+    "body_style_not_worded": "AutoScout24 non ha ancora un termine per questa carrozzeria; Nexotec deve prima abbinarla."
+  },
   "channelsTitle": "Canali",
   "published": "Pubblicato",
   "notPublished": "Non pubblicato",

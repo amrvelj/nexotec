@@ -23,7 +23,11 @@ however many cars a feed holds.
 top of what any listing needs (`listing_conditions.compute_blocking_conditions`):
 a make, a model, and a vehicle kind the channel takes (Anto, 2026-12-03: a
 motorcycle is refused on AutoScout24 until MotoScout24 is connected). The
-adapter refuses the same listing again when it builds the feed.
+adapter refuses the same listing again when it builds the feed. And a body the
+channel's file can word (KAN-1665): a code of the `body_style` list the channel
+has no word for (one a platform admin added at run time) leaves «Aufbau» unmet
+with the code `body_style_not_worded`; a body typed by hand is no code of the
+list and goes as it was typed.
 """
 
 import dataclasses
@@ -32,11 +36,13 @@ from collections.abc import Iterable
 
 from sqlalchemy.orm import Session
 
-from app.integration.public import marketplace_refuses_vehicle_kind
+from app.core.i18n import SwissLanguage
+from app.integration.public import marketplace_lacks_body_style_word, marketplace_refuses_vehicle_kind
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
 from app.inventory.schemas.publishing import BlockingCondition
 from app.inventory.services.listing_conditions import Check, listing_checks, unmet
+from app.platform.public import get_reference_value_label
 from app.vehicle.public import (
     ConfigurationListingFacts,
     get_configuration_listing_facts,
@@ -121,7 +127,25 @@ def marketplace_listing_checks(db: Session, item: StockItem, channel: Marketplac
     what any listing needs, then what this channel's file needs (KAN-1265 PR 5)."""
 
     identity = listing_identities(db, [item])[item.id]
-    return [*listing_checks(db, item), *identity_checks(identity, channel)]
+    checks = [_body_worded(db, check, item, channel) for check in listing_checks(db, item)]
+    return [*checks, *identity_checks(identity, channel)]
+
+
+BODY_STYLE_NOT_WORDED = "body_style_not_worded"
+
+
+def _body_worded(db: Session, check: Check, item: StockItem, channel: MarketplaceChannel) -> Check:
+    """Any listing's «Aufbau» check, for this channel (KAN-1665): a body there is, but a code of the
+    `body_style` list the channel's file has no word for, is not met. One check, so the car page draws one chip."""
+
+    body = item.body_style
+    if check.field != "Aufbau" or not check.met or not body:
+        return check
+    if not marketplace_lacks_body_style_word(channel.value, body):
+        return check
+    if get_reference_value_label(db, list_code="body_style", value_code=body, language=SwissLanguage.DE) is None:
+        return check  # typed by hand: sent as it was typed
+    return Check("Aufbau", "Für diese Karosserieform hat der Marktplatz kein Wort.", met=False, code=BODY_STYLE_NOT_WORDED)
 
 
 def marketplace_blocking_conditions(

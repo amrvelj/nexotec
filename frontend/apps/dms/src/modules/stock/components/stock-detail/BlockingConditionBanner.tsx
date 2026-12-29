@@ -48,7 +48,7 @@ export function BlockingConditionBanner({
           const action = offeredBefore ? undefined : own
           return (
             <li key={c.field}>
-              <strong>{c.field}</strong> — {blockingConditionText(t, c.field)}
+              <strong>{c.field}</strong> — {blockingConditionText(t, c.field, c.code)}
               {action && !action.disabled && (
                 <Button variant="subtle" size="compact-sm" ml="xs" leftSection={action.icon} onClick={action.onClick}>
                   {action.label}

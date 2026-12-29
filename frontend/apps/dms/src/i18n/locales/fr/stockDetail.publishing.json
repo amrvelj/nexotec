@@ -17,6 +17,9 @@
     "publishingProfile": "Une donnée manque dans le profil de publication.",
     "other": "Cette donnée manque pour la place de marché."
   },
+  "blockingConditionByCode": {
+    "body_style_not_worded": "AutoScout24 n'a pas encore de terme pour cette carrosserie ; Nexotec doit d'abord l'attribuer."
+  },
   "channelsTitle": "Canaux",
   "published": "Publié",
   "notPublished": "Non publié",
