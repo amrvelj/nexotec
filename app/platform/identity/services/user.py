@@ -346,7 +346,10 @@ def create_user(
         db.flush()
     except IntegrityError as exc:
         db.rollback()
-        raise ConflictError("A user with this email address already exists.", details={"email": data.email}) from exc
+        raise ConflictError(
+            "A user with this email address already exists.",
+            details={"reason": "user_email_taken", "field": "email", "email": data.email},
+        ) from exc
     user_location.set_locations(
         db,
         user=user,
@@ -564,6 +567,17 @@ def update_user(
         setattr(user, field, value)
     if named:
         after["changed"] = sorted(named)
+    if user.email != old_email:
+        # KAN-1830: a taken address is a 409 here, before any later flush (the audit row's, a query's
+        # autoflush) sends it to the database unguarded and the unique index's refusal becomes a 500.
+        try:
+            db.flush()
+        except IntegrityError as exc:
+            db.rollback()
+            raise ConflictError(
+                "A user with this email address already exists.",
+                details={"reason": "user_email_taken", "field": "email", "email": changes.get("email")},
+            ) from exc
 
     if after.get("status") == UserStatus.DEACTIVATED.value:
         user.deactivated_at = utcnow()
@@ -635,7 +649,8 @@ def update_user(
         except IntegrityError as exc:
             db.rollback()
             raise ConflictError(
-                "A user with this email address already exists.", details={"email": changes.get("email")}
+                "A user with this email address already exists.",
+                details={"reason": "user_email_taken", "field": "email", "email": changes.get("email")},
             ) from exc
         on_email_change(user, old_email)
     if "status" in after and user.status == UserStatus.DEACTIVATED:
@@ -661,7 +676,8 @@ def update_user(
     except IntegrityError as exc:
         db.rollback()
         raise ConflictError(
-            "A user with this email address already exists.", details={"email": changes.get("email")}
+            "A user with this email address already exists.",
+            details={"reason": "user_email_taken", "field": "email", "email": changes.get("email")},
         ) from exc
     db.refresh(user)
     return user

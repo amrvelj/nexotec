@@ -323,7 +323,7 @@ def update_configuration(
     """KAN-1558: on a configuration a car in this Betrieb's stock holds (pipeline included), a changed
     `vin` that another held car carries is refused (409 `vin_already_in_stock`, naming the holder)."""
 
-    config = configuration_service.get_configuration_or_404(
+    config = configuration_service.lock_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
     _require_mode_write(principal, config.mode, body.mode, db=db, configuration_id=config.id)
@@ -361,7 +361,7 @@ def replace_options(
     principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
-    config = configuration_service.get_configuration_or_404(
+    config = configuration_service.lock_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
     _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
@@ -426,7 +426,7 @@ def apply_resync(
     """FR-C-16 — applies exactly the fields the advisor chose. Never
     automatic: nothing else in the system calls this."""
 
-    config = configuration_service.get_configuration_or_404(
+    config = configuration_service.lock_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
     _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)

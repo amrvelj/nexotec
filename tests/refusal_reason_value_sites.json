@@ -367,10 +367,6 @@
         "standard_text_template_whatsapp_only"
       ]
     },
-    "app/platform/health.py::readyz::str(exc)": {
-      "kind": "notARefusal",
-      "why": "/readyz's 503 body for the infrastructure probe (the driver's text); no screen reads it."
-    },
     "app/platform/identity/services/connected_account.py::revoke::reason.value": {
       "kind": "notARefusal",
       "why": "The ConnectedAccountRevokeReason code in the auth event and the audit row of a revocation, never a refusal body."

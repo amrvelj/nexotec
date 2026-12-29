@@ -345,6 +345,40 @@ describe('PlatformUsersPage (staff)', () => {
     expect(backend.callsTo(/\/platform\/staff$/, 'POST')).toHaveLength(2)
   })
 
+  // KAN-1830: «Der Zugang konnte nicht erteilt werden.» said nothing of why; the address is the likeliest reason.
+  it('a grant refused for a taken e-mail address says so in the dialog, naming no Betrieb', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /\/platform\/staff$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'A user with this email address already exists.',
+              details: { reason: 'user_email_taken', field: 'email', email: 'neu@nexotec.example' },
+            },
+          }),
+      },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    await userEvent.click(await screen.findByRole('button', { name: i18n.t('supportSessions.staff.grant') }))
+    const dialog = await screen.findByRole('dialog')
+    const field = (key: string) => within(dialog).getByLabelText(new RegExp(`^${i18n.t(`supportSessions.staff.grantDialog.${key}`)}`))
+    await userEvent.type(field('firstName'), 'Neu')
+    await userEvent.type(field('lastName'), 'Staff')
+    await userEvent.type(field('email'), 'neu@nexotec.example')
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.grantDialog.submit') }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.user_email_taken'))
+    expect(alert).not.toHaveTextContent(i18n.t('supportSessions.staff.grantDialog.error'))
+    expect(alert).not.toHaveTextContent(/already exists|Betrieb/)
+    expect(field('email')).toHaveValue('neu@nexotec.example')
+  })
+
   it('a refusal that comes after its dialog was left is said on the page, never in the dialog opened since (KAN-1782)', async () => {
     let refuse = () => {}
     const backend = installFakeBackend([
