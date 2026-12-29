@@ -3,6 +3,7 @@ paths:
   - "app/worktime/**"
   - "alembic/versions/worktime/**"
   - "tests/worktime/**"
+  - "frontend/apps/dms/src/modules/worktime/**"
   - "frontend/apps/dms/src/modules/admin/components/workingTime/**"
   - "frontend/apps/dms/src/modules/admin/pages/WorkingTimePage*"
   - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
@@ -49,6 +50,12 @@ a line). Written by KAN-1872 (2026-12-28). -->
 - **A person's screen (Z.10):** the user's own page, `?tab=worktime` (`PersonWorkingTime`). The pattern in force is text,
   never fields: a change is «Neues Modell ab …»; only one that has not started (`mayChange`) has a row menu. Its
   template is matched by name. Somebody of a sister Betrieb, no user of this one (404), has this tab alone.
+- **«Zeit» (`/time`, `modules/worktime`; KAN-1873):** everybody's but Nexotec staff's (the API answers them 404), so it
+  is no entry of Verwaltung. `?absence=<id>` opens one absence: notifications link there. What a reader may do is the
+  server's `may`, how long an absence is and whom it goes to is its preview; the SPA repeats no rule of either.
+- **`AbsenceLabel` alone draws a label** of an absence, in the planner too (from the module's `index.ts`): without a
+  name it reads «Abwesend» and nothing hints that there is more. Its query keys start with `working-time` as
+  Verwaltung's do, so a write on either screen refreshes both.
 - **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
   its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
 - **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping

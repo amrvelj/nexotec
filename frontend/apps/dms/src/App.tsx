@@ -60,6 +60,7 @@ const BusinessProfileLinkCallbackPage = lazyPage(() => import('./modules/admin/p
 const NumberRangesPage = lazyPage(() => import('./modules/admin/pages/NumberRangesPage'), 'NumberRangesPage', ['admin'])
 const LabourRatesPage = lazyPage(() => import('./modules/admin/pages/LabourRatesPage'), 'LabourRatesPage', ['admin'])
 const PlannerResourcesPage = lazyPage(() => import('./modules/admin/pages/PlannerResourcesPage'), 'PlannerResourcesPage', ['admin'])
+const TimePage = lazyPage(() => import('./modules/worktime/pages/TimePage'), 'TimePage', ['worktime'])
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage', ['workshop'])
 const ServicePackagesPage = lazyPage(() => import('./modules/admin/pages/ServicePackagesPage'), 'ServicePackagesPage', ['admin'])
 const AdvancedPage = lazyPage(() => import('./modules/admin/pages/administration/AdvancedPage'), 'AdvancedPage', ['admin'])
@@ -168,6 +169,8 @@ export default function App() {
               </Route>
               {/* KAN-216 (FR-A-50): the inbox — the bell in the sidebar opens it. */}
               <Route path="/notifications" element={<NotificationsPage />} />
+              {/* KAN-1873: «Zeit» — everybody's own; notifications link to /time?absence=<id>. */}
+              <Route path="/time" element={<TimePage />} />
               <Route path="/contacts" element={<ContactsListPage />} />
               <Route path="/contacts/new" element={<ContactCreatePage />} />
               <Route path="/contacts/:id" element={<ContactDetailPage />} />

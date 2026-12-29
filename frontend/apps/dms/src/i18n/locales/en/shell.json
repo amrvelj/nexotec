@@ -1,6 +1,7 @@
 {
   "nav": {
     "dashboard": "Dashboard",
+    "time": "Time",
     "masterData": "Master Data",
     "contacts": "Contacts",
     "vehicles": "Vehicles",

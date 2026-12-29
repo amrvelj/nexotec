@@ -1,0 +1,182 @@
+{
+  "request": "Absenz beantragen",
+  "enterForSomebody": "Absenz für jemanden erfassen",
+  "saveError": "Das konnte nicht gespeichert werden.",
+  "loadError": "Die Absenzen konnten nicht geladen werden.",
+  "notForStaff": "Zeit und Absenzen gibt es nur für die Personen eines Betriebs.",
+  "away": "Abwesend",
+  "daysUnknown": "unbekannt",
+  "reason": "Begründung",
+  "tabs": {
+    "mine": "Meine Zeit"
+  },
+  "mine": {
+    "title": "Meine Absenzen",
+    "empty": "Noch keine Absenzen erfasst.",
+    "withdraw": "Zurückziehen",
+    "withdrawNamed": "Zurückziehen: {{period}}"
+  },
+  "columns": {
+    "category": "Art",
+    "when": "Wann",
+    "days": "Tage",
+    "state": "Stand",
+    "actions": "Aktionen"
+  },
+  "state": {
+    "requested": "Beantragt",
+    "approved": "Bewilligt",
+    "refused": "Abgelehnt",
+    "withdrawn": "Zurückgezogen",
+    "changeAsked": "Änderung beantragt",
+    "cancellationAsked": "Absage beantragt"
+  },
+  "period": {
+    "range": "{{from}} bis {{to}}",
+    "weekly": "jede Woche {{list}}: {{range}}",
+    "morning": "Vormittag",
+    "afternoon": "Nachmittag",
+    "hours": "{{from}} bis {{to}} Uhr",
+    "without": "ohne {{list}}"
+  },
+  "dialog": {
+    "title": {
+      "request": "Absenz beantragen",
+      "enter": "Absenz für jemanden erfassen",
+      "change": "Absenz ändern",
+      "askChange": "Änderung beantragen"
+    },
+    "request": "Beantragen",
+    "enter": "Eintragen",
+    "person": "Person",
+    "personNotFound": "Niemand gefunden",
+    "category": "Art",
+    "more": "Weitere",
+    "day": "Tag",
+    "firstDay": "Von",
+    "lastDay": "Bis",
+    "length": "Dauer",
+    "lengths": {
+      "whole": "Ganze Tage",
+      "half": "Halber Tag",
+      "hours": "Stunden"
+    },
+    "half": "Welche Hälfte",
+    "startsAt": "Von (Uhrzeit)",
+    "endsAt": "Bis (Uhrzeit)",
+    "weekly": "Jede Woche",
+    "weekdays": "An diesen Wochentagen",
+    "leaveOut": "Tag auslassen",
+    "leaveOutAdd": "Auslassen",
+    "leaveOutUndo": "Doch nicht auslassen: {{day}}",
+    "leftOut": "Ausgelassene Tage",
+    "note": "Notiz, freiwillig",
+    "notePlaceholder": "z. B. Brückentag",
+    "noteHint": "Bitte keine Angaben zur Gesundheit.",
+    "goesTo": "Geht an {{names}} zur Bewilligung. Sie sehen die Antwort hier und als Meldung.",
+    "goesToNobody": "Im Moment gibt es niemanden, der darüber entscheiden kann. Fragen Sie im Betrieb nach.",
+    "staysOpen": "Der Antrag bleibt offen, bis er bewilligt oder abgelehnt ist.",
+    "enteredAtOnce": "Wird direkt eingetragen und braucht keine Bewilligung.",
+    "enteredForSomebody": "Wird direkt eingetragen. Die Person erhält eine Meldung."
+  },
+  "missing": {
+    "person": "Wählen Sie eine Person.",
+    "category": "Wählen Sie eine Art.",
+    "firstDay": "Geben Sie den ersten Tag ein.",
+    "lastDay": "Geben Sie den letzten Tag ein.",
+    "lastBeforeFirst": "Der letzte Tag liegt vor dem ersten.",
+    "startsAt": "Geben Sie den Beginn ein.",
+    "endsAt": "Geben Sie das Ende ein.",
+    "endsBeforeStart": "Das Ende muss nach dem Beginn liegen.",
+    "weekdays": "Wählen Sie mindestens einen Tag.",
+    "leaveOut": "Wählen Sie einen Tag dieser Absenz.",
+    "reason": "Geben Sie an, weshalb Sie ablehnen."
+  },
+  "preview": {
+    "error": "Die Tage konnten nicht berechnet werden.",
+    "holiday": "{{day}} ist {{name}} und zählt nicht.",
+    "freeDay": "ein freier Tag",
+    "hoursUnknown": "Die Arbeitszeit ist noch nicht erfasst. Darum ist die Anzahl Tage nicht bekannt.",
+    "holidaysUnknown": "Ohne Hauptstandort sind Feiertage nicht berücksichtigt.",
+    "away": "Aus «{{department}}» fehlt in diesen Tagen schon:",
+    "overlaps": "In dieser Zeit gibt es bereits eine Absenz: {{period}}.",
+    "holidayDays_one": "{{count, number}} Ferientag.",
+    "holidayDays_other": "{{count, number}} Ferientage.",
+    "days_one": "{{count, number}} Tag.",
+    "days_other": "{{count, number}} Tage.",
+    "moreHolidays_one": "Dazu kommt {{count, number}} weiterer freier Tag, der nicht zählt.",
+    "moreHolidays_other": "Dazu kommen {{count, number}} weitere freie Tage, die nicht zählen.",
+    "noWork_one": "{{count, number}} Tag ohne Arbeitszeit zählt nicht.",
+    "noWork_other": "{{count, number}} Tage ohne Arbeitszeit zählen nicht.",
+    "otherAbsence_one": "{{count, number}} Tag hat bereits eine andere Absenz und zählt nicht.",
+    "otherAbsence_other": "{{count, number}} Tage haben bereits eine andere Absenz und zählen nicht."
+  },
+  "detail": {
+    "title": "Absenz",
+    "titleOf": "Absenz von {{name}}",
+    "enteredBy": "Erfasst von",
+    "approvedBy": "Bewilligt von",
+    "refusedBy": "Abgelehnt von",
+    "note": "Notiz",
+    "changeTo": "Neu: {{period}}. Tage: {{dayCount}}.",
+    "personIsTold": "{{name}} erhält eine Meldung, wenn Sie die Absenz ändern oder absagen."
+  },
+  "act": {
+    "approve": "Bewilligen",
+    "approveChange": "Änderung bewilligen",
+    "approveCancellation": "Absage bewilligen",
+    "refuse": "Ablehnen",
+    "change": "Ändern",
+    "askChange": "Änderung beantragen",
+    "askCancellation": "Absage beantragen",
+    "withdraw": "Antrag zurückziehen",
+    "withdrawChange": "Änderungsantrag zurückziehen",
+    "cancel": "Absenz absagen"
+  },
+  "refuse": {
+    "title": "Antrag ablehnen",
+    "changeTitle": "Änderung ablehnen",
+    "cancellationTitle": "Absage ablehnen"
+  },
+  "confirm": {
+    "withdraw": {
+      "title": "Antrag zurückziehen",
+      "body": "Den Antrag für {{period}} zurückziehen? Danach wird nicht mehr darüber entschieden."
+    },
+    "cancel": {
+      "title": "Absenz absagen",
+      "body": "Die Absenz {{period}} absagen? Sie fällt damit weg."
+    },
+    "askCancellation": {
+      "title": "Absage beantragen",
+      "body": "Die Absage der Absenz {{period}} beantragen? Bis zum Entscheid gilt die Absenz weiter."
+    },
+    "withdrawChange": {
+      "title": "Änderungsantrag zurückziehen",
+      "body": "Den Änderungsantrag zurückziehen? Die Absenz {{period}} bleibt, wie sie ist."
+    }
+  },
+  "history": {
+    "title": "Verlauf",
+    "asks": "Neu: {{period}}.",
+    "asksCancellation": "Die Absenz soll wegfallen.",
+    "category": "Neue Art: {{name}}.",
+    "period": "Neu: {{period}}.",
+    "note": "Notiz geändert.",
+    "reason": "Begründung: {{reason}}",
+    "occasions": {
+      "requested": "Beantragt von {{name}}.",
+      "reported": "Gemeldet von {{name}}.",
+      "entered": "Eingetragen von {{name}}.",
+      "approved": "Bewilligt von {{name}}.",
+      "refused": "Abgelehnt von {{name}}.",
+      "changed": "Geändert von {{name}}.",
+      "withdrawn": "Zurückgezogen von {{name}}.",
+      "cancelled": "Abgesagt von {{name}}.",
+      "change_requested": "Änderung beantragt von {{name}}.",
+      "change_approved": "Änderung bewilligt von {{name}}.",
+      "change_refused": "Änderung abgelehnt von {{name}}.",
+      "change_withdrawn": "Änderungsantrag zurückgezogen von {{name}}."
+    }
+  }
+}

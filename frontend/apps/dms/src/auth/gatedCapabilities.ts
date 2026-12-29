@@ -27,6 +27,8 @@ export const GATED_CAPABILITIES = [
   'locations',
   'marketplace_publishing',
   'number_ranges',
+  // KAN-1873: a person's own absences, and those of the people they lead — every role but the auditor's.
+  'own_time',
   // KAN-1006 PR-2: «Abschreiben» on T11 — the role parts and the manager (ruling 193).
   'parts',
   // KAN-963: Parts' articles and prices (and what Parts keeps about a supplier) — the role parts
@@ -49,6 +51,7 @@ export const GATED_CAPABILITIES = [
   'stock_condition',
   'stock_items',
   'stock_vin_correction',
+  'team_time',
   'ui_translations',
   'valuation_use_reversal',
   // KAN-928: «Kontakt zuordnen» on a valuation.

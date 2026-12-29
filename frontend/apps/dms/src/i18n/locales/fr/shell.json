@@ -1,6 +1,7 @@
 {
   "nav": {
     "dashboard": "Tableau de bord",
+    "time": "Temps",
     "masterData": "Données de base",
     "contacts": "Contacts",
     "vehicles": "Véhicules",

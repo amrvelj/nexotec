@@ -9,6 +9,7 @@ import {
   Car,
   CarFront,
   ChartColumn,
+  Clock,
   Cog,
   Database,
   Handshake,
@@ -106,10 +107,14 @@ interface NavGroupState {
 function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
   const groups: NavGroupConfig[] = audience.commissioning ? [] : [
     {
-      // No `label` — a single top-level entry above Master Data, not its
-      // own labelled group (§ Sidebar: "a sidebar entry above Master
+      // No `label` — top-level entries above Master Data, not a
+      // labelled group of their own (§ Sidebar: "a sidebar entry above Master
       // Data", not a section of one).
-      items: [{ label: t('shell.nav.dashboard'), href: '/', icon: LayoutDashboard, status: 'active' }],
+      items: [
+        { label: t('shell.nav.dashboard'), href: '/', icon: LayoutDashboard, status: 'active' },
+        // KAN-1873 — everybody's own time, behind no module. A Nexotec account has none: the API answers it 404.
+        ...(audience.isStaff ? [] : [{ label: t('shell.nav.time'), href: '/time', icon: Clock, status: 'active' as const }]),
+      ],
     },
     {
       label: t('shell.nav.masterData'),
