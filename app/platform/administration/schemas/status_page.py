@@ -78,3 +78,11 @@ def incident_read(row: PlatformStatusIncident) -> StatusIncidentRead:
         ends_at=row.ends_at,
         version=row.version,
     )
+
+
+class WorkerStatusRead(CamelModel):
+    """Whether the background worker runs in this environment (KAN-1592, ADR-427): it beat within
+    the last five minutes. `lastBeatAt` is null when it never beat here."""
+
+    running: bool
+    last_beat_at: dt.datetime | None

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.audit_attribution import attributed
 from app.core.audit_model import AuditEvent
 from app.core.daily_scheduler_model import DailyJobRun
+from app.core.due_work_model import DueWork, WorkerHeartbeat
 from app.core.export import ExportedTable, ExportScope, TableExporter, table_of, written_at_or_after_xid
 from app.core.idempotency_model import IdempotencyRecord
 from app.core.outbox_model import OutboxMessage
@@ -80,6 +81,10 @@ class CoreExporter(TableExporter):
             OutboxMessage.__tablename__: "The event transport; each fact is in the owning context's tables.",
             ProcessedEvent.__tablename__: "Consumer bookkeeping, no business's data.",
             DailyJobRun.__tablename__: "Nexotec's job scheduler, no business's data.",
+            # KAN-1592: the moment a context's work falls due; the work and its outcome are in the
+            # owning context's tables, as the outbox's facts are.
+            DueWork.__tablename__: "The worker's schedule of due work; each outcome is in the owning context's tables.",
+            WorkerHeartbeat.__tablename__: "The worker's sign of life, no business's data.",
             ReconciliationRun.__tablename__: "Nexotec's nightly integrity check, no business's data.",
             ReconciliationOrphan.__tablename__: "Nexotec's nightly integrity check, no business's data.",
         }

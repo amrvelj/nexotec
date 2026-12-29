@@ -135,6 +135,17 @@
         "unavailable": "Google could not be reached. Try again later."
       },
       "checkError": "The check could not be run."
+    },
+    "worker": {
+      "title": "Background worker",
+      "subtitle": "Delivers the events, runs the nightly jobs and does what falls due at a time of day. Without it none of this happens in this environment.",
+      "loadError": "The background worker's state could not be loaded.",
+      "state": {
+        "running": "Running",
+        "absent": "Not running in this environment"
+      },
+      "lastBeat": "Last sign of life: {{date}}",
+      "neverBeat": "Never ran in this environment."
     }
   }
 }

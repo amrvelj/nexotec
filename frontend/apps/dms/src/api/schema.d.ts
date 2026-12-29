@@ -6694,6 +6694,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/worker-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Worker Status
+         * @description Whether the background worker runs in this environment (KAN-1592, ADR-427): its heartbeat
+         *     is at most five minutes old. Without it no event is delivered, no nightly job and no work that
+         *     falls due at a moment runs here (Render's staging provisions none, ADR-081).
+         */
+        get: operations["get_worker_status_v1_platform_worker_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/booking/{pageCode}": {
         parameters: {
             query?: never;
@@ -26426,6 +26448,17 @@ export interface components {
             needs?: components["schemas"]["NeedsWrite"];
         };
         /**
+         * WorkerStatusRead
+         * @description Whether the background worker runs in this environment (KAN-1592, ADR-427): it beat within
+         *     the last five minutes. `lastBeatAt` is null when it never beat here.
+         */
+        WorkerStatusRead: {
+            /** Lastbeatat */
+            lastBeatAt: string | null;
+            /** Running */
+            running: boolean;
+        };
+        /**
          * WorkingDay
          * @description One working weekday (ISO: 1 = Monday … 7 = Sunday), local times to the
          *     minute, e.g. 07:30–12:00 and 13:00–17:00.
@@ -43987,6 +44020,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_worker_status_v1_platform_worker_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerStatusRead"];
                 };
             };
             /** @description Validation Error */

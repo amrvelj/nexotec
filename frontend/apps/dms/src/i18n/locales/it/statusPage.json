@@ -139,6 +139,17 @@
         "unavailable": "Non è stato possibile raggiungere Google. Riprovi più tardi."
       },
       "checkError": "Non è stato possibile eseguire la verifica."
+    },
+    "worker": {
+      "title": "Servizio in background",
+      "subtitle": "Consegna gli eventi, esegue i compiti notturni e svolge ciò che scade a un'ora del giorno. Senza di esso nulla di ciò avviene in questo ambiente.",
+      "loadError": "Non è stato possibile caricare lo stato del servizio in background.",
+      "state": {
+        "running": "In funzione",
+        "absent": "Non in funzione in questo ambiente"
+      },
+      "lastBeat": "Ultimo segno di vita: {{date}}",
+      "neverBeat": "Mai avviato in questo ambiente."
     }
   }
 }

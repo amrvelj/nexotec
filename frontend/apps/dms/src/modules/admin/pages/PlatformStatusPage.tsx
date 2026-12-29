@@ -8,7 +8,7 @@ import type {
   BusinessProfileClientCheckRead,
   BusinessProfileClientStatusRead,
   IncidentSeverity,
-  StatusIncidentCreate, StatusIncidentList, StatusIncidentRead } from '../../../api/types'
+  StatusIncidentCreate, StatusIncidentList, StatusIncidentRead, WorkerStatusRead } from '../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { languageEndonym } from '../../../i18n/languageEndonyms'
 import { apiRefusalText } from '../../../shared/apiRefusal'
@@ -155,6 +155,53 @@ function BusinessProfileClientPanel() {
 }
 
 /**
+ * Whether the background worker runs in this environment (KAN-1592, ADR-427): it beat within the
+ * last five minutes. Without it no event is delivered, no nightly job and no work that falls due at
+ * a moment runs here — Render's staging provisions none (ADR-081).
+ */
+function WorkerStatusPanel() {
+  const { t, i18n } = useTranslation()
+  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const status = useQuery({
+    queryKey: ['platform', 'worker-status'],
+    queryFn: () => api.get<WorkerStatusRead>('/platform/worker-status'),
+  })
+  const data = status.data
+  return (
+    <Paper withBorder radius="md" p="md" aria-label={t('statusPage.platform.worker.title')} role="region">
+      <Stack gap="xs">
+        <Group justify="space-between" align="flex-start">
+          <div>
+            <Title order={4}>{t('statusPage.platform.worker.title')}</Title>
+            <Text c="dimmed" fz="sm">
+              {t('statusPage.platform.worker.subtitle')}
+            </Text>
+          </div>
+          {data && (
+            <Badge tone={data.running ? 'success' : 'destructive'} dot>
+              {t(`statusPage.platform.worker.state.${data.running ? 'running' : 'absent'}`)}
+            </Badge>
+          )}
+        </Group>
+        {status.isError && (
+          <Alert color="red" role="alert">
+            {apiRefusalText(t, status.error, 'statusPage.platform.worker.loadError')}
+          </Alert>
+        )}
+        {status.isLoading && <Skeleton height={40} radius="md" />}
+        {data && (
+          <Text fz="sm" c="dimmed">
+            {data.lastBeatAt
+              ? t('statusPage.platform.worker.lastBeat', { date: formatDateTime(data.lastBeatAt, locale) })
+              : t('statusPage.platform.worker.neverBeat')}
+          </Text>
+        )}
+      </Stack>
+    </Paper>
+  )
+}
+
+/**
  * Nexotec › Nexotec-Status (KAN-223; D-A-38: «Nexotec status
  * from a platform-maintained status record — no external status-page
  * dependency in v1»). Staff open an incident with its title and text in the
@@ -255,6 +302,7 @@ export function PlatformStatusPage() {
           </Table>
         </Paper>
       )}
+      <WorkerStatusPanel />
       <BusinessProfileClientPanel />
       {editing !== null && (
         <IncidentDialog incident={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
