@@ -194,7 +194,7 @@
     "report": "Annuncia malattia",
     "how": "Per quanto tempo è assente oggi?",
     "length": {
-      "whole": "Oggi, tutto il giorno",
+      "whole": "Tutto il giorno",
       "rest": "Il resto della giornata"
     },
     "needsApproval": "Richiede un'approvazione. L'assenza resta richiesta fino alla decisione.",

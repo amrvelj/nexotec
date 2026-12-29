@@ -188,8 +188,8 @@
     "report": "Krank melden",
     "how": "Wie lange sind Sie heute weg?",
     "length": {
-      "whole": "Heute, ganzer Tag",
-      "rest": "Rest des Tages"
+      "whole": "Den ganzen Tag",
+      "rest": "Den Rest des Tages"
     },
     "needsApproval": "Braucht eine Bewilligung. Die Absenz bleibt beantragt, bis jemand entscheidet.",
     "longer": "Dauert es länger als heute, wählen Sie «Absenz beantragen»."

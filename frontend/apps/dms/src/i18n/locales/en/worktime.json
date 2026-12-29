@@ -188,7 +188,7 @@
     "report": "Report sick",
     "how": "How long are you away today?",
     "length": {
-      "whole": "Today, the whole day",
+      "whole": "The whole day",
       "rest": "The rest of the day"
     },
     "needsApproval": "Needs an approval. The absence stays requested until somebody decides.",

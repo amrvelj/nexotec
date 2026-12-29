@@ -23,7 +23,7 @@ KAN-1164/KAN-1275 (2026-12-21), its budget being full. Last verified against mai
 - The other (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
   Claude Code's test Betrieb «Claude Testgarage AG» (its own group) on staging and locally, sets their
   passwords from `DMS_TEST_BETRIEB_*_PASSWORD` and keeps that Betrieb's `mfa_enforced` off; no one else.
-  Found by UID, only if it created it; accepts the legal texts there (KAN-962 D4); marks it `is_test_dealership`, the mark's one writer
+  Found by UID, only if it created it; accepts the legal texts there (KAN-962 D4); enters two sample absences of technicians, dated from today, while the person has none (KAN-1873); marks it `is_test_dealership`, the mark's one writer
   (`test_test_dealership_marker_has_one_writer.py`); `organisation/services/marked_test_dealership.py` answers whether
   a Betrieb is the test one and trading.
 - Staging's start command runs `alembic upgrade heads`, then `scripts/staging_start.py`, which runs the start-up

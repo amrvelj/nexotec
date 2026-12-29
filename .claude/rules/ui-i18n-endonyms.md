@@ -2,7 +2,7 @@
 paths:
   - "frontend/apps/dms/src/i18n/languageEndonyms.ts"
   - "frontend/apps/dms/src/architecture/language-endonyms*"
-  - "frontend/apps/dms/src/modules/aftersales/phone/PhoneMenu*"
+  - "frontend/apps/dms/src/shared/PhoneShellMenu*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/HistoryTab.tsx"
   - "frontend/apps/dms/src/modules/contact/contactOptions.ts"
   - "frontend/apps/dms/src/modules/contact/columns/contactListColumns.tsx"

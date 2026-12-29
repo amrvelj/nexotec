@@ -194,7 +194,7 @@
     "report": "Annoncer une maladie",
     "how": "Combien de temps êtes-vous absent aujourd'hui ?",
     "length": {
-      "whole": "Aujourd'hui, toute la journée",
+      "whole": "Toute la journée",
       "rest": "Le reste de la journée"
     },
     "needsApproval": "Demande une approbation. L'absence reste demandée jusqu'à la décision.",
