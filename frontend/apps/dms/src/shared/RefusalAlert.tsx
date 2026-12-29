@@ -1,6 +1,6 @@
 import { Alert, Button, Group, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import type { Refusal } from './refusal'
+import type { Refusal } from './useRefusal'
 
 /** The refusal, with «Neu laden» only for a stale version. */
 export function RefusalAlert({

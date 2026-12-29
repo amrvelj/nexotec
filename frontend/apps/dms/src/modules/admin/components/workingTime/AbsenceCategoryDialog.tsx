@@ -6,11 +6,11 @@ import type { AbsenceColour, WorktimeAbsenceCategoryRead, WorktimeAbsenceCategor
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
-import { RefusalAlert } from '../plannerResources/RefusalAlert'
-import { useSave } from '../plannerResources/useSave'
+import { RefusalAlert } from '../../../../shared/RefusalAlert'
+import { useSave } from '../../../../shared/useSave'
 import { CATEGORY_SWITCHES, COLOURS, LAST_PLACE, type CategorySwitch } from './absenceCategoryForm'
 import { ColourSwatch } from './ColourSwatch'
-import { useFocusRefused } from './useFocusRefused'
+import { useFocusRefused } from '../../../../shared/useFocusRefused'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 const NAME_LENGTH = 80

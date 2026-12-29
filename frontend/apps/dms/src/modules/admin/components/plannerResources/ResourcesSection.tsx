@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { LocationRead, QualificationRead, ResourceRead, TechnicianTypeRead, WorkplaceTypeRead } from '../../../../api/types'
 import { formatDateOnly } from '../../../../shared/format'
-import { entryName } from './refusal'
+import { entryName } from '../../../../shared/displayNames'
 
 const ALL = '__all__'
 

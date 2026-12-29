@@ -14,18 +14,13 @@ import type {
 } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { PlannerBaseValuesLine } from '../components/administration/BaseValuesLine'
-import {
-  ConfirmDialog,
-  ListEntryDialog,
-  ResourceDialog,
-  WorkingHoursDialog,
-  type ListEntry,
-  type PlannerList,
-} from '../components/plannerResources/PlannerDialogs'
+import { ConfirmDialog } from '../../../shared/ConfirmDialog'
+import { ListEntryDialog, ResourceDialog, WorkingHoursDialog, type ListEntry, type PlannerList } from '../components/plannerResources/PlannerDialogs'
 import { PlannerListSection } from '../components/plannerResources/PlannerListSection'
 import { ResourcesSection } from '../components/plannerResources/ResourcesSection'
-import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
-import { entryName, useRefusal } from '../components/plannerResources/refusal'
+import { RefusalAlert } from '../../../shared/RefusalAlert'
+import { entryName } from '../../../shared/displayNames'
+import { useRefusal } from '../../../shared/useRefusal'
 import { useSettingArea } from '../components/settings/useSettings'
 import { closeOnly } from '../../../shared/closeOnly'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
@@ -98,7 +93,7 @@ export function PlannerResourcesPage() {
   // The same query the Grundwerte line reads: a failed read is said once, above.
   const settings = useSettingArea(dealershipId, 'planning')
 
-  const { refusal, refuse, clear, reloadLabel } = useRefusal()
+  const { refusal, refuse, clear, reloadLabel } = useRefusal('plannerResources.saveError')
   const [entryDialog, setEntryDialog] = useState<{ list: PlannerList; entry: ListEntry | null } | null>(null)
   const [deleting, setDeleting] = useState<{ list: PlannerList; entry: ListEntry } | null>(null)
   const [resourceDialog, setResourceDialog] = useState<{ kind: 'person' | 'workplace'; resource: ResourceRead | null } | null>(
@@ -245,6 +240,7 @@ export function PlannerResourcesPage() {
           title={t(`plannerResources.${deleting.list}.deleteTitle`)}
           body={t('plannerResources.actions.deleteBody', { name: name(deleting.entry) })}
           actionLabel={t('plannerResources.actions.delete')}
+          fallbackKey="plannerResources.saveError"
           onClose={() => setDeleting(closeOnly(deleting))}
           onReload={reload}
           onConfirm={async () => {
@@ -287,6 +283,7 @@ export function PlannerResourcesPage() {
           title={t('plannerResources.deactivate.title')}
           body={t('plannerResources.deactivate.body', { name: resourceName(deactivating) })}
           actionLabel={t('plannerResources.actions.deactivate')}
+          fallbackKey="plannerResources.saveError"
           onClose={() => setDeactivating(closeOnly(deactivating))}
           onReload={reload}
           onConfirm={async () => {

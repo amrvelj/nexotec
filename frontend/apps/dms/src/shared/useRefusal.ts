@@ -1,8 +1,6 @@
 import { useCallback, useState } from 'react'
-import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
-import { asksToReload } from '../../../../shared/apiRefusal'
-
-export { entryName } from '../../../../shared/displayNames'
+import { useInlineEditRefusal } from './useInlineEditRefusal'
+import { asksToReload } from './apiRefusal'
 
 export interface Refusal {
   text: string
@@ -11,11 +9,11 @@ export interface Refusal {
 }
 
 /**
- * KAN-808 — a refused write as the planner-resources screen shows it: the
+ * KAN-808 — a refused write as a list or a dialog shows it: the
  * refusal in the UI language through the app's one helper (`apiRefusalText`,
  * by way of `useInlineEditRefusal`), and whether only a reload can help.
  */
-export function useRefusal(fallbackKey = 'plannerResources.saveError') {
+export function useRefusal(fallbackKey: string) {
   const { describeError, reloadLabel } = useInlineEditRefusal(fallbackKey)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const refuse = useCallback(
