@@ -38,7 +38,7 @@ from app.core.due_work_model import DueState, DueWork
 from tests.identity_support import platform_admin_headers
 from tests.membership_support import create_dealership, create_user, manager_of
 from tests.postgres_only import POSTGRES_SQL, ROW_LOCKS
-from tests.race_support import hold_until_released
+from tests.race_support import hold_until_released, wait_until_a_backend_waits_on_a_lock
 
 NOW = dt.datetime(2026, 12, 29, 17, 0, tzinfo=dt.UTC)
 
@@ -333,6 +333,23 @@ def test_a_failure_after_the_handler_counts_as_an_attempt_and_never_blocks_the_r
     assert probes == {"probe-second"}  # the first row's work went back with its marking
 
 
+def test_a_failed_marking_is_not_counted_twice_once_another_worker_moved_the_row(factory):
+    """Between the rollback of a failed marking and its count, another worker may take the row and
+    count its own attempt (moving its next attempt on): this cycle then counts nothing more."""
+
+    _schedule(factory, due_at=NOW - dt.timedelta(minutes=1))
+    row_id = _row(factory).id
+    with factory() as db:  # the other worker's count, meanwhile
+        db.get(DueWork, row_id).next_attempt_at = NOW + RETRY_PAUSE_FIRST
+        db.commit()
+    result = due_work.DueRunResult()
+
+    due_work._record_failure_after_the_handler(factory, row_id, NOW, RuntimeError("the marking failed"), result)
+
+    assert (result.retried, result.dead) == ([], [])
+    assert _row(factory).attempts == 0
+
+
 @POSTGRES_SQL
 def test_the_handlers_time_budget_does_not_govern_the_harnesss_own_bookkeeping(factory, monkeypatch):
     sessions: list = []
@@ -416,7 +433,7 @@ def test_two_workers_beating_first_on_a_fresh_database_keep_one_row(factory):
         record_worker_heartbeat(first, now=NOW)  # not committed yet
         other = threading.Thread(target=second_worker)
         other.start()
-        other.join(timeout=0.5)  # it waits on the first's row
+        wait_until_a_backend_waits_on_a_lock(factory.kw["bind"])  # it waits on the first's row
         first.commit()
         other.join(timeout=60)
     finally:

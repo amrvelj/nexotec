@@ -194,46 +194,55 @@ def _set_statement_timeout(db: Session, budget: dt.timedelta | None) -> None:
         db.execute(text(f"SET LOCAL statement_timeout = {max(1, int(budget.total_seconds() * 1000))}"))
 
 
-def _record_failure(
+def _count_failure(db: Session, row: DueWork, now: dt.datetime, exc: BaseException, result: DueRunResult) -> None:
+    """One failed attempt on a row the caller holds locked: retried after a growing pause, the last
+    one dead-lettered with an ERROR line. Commits the caller's transaction."""
+
+    label = f"{row.handler_name}:{row.key}"
+    row.attempts += 1
+    row.last_error = f"{type(exc).__name__}: {exc}"[:_ERROR_LENGTH]
+    extra: dict[str, object] = {
+        "handler": row.handler_name,
+        "dueKey": row.key,
+        "dueWorkId": str(row.id),
+        "attempts": row.attempts,
+    }
+    if row.attempts >= MAX_ATTEMPTS:
+        row.state = DueState.DEAD
+        db.commit()
+        logger.error("due work dead-lettered after its last attempt", exc_info=exc, extra=extra)
+        result.dead.append(label)
+    else:
+        pause = _pause_after(row.attempts)
+        # From the cycle's own clock, the one that found the row due.
+        row.next_attempt_at = now + pause
+        db.commit()
+        logger.warning(
+            "due work failed, will retry",
+            exc_info=exc,
+            extra={**extra, "retryInSeconds": pause.total_seconds()},
+        )
+        result.retried.append(label)
+
+
+def _record_failure_after_the_handler(
     session_factory: sessionmaker, row_id: uuid.UUID, now: dt.datetime, exc: BaseException, result: DueRunResult
 ) -> None:
-    """A failed attempt, in a transaction of its own: whatever the handler or the done-marking left
-    behind was rolled back, so the row is read again under its lock and its attempt counted."""
+    """The handler succeeded but marking its row done (or the commit) failed: that transaction is
+    gone, the handler's work with it, so the attempt is counted in a new one, the row read again
+    under its lock and only while it is still due by this cycle's clock (another worker that took it
+    meanwhile counts its own attempt)."""
 
     with session_factory() as db:
         row = db.scalars(
             select(DueWork)
-            .where(DueWork.id == row_id, DueWork.state == DueState.PENDING)
+            .where(DueWork.id == row_id, DueWork.state == DueState.PENDING, DueWork.next_attempt_at <= now)
             .with_for_update(skip_locked=True)
         ).first()
-        if row is None:  # withdrawn, or another worker took it once our lock was gone
+        if row is None:
             db.rollback()
             return
-        label = f"{row.handler_name}:{row.key}"
-        row.attempts += 1
-        row.last_error = f"{type(exc).__name__}: {exc}"[:_ERROR_LENGTH]
-        extra: dict[str, object] = {
-            "handler": row.handler_name,
-            "dueKey": row.key,
-            "dueWorkId": str(row.id),
-            "attempts": row.attempts,
-        }
-        if row.attempts >= MAX_ATTEMPTS:
-            row.state = DueState.DEAD
-            db.commit()
-            logger.error("due work dead-lettered after its last attempt", exc_info=exc, extra=extra)
-            result.dead.append(label)
-        else:
-            pause = _pause_after(row.attempts)
-            # From the cycle's own clock, the one that found the row due.
-            row.next_attempt_at = now + pause
-            db.commit()
-            logger.warning(
-                "due work failed, will retry",
-                exc_info=exc,
-                extra={**extra, "retryInSeconds": pause.total_seconds()},
-            )
-            result.retried.append(label)
+        _count_failure(db, row, now, exc, result)
 
 
 def _handle_one(session_factory: sessionmaker, row_id: uuid.UUID, now: dt.datetime, result: DueRunResult) -> None:
@@ -263,7 +272,13 @@ def _handle_one(session_factory: sessionmaker, row_id: uuid.UUID, now: dt.dateti
             with db.begin_nested():
                 _set_statement_timeout(db, registration.budget)
                 registration.handler(db, item)
-            took = time.monotonic() - started
+        except Exception as exc:  # noqa: BLE001 - any failure of a handler is the harness's to count
+            # The savepoint took the handler's work (and its SET LOCAL) back; the row is still ours,
+            # locked, so the attempt is counted in this same transaction.
+            _count_failure(db, row, now, exc, result)
+            return
+        took = time.monotonic() - started
+        try:
             # The savepoint's release keeps a SET LOCAL: the marking is not the handler's to time.
             _set_statement_timeout(db, None)
             finished = utcnow()
@@ -272,11 +287,10 @@ def _handle_one(session_factory: sessionmaker, row_id: uuid.UUID, now: dt.dateti
             row.done_at = finished
             row.last_error = None
             db.commit()
-        except Exception as exc:  # noqa: BLE001 - any failure of a handler or of its marking is the harness's to count
-            # The handler's work and the done-marking go back together: the row is not done, and
-            # its failure is counted in a transaction of its own (a broken one cannot count it).
+        except Exception as exc:  # noqa: BLE001 - a failed marking is counted as the handler's attempt
+            # The handler's work and the done-marking go back together: the row is not done.
             db.rollback()
-            _record_failure(session_factory, row_id, now, exc, result)
+            _record_failure_after_the_handler(session_factory, row_id, now, exc, result)
             return
         result.done.append(label)
         logger.info(
