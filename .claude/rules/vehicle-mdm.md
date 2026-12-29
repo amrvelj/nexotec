@@ -92,39 +92,9 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   known car (by number: the group's only, KAN-1672), with or without a provider contract — never options, colours, tyres or images
   (`test_shared_identity_lookup_response_shape.py`, `test_shared_lookup_carries_master_data.py`).
 
-## The Kontrollschild register is the dealer group's (ADR-039 as amended)
-- `vehicle_plate.group_id`; every read and write in `services/plate.py` names the caller's group
-  from the token: search, the Plates tab, the lookup's `currentPlate`, the Vehicle 360 read's `currentPlate`
-  and the trade-in match (`vehicle.public.match_vehicle(group_id=…)`) never see another group's plate (`plate.py` is on
-  the group-read allow-list). Reconciliation checks the group against the recording Betrieb's.
-- A plate is stored in one spelling (`normalise_kontrollschild`); «current» is the **Swiss** day
-  (`plate.swiss_today`), never UTC.
-- Recording: a plate current on another car of the group is 409 `plate_current_on_other_vehicle`
-  with that car in `details.holders`, named plainly (ADR-361). The answer is the same POST with
-  `moveFrom` (the listed assignments with their versions; each ends the day before) or
-  `wechselschildWith` (one other car; a group of at most two), serialised per plate by an advisory
-  lock. Rows are never deleted — «beenden» ends one under If-Match.
-- A sold car's plate is entered at Sales' «Rechnung anfordern», checked by
-  `vehicle.public.check_plate_handover` and recorded by the consumer
-  `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered. The
-  incumbent-DMS import (FR-V-08) is not built.
-- `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
-- Audit rows of a plate write carry the plate, validity and plate group (KAN-1169); its facts
-  `vehicle.vehicle_plate.recorded` / `.ended` carry car and validity, **never the plate value**. Every write
-  service of Vehicle has a production caller (`test_vehicle_write_services_have_a_caller.py`).
-
-## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
-- Plates are not restricted: no per-user limit, no refusal, no withheld flag and **no
-  audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
-  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions hand out no
-  plate); the plate routes read through it
-  (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
-  The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168), kept on the group's own list row
-  (`plate.current_plate_of`; `vehicle-list-values.md`) - never the register listed alone.
-  Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
-  the caller's group): the workshop (`car_names.py`, `technician_day`, `workshop_read`), the billing package (`current_plate_for_billing_package`), and
-  Stock's grid, item reads (the detail header) and group stock row (ADR-384: Stock binds its sort and filter per
-  request from those values and stores no plate).
+## The Kontrollschild register
+The group's register, recording, ending, the plate at «Rechnung anfordern» and why a plate read is a plain read
+(ADR-039 as amended, ADR-361): `vehicle-plates.md`.
 
 ## Changes and audits
 - A VIN change on a car the caller's Betrieb holds in stock is refused (KAN-667, ADR-160; own Betrieb only, never another's; the

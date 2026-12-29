@@ -318,6 +318,61 @@ MOVED = [
         "`test_kan1048_sqlite_lane_markers.py` finds a bare `DISABLE TRIGGER`",
         ["tests/architecture/test_kan1048_sqlite_lane_markers.py"],
     ),
+    # KAN-1662: inventory.md and vehicle-mdm.md were full (11,999 and 11,964 of 12,000 bytes).
+    (
+        "inventory-money.md",
+        "**One margin formula, `services/margin.py`**",
+        [
+            "app/inventory/services/margin.py",
+            "app/inventory/services/stock_grid.py",
+            "app/inventory/public.py",
+            "app/sales/services/deal_margin.py",
+            "tests/inventory/test_kan1265_cost_basis_margin.py",
+            "tests/inventory/test_kan1322_stock_margin_column.py",
+        ],
+    ),
+    (
+        "inventory-money.md",
+        "**Prices** (Anto, KAN-920): the server refuses only a price at or below zero",
+        [
+            "app/inventory/services/stock_item.py",
+            "app/inventory/services/pricing.py",
+            "app/inventory/schemas/stock_item.py",
+            "frontend/apps/dms/src/modules/stock/pricePlausibility.ts",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/usePriceConfirmation.tsx",
+        ],
+    ),
+    (
+        "inventory-money.md",
+        "**Landed cost is Wagenbuch lines**",
+        ["app/inventory/services/ledger.py", "app/inventory/services/purchase.py", "tests/inventory/test_kan920_purchase_price_and_landed_cost.py"],
+    ),
+    (
+        "vehicle-plates.md",
+        "«current» is the **Swiss** day",
+        [
+            "app/vehicle/services/plate.py",
+            "app/vehicle/models/plate.py",
+            "app/vehicle/public.py",
+            "tests/vehicle/test_vehicle_plate_recording.py",
+            "tests/plate_support.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "Plates are not restricted: no per-user limit",
+        [
+            "app/vehicle/services/plate.py",
+            "app/vehicle/api/vehicle_mdm.py",
+            "app/aftersales/services/car_names.py",
+            "tests/architecture/test_plate_lookup_is_not_enumerable.py",
+        ],
+    ),
+    (
+        "vehicle-plates.md",
+        "A sold car's plate is entered at Sales' «Rechnung anfordern»",
+        ["app/vehicle/consumers.py", "tests/sales/test_sales_invoice_plate_handover.py"],
+    ),
 ]
 
 
@@ -378,6 +433,8 @@ def _passages(name: str) -> list[str]:
     ("sales-screens.md", "**The Sales list** (tabs, search)", "sales-list.md"),
     ("sales-screens.md", "What the five pricing inputs hold back", "ui-number-fields.md"),
     ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
+    ("inventory.md", "**Money on the car**", "inventory-money.md"),
+    ("vehicle-mdm.md", "## The Kontrollschild register", "vehicle-plates.md"),
 ])
 def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
     """In the passage the ruling left, not somewhere else in the file."""

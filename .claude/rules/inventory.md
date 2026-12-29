@@ -95,23 +95,8 @@ Its sub-areas have their own inventory-*.md. Last verified against main@e3ef324 
   colour filled in at night or at a reuse is no change of the car.
 - **ADR-074** — a trade-in's `valuationRef` is written by Stock's own consumer
   (`valuation-trade-in.md`).
-- **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
-  (`services/purchase.py::record_purchase`) from the purchase price and the dealership's `vat_rate`,
-  apart from landed cost, overridable (audited); no rate, no booking (KAN-1693). Stock owns it.
-- **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure stored on the stock item.
-  The purchase's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
-  the booking (key `purchase:…`, reversed by its storno); any other is booked by hand.
-- **One margin formula, `services/margin.py`** (KAN-1327; Anto, 24.12.2026; ADR-291 (8), ADR-433), for Stock and,
-  through `inventory.public`, Sales: the sale price incl. MWST − the cost basis, in percent of that price. The cost basis is
-  what was paid incl. VAT: the purchase price (from a VAT-charging supplier with its VAT at the Betrieb's `vat_rate`; no rate:
-  no cost basis) + every `landed_cost` line as booked; the fiktiver Vorsteuerabzug never lowers it. Its SQL twin
-  (`grid_margin_expression`, KAN-1322) serves the grid's «Marge», bound per request to that rate.
-- **Prices** (Anto, KAN-920): the server refuses only a price at or below zero (422
-  `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
-  purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are
-  asked on screen (`pricePlausibility.ts`, `usePriceConfirmation`), never refused.
-  **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`,
-  `test_inventory_purchase.py`).
+- **Money on the car** (the fiktiver Vorsteuerabzug, landed cost as Wagenbuch lines, the one margin formula, what a
+  price may be; no `vatTreatment`): `inventory-money.md`.
 
 ## Reservations, the sweep, numbers
 - A manual configuration's pipeline item is created reserved for its contract; a stock car's
