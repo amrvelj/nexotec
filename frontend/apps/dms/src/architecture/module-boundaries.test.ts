@@ -164,7 +164,7 @@ const MODULE_WORDS: Record<string, string[]> = {
   vehicle: ['Vehicle', 'Catalogue', 'Configurator'],
   // KAN-1873: «Zeit». Verwaltung › Arbeitszeit's screens (`WorkingTimePage`, `AbsenceCategoriesSection`)
   // carry these words too and stay in modules/admin/ (A-RULE-0).
-  worktime: ['TimePage', 'Absence'],
+  worktime: ['TimePage', 'Absence', 'SickReport'],
 }
 
 /** Outside src/modules/, these folders may carry a module's word: shared API types, bundles, the guards. */

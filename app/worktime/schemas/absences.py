@@ -179,6 +179,8 @@ class WorktimeAbsenceChoice(CamelModel):
     colour: AbsenceColour
     needs_approval: bool
     takes_holiday_days: bool
+    # The one «Krank melden» reports with; on none when the Betrieb no longer offers it.
+    is_sickness: bool
 
 
 class WorktimeAbsenceChoiceList(CamelModel):

@@ -2,16 +2,8 @@
   "title": "I miei lavori",
   "back": "Indietro",
   "menu": {
-    "open": "Menu",
     "notifications": "Notifiche",
-    "language": "Lingua",
-    "languages": {
-      "de": "Tedesco",
-      "fr": "Francese",
-      "it": "Italiano",
-      "en": "Inglese"
-    },
-    "signOut": "Esci"
+    "absences": "Le mie assenze"
   },
   "search": {
     "label": "Cerca un veicolo in officina",

@@ -54,7 +54,7 @@ from app.worktime.services.absence_rights import Actor, standing_of
 from app.worktime.services.absence_views import may_open
 from app.worktime.services.categories import list_categories
 from app.worktime.services.platform_refs import name_of_member
-from app.worktime.services.starting_set import ensure_starting_set
+from app.worktime.services.starting_set import SICKNESS, ensure_starting_set
 from app.worktime.services.viewers import Viewer, viewer_of
 
 router = APIRouter(
@@ -232,6 +232,7 @@ def list_absence_choices(
                 colour=row.colour,
                 needs_approval=row.needs_approval,
                 takes_holiday_days=row.takes_holiday_days,
+                is_sickness=row.seed_code == SICKNESS,
             )
             for row in list_categories(db, dealership_id=dealership_id, include_inactive=False)
         ]

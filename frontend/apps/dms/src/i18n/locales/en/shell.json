@@ -166,5 +166,15 @@
       "body": "You are working in the business {{name}}. This page shows Nexotec's own data. “{{end}}” closes the business and opens the page.",
       "toAdministration": "To the business's administration"
     }
+  },
+  "phoneMenu": {
+    "open": "Menu",
+    "language": "Language",
+    "languages": {
+      "de": "German",
+      "fr": "French",
+      "it": "Italian",
+      "en": "English"
+    }
   }
 }

@@ -166,5 +166,15 @@
       "body": "Sie arbeiten im Betrieb {{name}}. Diese Seite zeigt die eigenen Daten von Nexotec. «{{end}}» schliesst den Betrieb und öffnet die Seite.",
       "toAdministration": "Zur Verwaltung des Betriebs"
     }
+  },
+  "phoneMenu": {
+    "open": "Menü",
+    "language": "Sprache",
+    "languages": {
+      "de": "Deutsch",
+      "fr": "Französisch",
+      "it": "Italienisch",
+      "en": "Englisch"
+    }
   }
 }

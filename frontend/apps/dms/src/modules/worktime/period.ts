@@ -52,7 +52,7 @@ export function periodToForm(period: WorktimeAbsencePeriodRead): PeriodForm {
   }
 }
 
-const isoWeekday = (day: string) => new Date(day).getUTCDay() || 7
+export const isoWeekday = (day: string) => new Date(day).getUTCDay() || 7
 
 /** Half a day, or hours, of one day: there is no last day to enter. */
 export const isOneDay = (form: PeriodForm) => form.length !== 'whole' && !form.weekly

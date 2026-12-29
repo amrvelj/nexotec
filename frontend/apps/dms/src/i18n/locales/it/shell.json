@@ -167,5 +167,15 @@
       "body": "Sta lavorando nell'azienda {{name}}. Questa pagina mostra i dati propri di Nexotec. «{{end}}» chiude l'azienda e apre la pagina.",
       "toAdministration": "All'amministrazione dell'azienda"
     }
+  },
+  "phoneMenu": {
+    "open": "Menu",
+    "language": "Lingua",
+    "languages": {
+      "de": "Tedesco",
+      "fr": "Francese",
+      "it": "Italiano",
+      "en": "Inglese"
+    }
   }
 }

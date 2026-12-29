@@ -31,6 +31,8 @@ from app.worktime.services.locks import lock_settings
 ENTITY_TYPE = "worktime_starting_set"
 # Changes with any change of `SAMPLES`; a Betrieb keeps the edition it was given.
 EDITION = "2026-12"
+# What «Krank melden» reports with, whatever the Betrieb calls it since: a sample keeps its code.
+SICKNESS = "sickness"
 
 
 @dataclass(frozen=True)
@@ -57,7 +59,7 @@ SAMPLES: tuple[SampleCategory, ...] = (
         "holidays", "Ferien", "Vacances", "Vacanze", "Holidays", AbsenceColour.GREEN,
         working_time=True, holiday_days=True, approval=True, visible=True,
     ),
-    _sample("sickness", "Krankheit", "Maladie", "Malattia", "Sickness", AbsenceColour.RED, working_time=True),
+    _sample(SICKNESS, "Krankheit", "Maladie", "Malattia", "Sickness", AbsenceColour.RED, working_time=True),
     _sample("accident", "Unfall", "Accident", "Infortunio", "Accident", AbsenceColour.RED, working_time=True),
     _sample(
         "vocational_school", "Berufsschule", "École professionnelle", "Scuola professionale", "Vocational school",

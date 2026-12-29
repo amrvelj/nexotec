@@ -2,16 +2,8 @@
   "title": "My work",
   "back": "Back",
   "menu": {
-    "open": "Menu",
     "notifications": "Notifications",
-    "language": "Language",
-    "languages": {
-      "de": "German",
-      "fr": "French",
-      "it": "Italian",
-      "en": "English"
-    },
-    "signOut": "Sign out"
+    "absences": "My absences"
   },
   "search": {
     "label": "Find a vehicle in the workshop",

@@ -26975,6 +26975,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Issickness */
+            isSickness: boolean;
             /** Name */
             name: string;
             /** Nametranslations */

@@ -178,5 +178,20 @@
       "change_refused": "Änderung abgelehnt von {{name}}.",
       "change_withdrawn": "Änderungsantrag zurückgezogen von {{name}}."
     }
+  },
+  "phone": {
+    "back": "Zurück",
+    "dayCount_one": "{{count, number}} Tag",
+    "dayCount_other": "{{count, number}} Tage"
+  },
+  "sick": {
+    "report": "Krank melden",
+    "how": "Wie lange sind Sie heute weg?",
+    "length": {
+      "whole": "Heute, ganzer Tag",
+      "rest": "Rest des Tages"
+    },
+    "needsApproval": "Braucht eine Bewilligung. Die Absenz bleibt beantragt, bis jemand entscheidet.",
+    "longer": "Dauert es länger als heute, wählen Sie «Absenz beantragen»."
   }
 }

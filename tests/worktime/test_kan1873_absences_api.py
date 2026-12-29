@@ -292,10 +292,21 @@ def test_the_choices_are_the_active_kinds_and_come_with_the_first_read(client, d
     g = garage
     items = ask(g, g.marco, "GET", "absence-choices", role=TECH)["items"]
     assert [item["name"] for item in items][:2] == ["Ferien", "Krankheit"] and len(items) == 10
-    assert set(items[0]) == {"id", "name", "nameTranslations", "colour", "needsApproval", "takesHolidayDays"}
-    db_session.get(WorktimeAbsenceCategory, g.kinds["sickness"]).is_active = False
+    assert set(items[0]) == {"id", "name", "nameTranslations", "colour", "needsApproval", "takesHolidayDays", "isSickness"}
+
+    # «Krank melden» finds its kind by where it came from, not by its name, and only while it is offered.
+    def of_sickness() -> list[str]:
+        return [item["name"] for item in ask(g, g.marco, "GET", "absence-choices")["items"] if item["isSickness"]]
+
+    assert of_sickness() == ["Krankheit"]
+    sickness = db_session.get(WorktimeAbsenceCategory, g.kinds["sickness"])
+    sickness.name, sickness.is_sample = "Krank gemeldet", False
     db_session.commit()
-    assert "Krankheit" not in [item["name"] for item in ask(g, g.marco, "GET", "absence-choices")["items"]]
+    assert of_sickness() == ["Krank gemeldet"]
+    sickness.is_active = False
+    db_session.commit()
+    assert of_sickness() == []
+    assert len(ask(g, g.marco, "GET", "absence-choices")["items"]) == 9
 
     fresh = Betrieb(client, db_session)
     assert len(fresh.call("GET", "absence-choices")["items"]) == 10

@@ -61,6 +61,7 @@ const NumberRangesPage = lazyPage(() => import('./modules/admin/pages/NumberRang
 const LabourRatesPage = lazyPage(() => import('./modules/admin/pages/LabourRatesPage'), 'LabourRatesPage', ['admin'])
 const PlannerResourcesPage = lazyPage(() => import('./modules/admin/pages/PlannerResourcesPage'), 'PlannerResourcesPage', ['admin'])
 const TimePage = lazyPage(() => import('./modules/worktime/pages/TimePage'), 'TimePage', ['worktime'])
+const PhoneTimePage = lazyPage(() => import('./modules/worktime/pages/PhoneTimePage'), 'PhoneTimePage', ['worktime'])
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage', ['workshop'])
 const ServicePackagesPage = lazyPage(() => import('./modules/admin/pages/ServicePackagesPage'), 'ServicePackagesPage', ['admin'])
 const AdvancedPage = lazyPage(() => import('./modules/admin/pages/administration/AdvancedPage'), 'AdvancedPage', ['admin'])
@@ -365,6 +366,8 @@ export default function App() {
             {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). His own
                 work, not a reading of the workshop: no reading right closes it (KAN-872). */}
             <Route element={<PhoneLayout />}>
+              {/* KAN-1873: «Meine Zeit» on the phone, everybody's: behind no module. */}
+              <Route path="/my-time" element={<PhoneTimePage />} />
               <Route element={<RequireEntitlement module="aftersales" />}>
                 <Route path="/workshop" element={<WorkshopMyDayPage />} />
                 <Route path="/workshop/jobs/:jobId" element={<WorkshopJobPage />} />

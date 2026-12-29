@@ -5,6 +5,7 @@ import type {
   WorktimeAbsencePreview,
   WorktimeAbsenceRead,
   WorktimeLedPeople,
+  WorktimePersonPatternsRead,
 } from '../../api/types'
 import { api } from '../../api/client'
 
@@ -29,6 +30,12 @@ export const peopleILeadQuery = (dealershipId: string) => ({
 export const personAbsencesQuery = (dealershipId: string, userId: string) => ({
   queryKey: [...worktimeKey(dealershipId), 'absences-of', userId],
   queryFn: () => api.get<WorktimeAbsenceList>(personAbsencesPath(dealershipId, userId)),
+})
+
+/** The person's own working hours; Verwaltung reads them under the same key. */
+export const patternsQuery = (dealershipId: string, userId: string) => ({
+  queryKey: [...worktimeKey(dealershipId), 'people', userId],
+  queryFn: () => api.get<WorktimePersonPatternsRead>(`${worktimePath(dealershipId)}/people/${userId}/patterns`),
 })
 
 export const absenceQuery = (dealershipId: string, absenceId: string) => ({

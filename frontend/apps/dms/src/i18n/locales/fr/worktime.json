@@ -183,5 +183,21 @@
       "change_refused": "Modification refusée par {{name}}.",
       "change_withdrawn": "Demande de modification retirée par {{name}}."
     }
+  },
+  "phone": {
+    "back": "Retour",
+    "dayCount_one": "{{count, number}} jour",
+    "dayCount_many": "{{count, number}} jours",
+    "dayCount_other": "{{count, number}} jours"
+  },
+  "sick": {
+    "report": "Annoncer une maladie",
+    "how": "Combien de temps êtes-vous absent aujourd'hui ?",
+    "length": {
+      "whole": "Aujourd'hui, toute la journée",
+      "rest": "Le reste de la journée"
+    },
+    "needsApproval": "Demande une approbation. L'absence reste demandée jusqu'à la décision.",
+    "longer": "Si cela dure plus qu'aujourd'hui, choisissez «Demander une absence»."
   }
 }

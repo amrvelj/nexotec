@@ -178,5 +178,20 @@
       "change_refused": "Change refused by {{name}}.",
       "change_withdrawn": "Change request withdrawn by {{name}}."
     }
+  },
+  "phone": {
+    "back": "Back",
+    "dayCount_one": "{{count, number}} day",
+    "dayCount_other": "{{count, number}} days"
+  },
+  "sick": {
+    "report": "Report sick",
+    "how": "How long are you away today?",
+    "length": {
+      "whole": "Today, the whole day",
+      "rest": "The rest of the day"
+    },
+    "needsApproval": "Needs an approval. The absence stays requested until somebody decides.",
+    "longer": "If it lasts longer than today, choose «Request absence»."
   }
 }

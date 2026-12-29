@@ -2,16 +2,8 @@
   "title": "Meine Arbeiten",
   "back": "Zurück",
   "menu": {
-    "open": "Menü",
     "notifications": "Benachrichtigungen",
-    "language": "Sprache",
-    "languages": {
-      "de": "Deutsch",
-      "fr": "Französisch",
-      "it": "Italienisch",
-      "en": "Englisch"
-    },
-    "signOut": "Abmelden"
+    "absences": "Meine Absenzen"
   },
   "search": {
     "label": "Fahrzeug im Haus suchen",

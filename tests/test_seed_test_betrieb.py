@@ -868,7 +868,7 @@ def test_two_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_techn
     assert {absence["category"]["name"] for absence in (asked, entered)} == {"Ferien"}
     # The same week, Monday to Friday and its Thursday and Friday, at least three weeks on.
     monday = dt.date.fromisoformat(entered["firstDay"])
-    assert monday.weekday() == 0 and monday > dt.date.today() + dt.timedelta(days=20)
+    assert monday.weekday() == 0 and monday > today_in_session_zone()[0] + dt.timedelta(days=20)
     assert [(dt.date.fromisoformat(a[key]) - monday).days for a in (entered, asked) for key in ("firstDay", "lastDay")] == [
         0, 4, 3, 4
     ]

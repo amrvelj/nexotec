@@ -27,6 +27,7 @@ function renderPhone() {
     <Routes>
       <Route element={<PhoneLayout />}>
         <Route path="/workshop" element={<WorkshopMyDayPage />} />
+        <Route path="/my-time" element={<h1>Meine Zeit</h1>} />
       </Route>
     </Routes>,
     { route: '/workshop' },
@@ -60,7 +61,7 @@ describe('the language on the technician\'s phone (KAN-1182)', () => {
 
     expect(choices(menu, 'Sprache').map((item) => item.textContent)).toEqual(['DEDeutsch', 'FRFranzösisch', 'ITItalienisch', 'ENEnglisch'])
     expect(chosen(menu, 'Sprache')).toEqual(['DEDeutsch'])
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Benachrichtigungen', 'Abmelden'])
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Benachrichtigungen', 'Meine Absenzen', 'Abmelden'])
   })
 
   for (const [code, own, title, menuName, language] of [
@@ -83,11 +84,18 @@ describe('the language on the technician\'s phone (KAN-1182)', () => {
     })
   }
 
+  it('leads to his own absences (KAN-1873)', async () => {
+    const user = userEvent.setup()
+    renderPhone()
+    await user.click(within(await openMenu(user, 'Meine Arbeiten', 'Menü')).getByRole('menuitem', { name: 'Meine Absenzen' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meine Zeit' })).toBeInTheDocument()
+  })
+
   it('is reached with the arrow keys, like every entry of the menu', async () => {
     const user = userEvent.setup()
     renderPhone()
     const menu = await openMenu(user, 'Meine Arbeiten', 'Menü')
-    within(menu).getByRole('menuitem', { name: 'Benachrichtigungen' }).focus()
+    within(menu).getByRole('menuitem', { name: 'Meine Absenzen' }).focus()
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Mes travaux' })).toBeInTheDocument()
