@@ -263,3 +263,25 @@ for (const width of [1440, 1024]) {
     if (process.env.KAN1651_SHOTS) await page.screenshot({ path: `${process.env.KAN1651_SHOTS}/kan1651-stock-list-${width}.png` })
   })
 }
+
+// KAN-1806: «km» read «142'300 …» at any window width: the column was 104 px, the mileages above have five digits.
+for (const width of [1440, 1024]) {
+  test(`«km» shows a six-digit mileage with its unit at ${width} px`, async ({ page }) => {
+    const mileages = [142300, 888888, 999999, 100000, 456789, 203040]
+    await page.setViewportSize({ width, height: 800 })
+    await serveStock(page)
+    await page.route('**/v1/inventory/stock-items?**', (route) => {
+      const items = ROWS.map((r, i) => ({ ...r, odometerKm: mileages[i] }))
+      const counted = new URL(route.request().url()).searchParams.get('limit') === '1'
+      return route.fulfill({ json: { items: counted ? [] : items, nextCursor: null, total: items.length, totalIsEstimate: false } })
+    })
+    await page.goto('/stock')
+    await expect(page.getByText('S-000006')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    // As `formatKilometres` writes it: the Swiss group sign is a plain apostrophe («142'300 km»).
+    const shown = mileages.map((km) => `${String(km).replace(/(\d{3})$/, "'$1")} km`)
+    await expect(page.getByRole('cell', { name: shown[0] })).toBeVisible()
+    expect(await notInFull(page, shown)).toEqual([])
+    if (process.env.KAN1806_SHOTS) await page.screenshot({ path: `${process.env.KAN1806_SHOTS}/kan1806-stock-list-${width}.png` })
+  })
+}

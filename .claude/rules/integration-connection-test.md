@@ -44,4 +44,6 @@ this file, and was at its size limit) by KAN-1637 (2026-12-27). -->
 - **The demo provider does not exist for a dealer on production** (KAN-1637): `services/demo_providers.py` is
   the one place that says so, from `DMS_ENVIRONMENT` (fails closed). A new dealer-facing read of providers or
   connections takes `connection_shown_to_dealers()` / `hidden_from_dealers()`. Staff see it everywhere;
-  development, tests and staging keep it.
+  development, tests and staging keep it. On production a connection to it never answers, whatever its environment
+  (KAN-1801): `call_capability` refuses before the adapter is built (`DemoProviderOnProductionError`, the test access's
+  failure kind, audited `demo_refused_in_production`, no change on «Änderungen durch Nexotec»), and `resolve_adapter` builds none.
