@@ -44,7 +44,7 @@ function listing(state: PublishingRead['state'], blockingConditions: BlockingCon
   return {
     id: 'pub-1', stockItemId: ID, channel: 'autoscout24', state, transmissionStatus: 'transmitted', lastPublishedAt: null,
     lastAttemptedAt: null, lastTransmissionError: null, blockingConditions,
-    listingChecks: blockingConditions.map((c) => ({ field: c.field, met: false })), bemerkungen: null, haendlerbemerkungen: null,
+    listingChecks: blockingConditions.map((c) => ({ field: c.field, met: false, code: c.code })), bemerkungen: null, haendlerbemerkungen: null,
     pdfDocumentRef: null, youtubeUrl: null, zusatztitel: null, zustandsbeschreibung: null, version: 1,
   } as PublishingRead
 }
@@ -136,6 +136,16 @@ afterEach(() => {
 })
 
 describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
+  it('a body AutoScout24 has no word for: the chip «Karosserie» says why, by its code (KAN-1665)', async () => {
+    const notWorded = { field: 'Aufbau', message: 'Für diese Karosserieform kennt der Marktplatz keine Bezeichnung.', code: 'body_style_not_worded' }
+    install({ item: ORDERED, publishing: listing('not_published', [notWorded]) })
+    renderPage()
+
+    const region = await box()
+    const [chip] = within(row(region, 'notPublished')).getAllByRole('listitem').filter((c) => c.textContent?.includes('Karosserie'))
+    expect(chip).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingConditionByCode.body_style_not_worded'))
+  })
+
   it('an ordered car: all four, in order, «Einkauf erfassen» filled and the other steps outline, above the tabs', async () => {
     install({ item: ORDERED, publishing: listing('not_published', [PHOTOS_MISSING, COLOUR_MISSING]) })
     renderPage()

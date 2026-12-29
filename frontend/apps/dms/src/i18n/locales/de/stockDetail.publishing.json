@@ -16,6 +16,9 @@
     "publishingProfile": "Im Publikationsprofil fehlt eine Angabe.",
     "other": "Diese Angabe fehlt für den Marktplatz."
   },
+  "blockingConditionByCode": {
+    "body_style_not_worded": "AutoScout24 kennt für diese Karosserieform noch keine Bezeichnung; Nexotec muss sie zuerst zuordnen."
+  },
   "channelsTitle": "Kanäle",
   "published": "Publiziert",
   "notPublished": "Nicht publiziert",

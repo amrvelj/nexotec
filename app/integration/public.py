@@ -168,6 +168,7 @@ from app.integration.services.mail_sending import (
     resolve_sender,
 )
 from app.integration.services.mail_sending import register_revokers as register_mail_grant_revokers
+from app.integration.services.marketplace_bodies import marketplace_lacks_body_style_word
 from app.integration.services.message_delivery import (
     WhatsAppTemplate,
     check_deliverable,
@@ -251,6 +252,7 @@ __all__ = [
     "get_enabled_connection",
     "get_entitlement",
     "latest_deliveries",
+    "marketplace_lacks_body_style_word",
     "marketplace_refuses_vehicle_kind",
     "message_delivery_recipient_reference_check",
     "oldest_dealership_label_age_seconds",

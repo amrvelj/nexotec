@@ -93,8 +93,9 @@ _FAHRZEUGART_BY_CONDITION = {
 # KAN-1310: the canonical `body_style` codes (the platform's reference list) in AutoScout24's German
 # words. A hatchback goes as «Limousine», what auto-i-dat calls one too (its codes name no hatchback; a Golf is
 # a «Limousine»).
-# A body added to that list needs its word here: an unmapped code would go out as it is. A migration that
-# seeds one without its word fails tests/integration/test_kan1626_aufbau_covers_the_seeded_body_styles.py.
+# A body added to that list needs its word here. A migration that seeds one without its word fails
+# tests/integration/test_kan1626_aufbau_covers_the_seeded_body_styles.py; one a platform admin adds at run
+# time holds the car back on this channel (`names_body_style`, KAN-1665, a blocking condition in Stock).
 _AUFBAU_BY_BODY_STYLE = {
     "sedan": "Limousine",
     "hatchback": "Limousine",
@@ -105,6 +106,14 @@ _AUFBAU_BY_BODY_STYLE = {
     "van": "Van",
     "pickup": "Pick-up",
 }
+
+
+def names_body_style(body_style: str) -> bool:
+    """Whether the file has a word for this canonical `body_style` code (KAN-1665). Stock asks it before it
+    publishes a car whose body is a code of the reference list, so a code a platform admin adds to the list
+    at run time is held back by a blocking condition instead of going out as its raw code."""
+
+    return body_style in _AUFBAU_BY_BODY_STYLE
 
 # Chosen once and kept (§4.3 rules 1 and 6): a change is an explicit,
 # reviewed edit here, agreed with AutoScout24 first once the account is

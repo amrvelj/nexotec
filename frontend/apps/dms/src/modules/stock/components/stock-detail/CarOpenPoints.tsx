@@ -22,6 +22,8 @@ import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/t
 
 interface ListingChip {
   key: string
+  /** The check's own code where the field alone does not tell its sentence (KAN-1665). */
+  code?: string | null
   label: string
   met: boolean
 }
@@ -45,7 +47,7 @@ function boardRank(field: string): number {
 function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead): ListingChip[] {
   const checks = listing.listingChecks ?? []
   const ordered = [...checks].sort((a, b) => boardRank(a.field) - boardRank(b.field))
-  const chips: ListingChip[] = ordered.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
+  const chips: ListingChip[] = ordered.map((c) => ({ key: c.field, code: c.code, label: blockingConditionLabel(t, c.field), met: c.met }))
   if (item.condition === 'new' && !checks.some((c) => c.field === 'InvSetzJahr')) {
     const after = chips.findIndex((c) => c.key === 'Kilometer')
     chips.splice(after < 0 ? chips.length : after + 1, 0, {
@@ -226,7 +228,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
               style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}
             >
               {chips.map((chip, index) => (
-                <li key={`${chip.key}-${index}`} title={chip.met ? undefined : blockingConditionText(t, chip.key)}>
+                <li key={`${chip.key}-${index}`} title={chip.met ? undefined : blockingConditionText(t, chip.key, chip.code)}>
                   <Badge tone={chip.met ? 'success' : 'destructive'}>{`${chip.met ? '✓' : '✗'} ${chip.label}`}</Badge>
                 </li>
               ))}
