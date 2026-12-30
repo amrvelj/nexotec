@@ -34,8 +34,9 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
 - **Stamping is refused only to somebody without a pattern in force that says `stamps`**; no hour, day off, holiday or absence
   refuses it. An open presence can always be ended.
 - **Append-only in the database:** a presence is never removed and only its times move; its person, day and first origin
-  stay. Every time entered by hand, a missing end completed among them, writes a `worktime_presence_correction` with old
-  and new times in the same transaction: the night reports times that neither a stamp nor a correction accounts for.
+  stay, and where and when its end was recorded is written once (`write_once_columns`).
+  Every time entered by hand, a missing end completed among them, writes a `worktime_presence_correction` with old and
+  new times in the same transaction: the night reports times that neither a stamp nor a correction accounts for.
 - **A stamp writes no audit row** (the presence is the record, as with the order's clock). **No location of the phone** is taken or kept,
   and `source` is what the client says: shown, deciding nothing.
 - **Who writes times by hand:** the table at the head of `services/presence_rights.py`, once for the refusal and for the
@@ -46,11 +47,12 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   times or the reason: those are read in the day. Its link is `/time`; a day in it only once `TimePage` reads one
   (`test_backend_links_open_a_screen.py`).
 - **A hand-written time** is not ahead, stays on the presence's day, ends within 24 hours, meets no other presence of
-  the person, the neighbouring days' included. An end moves and never goes away; nothing is deleted: the same start and
+  the person, sought by instants and never by day. An end moves and never goes away; nothing is deleted: the same start and
   end counts nothing. A presence is added only to a day whose pattern stamps.
 - **What a day comes to is worked out in `services/day_math.py` alone** (pure; its head has the rules), loaded by
   `services/days.py` with a fixed number of queries. No other service, route or screen adds minutes up. Unknown is null,
   never 0; a total ends with yesterday.
-- **Unpaid breaks lower the target and are not yet taken off stamped time:** KAN-1878 does it in `day_math._stamped`.
+- **An unpaid break lowers the target, and comes off stamped time as far as the person was present during it**, in
+  `day_math._stamped` alone, with the breaks as they stand now. KAN-1878 adds there the break not taken and the dated break.
 - **The routes** (`my-stamp`, `people/{id}/days`, `people/{id}/presences`, `presences/{id}/corrections`) open to the person,
   the superior and a manager; anybody else, staff and a support session get 404. Every write by hand answers the whole day.

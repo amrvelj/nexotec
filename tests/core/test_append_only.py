@@ -72,6 +72,44 @@ def scratch_engine():
 
 
 @POSTGRES_SQL
+def test_a_column_written_once_is_filled_in_and_then_stays(scratch_engine):
+    engine = scratch_engine
+    row = uuid.uuid4()
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE append_only_probe (id uuid PRIMARY KEY, open text, once text)"))
+        for statement in refuse_changes_sql(
+            "append_only_probe", updatable_columns=["open"], write_once_columns=["once"]
+        ):
+            connection.execute(text(statement))
+        connection.execute(text("INSERT INTO append_only_probe (id) VALUES (:id)"), {"id": row})
+        connection.execute(text("UPDATE append_only_probe SET open = 'a'"))
+        connection.execute(text("UPDATE append_only_probe SET once = 'b'"))
+        connection.execute(text("UPDATE append_only_probe SET open = 'c', once = 'b'"))
+    for value in ("other", None):
+        assert_update_refused(engine, "append_only_probe", row, "once", value)
+    assert_delete_refused(engine, "append_only_probe", row)
+
+
+@POSTGRES_SQL
+def test_every_declared_trigger_reads_alike_in_the_test_schema_and_the_migrated_one(engine):
+    """The names alone would not tell a migration that forgot a column."""
+
+    bodies = text("SELECT proname, prosrc FROM pg_proc WHERE proname = ANY(:names)")
+    names = {"names": [f"{table}_refuse_change" for table in REFUSING_TABLES]}
+
+    def read(of) -> dict[str, str]:
+        with of.connect() as connection:
+            return {name: body for name, body in connection.execute(bodies, names)}
+
+    with migrated_copy() as url:
+        migrated = create_engine(url)
+        try:
+            assert read(migrated) == read(engine)
+        finally:
+            migrated.dispose()
+
+
+@POSTGRES_SQL
 def test_a_raw_update_and_delete_are_refused_and_only_named_columns_may_change(scratch_engine):
     engine = scratch_engine
     with engine.begin() as connection:

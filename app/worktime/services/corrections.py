@@ -17,7 +17,7 @@ caller has checked the Betrieb, the reader and the role, and commits.
 import datetime as dt
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -109,18 +109,20 @@ def _refuse_overlap(
     now: dt.datetime,
     other_than: uuid.UUID | None = None,
 ) -> None:
-    """The neighbouring days too: a presence may run past midnight."""
+    """Sought by the instants, never by the day: a presence that started the evening before the 23-hour day may
+    end on the day after it."""
 
+    mine = _occupied(day, start, end, now=now)
     others = db.scalars(
         select(WorktimePresence)
         .where(
             WorktimePresence.person_id == person.id,
-            WorktimePresence.day.between(day - _DAY, day + _DAY),
+            WorktimePresence.started_at < mine[1],
+            or_(WorktimePresence.ended_at.is_(None), WorktimePresence.ended_at > mine[0]),
         )
         .order_by(WorktimePresence.started_at)
         .execution_options(populate_existing=True)
     ).all()
-    mine = _occupied(day, start, end, now=now)
     for other in others:
         if other.id != other_than and intersect(
             [mine], [_occupied(other.day, other.started_at, other.ended_at, now=now)]

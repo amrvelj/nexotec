@@ -94,7 +94,8 @@ def _not_the_minute_of(
 
 def _times_nobody_accounts_for() -> ColumnElement[bool]:
     """A start or an end that is neither the last correction's nor the minute of the stamp. A last correction
-    without an end left the presence open, so an end since then is a stamp."""
+    without an end left the presence open, so its end is a stamp made since then: an end recorded before
+    that correction would have been taken away by it, which nobody may do."""
 
     presence, correction = WorktimePresence, WorktimePresenceCorrection
     last = (
@@ -122,6 +123,7 @@ def _times_nobody_accounts_for() -> ColumnElement[bool]:
             correction.new_ended_at.is_not(None),
             or_(presence.ended_at.is_(None), correction.new_ended_at != presence.ended_at),
         ),
+        corrected(correction.new_ended_at.is_(None), presence.end_recorded_at < correction.corrected_at),
         and_(
             ~corrected(correction.new_ended_at.is_not(None)),
             presence.ended_at.is_not(None),

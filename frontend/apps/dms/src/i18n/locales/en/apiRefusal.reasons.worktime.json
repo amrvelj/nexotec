@@ -25,10 +25,10 @@
   "worktime_pattern_frozen": "This pattern is already in force and can no longer be changed. Add a new pattern from today or later.",
   "worktime_pattern_invalid": "The working hours do not fit together: each time ends after it starts, the second starts after the first ends, and each weekday appears once per week.",
   "worktime_pattern_starts_before_today": "A further pattern starts today at the earliest.",
-  "worktime_person_does_not_stamp": "Clocking in and out is not used on this day: the working time counts as in the working time pattern.",
+  "worktime_person_does_not_stamp": "Clocking in and out is only possible on days when a working time pattern with clocking applies to the person.",
   "worktime_person_not_in_dealership": "Working hours are kept only for people who work in this business.",
   "worktime_presence_overlaps": "Working time is already recorded for this period.",
-  "worktime_presence_period_invalid": "The times are not valid: they are not in the future, the start stays on the same day, and the end follows within 24 hours.",
+  "worktime_presence_period_invalid": "A time cannot be in the future. The start stays on the same day, and the end follows it by less than 24 hours. An end can be changed but not removed, and an entry added for an earlier day needs one.",
   "worktime_reason_too_short": "Give a reason of at least five characters.",
   "worktime_refusal_reason_required": "State why you refuse.",
   "worktime_template_unknown": "This template no longer exists. Choose another one."

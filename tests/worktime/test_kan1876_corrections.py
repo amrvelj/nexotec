@@ -258,6 +258,23 @@ def test_a_night_reaches_into_the_next_day(workshop):  # noqa: F811
     )
 
 
+def test_the_23_hour_day_hides_no_overlap(workshop):  # noqa: F811
+    """Less than 24 hours from Saturday 27.03.2027, 23:30, is Monday 00:25: Sunday has 23."""
+
+    w = workshop
+    saturday, monday = dt.date(2027, 3, 27), dt.date(2027, 3, 29)
+    w.it_is("08:00", monday)
+    why = {"of": w.marco, "reason": "vergessen"}
+    overlaps = {"status": 409, "refusal": "worktime_presence_overlaps"}
+    w.add(w.sandra, "23:30", "00:25", day=saturday, end_day=monday, **why)
+    w.add(w.sandra, "00:10", "01:00", day=monday, **why, **overlaps)
+    w.add(w.sandra, "00:25", "01:00", day=monday, **why)
+    # And the other way round: the later one is there first.
+    late = {"of": w.sandra, "reason": "vergessen"}
+    w.add(w.boss, "00:10", "01:00", day=monday, **late)
+    w.add(w.boss, "23:30", "00:25", day=saturday, end_day=monday, **late, **overlaps)
+
+
 def test_a_forgotten_kommen_today_and_a_whole_presence_of_an_earlier_day(workshop):  # noqa: F811
     w = workshop
     w.it_is("09:00")
@@ -301,6 +318,49 @@ def test_the_database_refuses_changes(monday):
         with pytest.raises(DatabaseError, match="is refused"):
             w.db.execute(statement)
         w.db.rollback()
+
+
+def test_where_and_when_an_end_was_recorded_is_written_once(workshop):  # noqa: F811
+    w = workshop
+    w.stamp(w.marco, "come")
+    w.it_is("17:05")
+    w.stamp(w.marco, "go")
+    [ended] = w.presences()
+    was = (ended.end_source, ended.end_recorded_at)
+    for values in (
+        {"end_source": "phone"},
+        {"end_recorded_at": at("17:06")},
+        {"end_source": None, "end_recorded_at": None, "ended_at": None},
+    ):
+        with pytest.raises(DatabaseError, match="is written once"):
+            w.db.execute(update(WorktimePresence).values(**values))
+        w.db.rollback()
+    # The end itself moves, by a correction.
+    w.correct(w.marco, ended.id, "07:28", "17:00", version=2)
+    [moved] = w.presences()
+    assert (moved.ended_at, moved.end_source, moved.end_recorded_at) == (at("17:00"), *was)
+
+
+def test_the_night_finds_an_end_from_before_a_correction_that_left_none(workshop):  # noqa: F811
+    w = workshop
+    w.stamp(w.marco, "come")
+    w.it_is("09:00")
+    w.correct(w.marco, w.presences()[0].id, "07:20", version=1)
+    w.db.execute(
+        update(WorktimePresence).values(ended_at=at("08:00"), end_source="desktop", end_recorded_at=at("08:00"))
+    )
+    w.db.commit()
+    with pytest.raises(ReconciliationAlarm, match="1 orphaned"):
+        reconciliation.run(w.db)
+
+
+def test_the_night_accepts_an_end_stamped_after_such_a_correction(workshop):  # noqa: F811
+    w = workshop
+    w.stamp(w.marco, "come")
+    w.it_is("09:00")
+    w.correct(w.marco, w.presences()[0].id, "07:20", version=1)
+    w.stamp(w.marco, "go")
+    assert nightly_finds(w) == 0
 
 
 def test_the_night_finds_times_changed_past_the_correction(monday):

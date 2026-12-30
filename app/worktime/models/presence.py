@@ -119,10 +119,12 @@ class WorktimePresenceCorrection(PrimaryKeyMixin, WorktimeTenantMixin, Base):
     corrected_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
-# Whose presence it is, its day and how it started stay for good. The migration `c47d1e92ab05` installs
-# the same triggers (ADR-276).
-PRESENCE_UPDATABLE = (
-    "started_at", "ended_at", "end_source", "end_recorded_at", "version", "updated_at", "updated_by",
+# Whose presence it is, its day and how it started stay for good, and so does where and when its end was
+# recorded: a presence once ended is never open again. The migrations `c47d1e92ab05` and `5e8b20d7c4f3`
+# install the same triggers (ADR-276).
+refuse_changes_on(
+    WorktimePresence.__table__,  # type: ignore[arg-type]
+    updatable_columns=("started_at", "ended_at", "version", "updated_at", "updated_by"),
+    write_once_columns=("end_source", "end_recorded_at"),
 )
-refuse_changes_on(WorktimePresence.__table__, updatable_columns=PRESENCE_UPDATABLE)  # type: ignore[arg-type]
 refuse_changes_on(WorktimePresenceCorrection.__table__)  # type: ignore[arg-type]

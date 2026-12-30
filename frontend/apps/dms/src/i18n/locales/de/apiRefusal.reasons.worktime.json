@@ -25,10 +25,10 @@
   "worktime_pattern_frozen": "Dieses Modell gilt bereits und wird nicht mehr geändert. Erfassen Sie ein neues Modell ab heute oder später.",
   "worktime_pattern_invalid": "Die Arbeitszeiten passen nicht zusammen: Jede Zeit endet nach ihrem Beginn, die zweite beginnt nach dem Ende der ersten, und jeder Wochentag kommt pro Woche einmal vor.",
   "worktime_pattern_starts_before_today": "Ein weiteres Modell beginnt frühestens heute.",
-  "worktime_person_does_not_stamp": "Kommen und Gehen werden an diesem Tag nicht gestempelt: Die Arbeitszeit zählt wie im Arbeitszeitmodell.",
+  "worktime_person_does_not_stamp": "Gestempelt wird nur an Tagen, an denen für die Person ein Arbeitszeitmodell mit Stempeln gilt.",
   "worktime_person_not_in_dealership": "Arbeitszeiten gibt es nur für Personen, die in diesem Betrieb arbeiten.",
   "worktime_presence_overlaps": "In dieser Zeit ist bereits eine Anwesenheit erfasst.",
-  "worktime_presence_period_invalid": "Die Zeiten sind nicht gültig: Sie liegen nicht in der Zukunft, «Kommen» bleibt am selben Tag, und «Gehen» folgt innerhalb von 24 Stunden.",
+  "worktime_presence_period_invalid": "Eine Zeit darf nicht in der Zukunft liegen. «Kommen» bleibt am selben Tag, und «Gehen» folgt darauf in weniger als 24 Stunden. Ein «Gehen» lässt sich ändern, aber nicht entfernen, und ein Nachtrag für einen früheren Tag braucht eines.",
   "worktime_reason_too_short": "Geben Sie einen Grund mit mindestens fünf Zeichen an.",
   "worktime_refusal_reason_required": "Geben Sie an, weshalb Sie ablehnen.",
   "worktime_template_unknown": "Diese Vorlage gibt es nicht mehr. Wählen Sie eine andere."
