@@ -49,7 +49,8 @@ side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
   why he is away. Only an approved absence warns and marks; a requested one is listed and takes nothing. It stands beside
   `outside_working_hours`; half days follow the person's hours of the day. An approved absence arriving marks
   (`booking_marks.mark_bookings_of_absence`) the bookings to come it newly takes time of against its own earlier state;
-  not one booked knowing of it (overruled at the time it has now), unless a second absence hits it. It moves nothing,
+  not one booked knowing of it: the overruled warning keeps the ids of the absences approved then
+  (`planning_overruled_warning.absence_ids`), so any other absence is news, the known one withdrawn or not. It moves nothing,
   a withdrawal clears no mark, and a block stays a block. Who starts work although absent loses the mark and keeps the
   warning overruled by the clock start; a shared booking he leaves then names the next colleague who is absent.
 - **`services/person_days.py`** is the one place that works out a person's day: hours, breaks, absences and the plannable

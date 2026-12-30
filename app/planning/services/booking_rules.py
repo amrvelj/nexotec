@@ -96,6 +96,8 @@ class BookingWarning:
     code: WarningCode
     resource_id: uuid.UUID | None = None
     against_booking_id: uuid.UUID | None = None
+    # `person_absent`: the approved absences it is about.
+    absence_ids: tuple[uuid.UUID, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -340,7 +342,10 @@ def _warnings(db: Session, candidate: Candidate) -> list[BookingWarning]:
         if outside_working_hours(patterns[person], candidate.starts_at, candidate.ends_at):
             warnings.append(BookingWarning(code=WarningCode.OUTSIDE_WORKING_HOURS, resource_id=person))
         if person in absent:
-            warnings.append(BookingWarning(code=WarningCode.PERSON_ABSENT, resource_id=person))
+            absence_ids = tuple(absence.absence_id for absence in absent[person])
+            warnings.append(
+                BookingWarning(code=WarningCode.PERSON_ABSENT, resource_id=person, absence_ids=absence_ids)
+            )
 
     if candidate.kind is BookingKind.WORK and candidate.reference_id is not None:
         slots = slots_of(db, dealership_id=candidate.dealership_id, reference_id=candidate.reference_id)

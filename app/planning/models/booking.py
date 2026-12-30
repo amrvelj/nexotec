@@ -25,8 +25,8 @@ for a time.
 
 `planning_booking_resource` holds a booking's resources. `planning_overruled_warning`
 is the record of a warning the booker overruled (check 18; ADR-221 (6)):
-the code, the resource, the time booked, who (the name frozen then, never
-refreshed) and when. It is append-only; the audit log holds the second copy.
+the code, the resource, the absences an absent person had, the time booked, who
+(the name frozen then, never refreshed) and when. It is append-only; the audit log holds the second copy.
 
 Every table carries `tenant_id` (T7); planning's own references are composite
 foreign keys with it, so a booking never names another Betrieb's resource.
@@ -36,7 +36,7 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import JSON, CheckConstraint, ForeignKeyConstraint, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
@@ -292,6 +292,10 @@ class OverruledWarning(PrimaryKeyMixin, PlanningTenantMixin, Base):
     resource_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
     # The booking the warning was raised against (the slot, the block), where there is one.
     against_booking_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    # `person_absent` only: the absences approved when the booking was made, so a later one is told from them.
+    absence_ids: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True, comment="Owned by the worktime context (WorktimeAbsence.id). No DB-level FK."
+    )
     change: Mapped[BookingChange] = mapped_column(StoredEnum(BookingChange, length=16), nullable=False)
     booked_starts_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     booked_ends_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)

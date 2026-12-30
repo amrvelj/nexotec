@@ -223,33 +223,29 @@ def mark_bookings_of_resource(
     return marked
 
 
-def _absence_overruled(db: Session, booking: Booking, resource_id: uuid.UUID) -> bool:
-    """Booked at the time it has now although the person was shown as absent then."""
+def _absences_overruled(db: Session, booking: Booking, resource_id: uuid.UUID) -> set[uuid.UUID]:
+    """The person's absences the booking was made against, at the time it has now."""
 
-    return (
-        db.scalar(
-            select(OverruledWarning.id)
-            .where(
-                OverruledWarning.tenant_id == booking.tenant_id,
-                OverruledWarning.booking_id == booking.id,
-                OverruledWarning.code == WarningCode.PERSON_ABSENT,
-                OverruledWarning.resource_id == resource_id,
-                OverruledWarning.booked_starts_at == booking.starts_at,
-                OverruledWarning.booked_ends_at == booking.ends_at,
-            )
-            .limit(1)
+    stated = db.scalars(
+        select(OverruledWarning.absence_ids).where(
+            OverruledWarning.tenant_id == booking.tenant_id,
+            OverruledWarning.booking_id == booking.id,
+            OverruledWarning.code == WarningCode.PERSON_ABSENT,
+            OverruledWarning.resource_id == resource_id,
+            OverruledWarning.booked_starts_at == booking.starts_at,
+            OverruledWarning.booked_ends_at == booking.ends_at,
         )
-        is not None
     )
+    return {uuid.UUID(absence_id) for absence_ids in stated for absence_id in absence_ids or []}
 
 
 def mark_bookings_of_absence(
     db: Session, *, dealership_id: uuid.UUID, before: AbsenceCopy | None, after: AbsenceCopy
 ) -> list[Booking]:
     """Marks the bookings to come of an absent person that the approved absence `after` takes time of and `before`,
-    the same absence as it stood, did not. Not one that was booked knowing of the absence; a second absence is news
-    all the same. Nobody is the actor: the owner's fact arrives here, not a click in the planner. Takes the booking
-    lock; the caller commits."""
+    the same absence as it stood, did not. Not one that was booked knowing of this absence; any other is news.
+    Nobody is the actor: the owner's fact arrives here, not a click in the planner. Takes the booking lock; the
+    caller commits."""
 
     if not after.approved:
         return []
@@ -264,16 +260,7 @@ def mark_bookings_of_absence(
     def known(booking: Booking) -> bool:
         if before is not None and absent_during(before, patterns, booking.starts_at, booking.ends_at):
             return True
-        if not _absence_overruled(db, booking, resource_id):
-            return False
-        absences = rules.absences_during(
-            db,
-            dealership_id=dealership_id,
-            person_ids=[resource_id],
-            starts_at=booking.starts_at,
-            ends_at=booking.ends_at,
-        )
-        return all(absence.absence_id == after.absence_id for absence in absences.get(resource_id, []))
+        return after.absence_id in _absences_overruled(db, booking, resource_id)
 
     now = utcnow()
     marked = [
@@ -291,7 +278,7 @@ def mark_bookings_of_absence(
 
 
 def next_absent_person(db: Session, booking: Booking, person_ids: Collection[uuid.UUID]) -> uuid.UUID | None:
-    """Of these people of the booking the first who is absent then, unless the booking was made knowing it."""
+    """Of these people of the booking the first with an absence then that the booking was not made knowing of."""
 
     absent = rules.absences_during(
         db,
@@ -300,6 +287,7 @@ def next_absent_person(db: Session, booking: Booking, person_ids: Collection[uui
         starts_at=booking.starts_at,
         ends_at=booking.ends_at,
     )
-    return next(
-        (person for person in person_ids if person in absent and not _absence_overruled(db, booking, person)), None
-    )
+    for person in person_ids:
+        if {absence.absence_id for absence in absent.get(person, [])} - _absences_overruled(db, booking, person):
+            return person
+    return None

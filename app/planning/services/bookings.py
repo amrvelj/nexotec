@@ -375,6 +375,9 @@ def _audit(booking: Booking, resource_ids: Sequence[uuid.UUID]) -> dict[str, Any
         "note": booking.note,
         "blockReason": booking.block_reason.value if booking.block_reason else None,
         "replanCause": booking.replan_cause.value if booking.replan_cause else None,
+        "replanCausedByResourceId": (
+            str(booking.replan_caused_by_resource_id) if booking.replan_caused_by_resource_id else None
+        ),
     }
 
 
@@ -410,6 +413,7 @@ def _keep_overruled(
             code=warning.code,
             resource_id=warning.resource_id,
             against_booking_id=warning.against_booking_id,
+            absence_ids=[str(absence_id) for absence_id in warning.absence_ids] or None,
             change=change,
             booked_starts_at=booking.starts_at,
             booked_ends_at=booking.ends_at,

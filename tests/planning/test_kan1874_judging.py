@@ -213,6 +213,25 @@ def test_a_second_absence_is_news_to_a_booking_made_knowing_of_the_first(db_sess
     assert _mark(db_session, booked) == (CAUSE.PERSON_ABSENT, shop.lea)
 
 
+def test_an_absence_approved_after_the_known_one_was_withdrawn_is_news(db_session, shop):
+    known = _state(db_session, shop, shop.max)
+    booked = _book(db_session, shop, shop.max, confirmed=_knowing(shop, shop.max))
+    _state(db_session, shop, shop.max, state="withdrawn", version=2, absence_id=known)
+    _state(db_session, shop, shop.max)
+    assert _mark(db_session, booked) == (CAUSE.PERSON_ABSENT, shop.max)
+
+
+def test_of_two_absences_known_when_booked_neither_is_news_when_approved_again(db_session, shop):
+    _state(db_session, shop, shop.lea, part="morning")
+    afternoon = _state(db_session, shop, shop.lea, part="afternoon")
+    booked = _book(db_session, shop, shop.lea, start=11, end=14, confirmed=[
+        *_knowing(shop, shop.lea), planning.ConfirmedWarning(code=W.OUTSIDE_WORKING_HOURS, resource_id=shop.lea),
+    ])
+    _state(db_session, shop, shop.lea, state="requested", version=2, absence_id=afternoon, part="afternoon")
+    _state(db_session, shop, shop.lea, version=3, absence_id=afternoon, part="afternoon")
+    assert _mark(db_session, booked) is None
+
+
 def test_a_marked_a_released_and_a_past_booking_are_left_alone(db_session, shop):
     p.block(db_session, shop, starts_at=p.at(14), ends_at=p.at(15), resources=[shop.lift_2])
     blocked = _book(db_session, shop, shop.max, start=13, end=14, lift=shop.lift_2)
@@ -292,6 +311,22 @@ def test_a_shared_booking_he_leaves_names_the_colleague_who_is_absent_too(db_ses
 
     assert (left.replan.cause, left.replan.caused_by_resource_id, left.replan.since) == (CAUSE.PERSON_ABSENT, shop.max, since)
     assert len(_facts(db_session)) == facts, "the same mark, not a new one"
+    audit = db_session.scalar(
+        select(AuditEvent).where(AuditEvent.entity_id == shared.id, AuditEvent.action == "update")
+    )
+    assert [side["replanCausedByResourceId"] for side in (audit.before, audit.after)] == [str(shop.lea), str(shop.max)]
+
+
+def test_a_shared_booking_he_leaves_names_the_colleague_whose_absence_came_after_the_known_one(db_session, shop):
+    order, job, car = p.order(), p.job(), p.car()
+    known = _state(db_session, shop, shop.max)
+    _book(
+        db_session, shop, shop.lea, shop.max, reference=order, for_job=job, vehicle=car, confirmed=_knowing(shop, shop.max)
+    )
+    _state(db_session, shop, shop.lea)
+    _state(db_session, shop, shop.max, state="withdrawn", version=2, absence_id=known)
+    _state(db_session, shop, shop.max)
+    assert _start(db_session, shop, shop.lea, order, job, car).left.replan.caused_by_resource_id == shop.max
 
 
 @pytest.mark.parametrize("knowing", [False, True])
