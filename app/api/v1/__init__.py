@@ -42,6 +42,7 @@ from app.parts.api.master_data import router as parts_master_data_router
 from app.parts.api.suppliers import router as parts_suppliers_router
 from app.parts.api.without_order import router as parts_without_order_router
 from app.planning.api.bookings import router as planning_bookings_router
+from app.planning.api.candidates import router as planning_candidates_router
 from app.planning.api.resources import router as planning_resources_router
 from app.platform.administration.api.area_settings import router as area_settings_router
 from app.platform.administration.api.configuration_copy import router as configuration_copy_router
@@ -135,6 +136,7 @@ api_v1_router.include_router(worktime_absences_router)
 api_v1_router.include_router(worktime_away_router)
 api_v1_router.include_router(worktime_closure_holidays_router)
 api_v1_router.include_router(planning_bookings_router)
+api_v1_router.include_router(planning_candidates_router)
 # KAN-963: Parts' units, article groups and reasons — Dealer Administration behind the aftersales gate.
 api_v1_router.include_router(parts_master_data_router)
 api_v1_router.include_router(parts_suppliers_router)

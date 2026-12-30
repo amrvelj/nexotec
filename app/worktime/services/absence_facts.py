@@ -67,12 +67,20 @@ class Act:
     change_cancels: bool | None = None
 
 
-def _label(category: WorktimeAbsenceCategory) -> dict[str, Any]:
+def category_label(category: WorktimeAbsenceCategory) -> dict[str, Any]:
+    """What the fact calls `categoryLabel`."""
+
     return {
         "name": category.name,
         "nameTranslations": dict(category.name_translations or {}),
         "colour": category.colour.value,
     }
+
+
+def everyone_label(category: WorktimeAbsenceCategory) -> dict[str, Any] | None:
+    """What the fact calls `everyoneLabel`."""
+
+    return category_label(category) if category.visible_to_all else None
 
 
 def _payload(absence: WorktimeAbsence, category: WorktimeAbsenceCategory, act: Act) -> dict[str, Any]:
@@ -86,8 +94,8 @@ def _payload(absence: WorktimeAbsence, category: WorktimeAbsenceCategory, act: A
         "actorId": str(act.actor_id) if act.actor_id is not None else None,
         "actorName": act.actor_name,
         "changeCancels": act.change_cancels,
-        "categoryLabel": _label(category),
-        "everyoneLabel": _label(category) if category.visible_to_all else None,
+        "categoryLabel": category_label(category),
+        "everyoneLabel": everyone_label(category),
         "period": stated_period(period_of(absence)),
         "enteredBy": str(absence.entered_by),
         "enteredByName": absence.entered_by_name,

@@ -32,6 +32,14 @@ PASSWORDS = base.PASSWORDS
 HOOK = f"https://api.render.com/deploy/{run_script.STAGING_SERVICE_ID}?key=Zq3SecretDeployKey"
 
 
+def _workshop_order(db, betrieb) -> ServiceOrder:
+    """The run's own, on Laura Muster's car; the seed books another, on the fleet customer's (KAN-1874)."""
+
+    mine = select(ServiceOrder).where(ServiceOrder.tenant_id == betrieb.id, ServiceOrder.contact_label == "Laura Muster")
+    (order,) = db.scalars(mine).all()
+    return order
+
+
 def _test_betriebe(db_session) -> list[Dealership]:
     db_session.expire_all()
     return list(
@@ -94,7 +102,7 @@ def test_the_run_takes_both_flows_and_resets_the_betrieb_through_one_deploy(seed
         SalesContract.tenant_id == archived.id, SalesContract.invoice_requested_at.is_not(None)
     )
     assert len(db_session.scalars(asked).all()) == 1
-    (order,) = db_session.scalars(select(ServiceOrder).where(ServiceOrder.tenant_id == archived.id)).all()
+    order = _workshop_order(db_session, archived)
     assert order.state.value == "ready_for_billing"
     # Each step as the user whose work it is: the seller asked for the invoice, the technician reported
     # the work done, the Geschäftsführer set «Rechnungsbereit».
@@ -178,7 +186,7 @@ def test_a_used_betrieb_is_reset_first_with_the_hook_and_the_car_comes_back_with
         DealershipStatus.ACTIVE,
     ]
     assert lines[1] == "An earlier run used this business and its reset has not been carried out yet."
-    (order,) = db_session.scalars(select(ServiceOrder).where(ServiceOrder.tenant_id == second.id)).all()
+    order = _workshop_order(db_session, second)
     assert order.state.value == "ready_for_billing"
     # Laura Muster's car keeps its VIN across resets (ADR-013): its second visit reads the first.
     workshop = next(line for line in lines if line.startswith("Workshop order"))

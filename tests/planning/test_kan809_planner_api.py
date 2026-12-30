@@ -125,7 +125,10 @@ def test_the_day_gives_each_persons_hours_of_that_date(client, db_session, shop,
     assert lea["hoursKnown"] is True
     assert _intervals(lea) == [(p.at(7, 30), p.at(12)), (p.at(13), p.at(17))]
     # Nothing known is not «off».
-    assert _hours(body, shop.max) == {"resourceId": str(shop.max), "hoursKnown": False, "intervals": []}
+    assert _hours(body, shop.max) == {
+        "resourceId": str(shop.max), "hoursKnown": False, "intervals": [], "breaks": [], "absences": [],
+        "plannableMinutes": None,
+    }
     sunday = _hours(_day(client, shop, desk, p.MONDAY + dt.timedelta(days=6)).json(), shop.lea)
     assert (sunday["hoursKnown"], sunday["intervals"]) == (True, [])
 

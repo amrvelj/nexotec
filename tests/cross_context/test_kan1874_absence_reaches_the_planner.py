@@ -17,7 +17,7 @@ from app.platform.organisation.models.module_entitlement import ModuleEntitlemen
 from app.worktime.services import absence_facts, absences
 from tests import planning_support as p
 from tests.worktime_absence_support import FRI, THU, TODAY, Garage
-from tests.worktime_support import headers_of
+from tests.worktime_support import FULL, ZNUENI, headers_of
 
 
 class Planned(Garage):
@@ -103,14 +103,56 @@ def test_a_job_dragged_onto_a_person_on_holiday_warns(garage):
     assert saved.json()["booking"]["replan"] is None
 
 
+def test_who_is_on_holiday_is_no_candidate_of_that_week(garage):
+    """Thursday and Friday off: no hour of them offers Stefan, every other working day does."""
+
+    def offered(day) -> set[str]:
+        response = garage.planner(
+            "GET", "candidates", locationId=str(garage.seat), startsAt=p.at(9, day=day).isoformat(),
+            endsAt=p.at(10, day=day).isoformat(),
+        )
+        assert response.status_code == 200, response.text
+        return {item["label"] for item in response.json()["items"] if not item["requestedAbsence"]}
+
+    week = [THU + dt.timedelta(days=n) for n in range(-3, 2)]
+    row = garage.ask("Stefan Huber", "holidays")
+    asked = garage.planner(
+        "GET", "candidates", locationId=str(garage.seat), startsAt=p.at(9, day=THU).isoformat(),
+        endsAt=p.at(10, day=THU).isoformat(),
+    ).json()["items"]
+    assert {(item["label"], item["requestedAbsence"]) for item in asked} == {("Stefan Huber", True), ("Nico Baumann", False)}
+    garage.approve(row)
+    both = {"Stefan Huber", "Nico Baumann"}
+    assert [offered(day) for day in week] == [both] * 3 + [{"Nico Baumann"}] * 2
+
+
+def test_the_days_minutes_are_the_pattern_less_unpaid_breaks_less_absences(garage):
+    garage.call(
+        "POST", f"people/{garage.users['Stefan Huber']}/patterns",
+        {"validFrom": "2026-01-05", "stamps": True, "twoWeeks": False, "templateId": None, "days": FULL["days"]},
+        version=0, status=201,
+    )
+    garage.call("POST", "breaks", ZNUENI, status=201)
+    garage.approve(garage.ask("Stefan Huber", "holidays"))
+
+    def minutes(day) -> int | None:
+        body = garage.planner("GET", "day", locationId=str(garage.seat), date=day.isoformat()).json()
+        [his] = [person for person in body["people"] if person["resourceId"] == str(garage.stefan)]
+        return his["plannableMinutes"]
+
+    assert [minutes(day) for day in (THU - dt.timedelta(days=1), THU)] == [510 - 20, 0]
+
+
 def test_sickness_marks_what_was_booked_and_says_nothing_of_it(garage):
     his, stefans = garage.book(garage.nico), garage.book(garage.stefan, lift=garage.shop.lift_2)
     garage.ask("Nico Baumann", "sickness")  # reported by himself: approved at once
     found = garage.replan_on_the_day()
     assert found[stefans.id] is None
     assert (found[his.id]["cause"], found[his.id]["causedByResourceId"]) == ("person_absent", str(garage.nico))
-    day = garage.planner("GET", "day", locationId=str(garage.seat), date=THU.isoformat())
-    assert "Krank" not in day.text
+    day = garage.planner("GET", "day", locationId=str(garage.seat), date=THU.isoformat()).json()
+    assert "Krank" not in str(day["bookings"]), "why he is away stands with his day, for who plans him"
+    [nico] = [person for person in day["people"] if person["resourceId"] == str(garage.nico)]
+    assert [away["label"]["name"] for away in nico["absences"]] == ["Krankheit"]
 
 
 def test_a_request_marks_and_warns_nothing_until_it_is_approved(garage):

@@ -5,6 +5,8 @@ paths:
   - "app/planning/*/fixed_break*.py"
   - "app/planning/*/person_absence*.py"
   - "app/planning/services/person_days.py"
+  - "app/planning/services/absence_labels.py"
+  - "app/planning/*/candidates.py"
   - "app/planning/services/booking_rules.py"
   - "app/planning/services/booking_marks.py"
   - "app/planning/services/planner_day.py"
@@ -24,8 +26,8 @@ side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
   per user and Betrieb, planner person or not, holding the `patterns` of `worktime.pattern.changed` as stated and the
   owner's version. Its only writer is the consumer `planning.person_hours_on_pattern_changed` (migration
   `7e3d5f08a1b9` filled it once): an older version changes nothing, the same one is written again (a restatement
-  repairs). No request calls worktime (rule 11); the one read through `worktime.public`, `pattern_states`, is the
-  reconciliation's.
+  repairs). No request calls worktime (rule 11): only `reconciliation.py` reads through `worktime.public`
+  (`pattern_states`, `availability_of`; `test_planning_asks_worktime_only_at_night.py`).
 - **Reading the copy (`services/person_hours.py`):** no pattern in force = unknown, quiet; in force without that day =
   off, warned. `ResourceRead.workingHours` is the week running today; `workingHoursValidFrom` null says unknown, so an
   empty list alone never does; `workingHoursNextFrom` names the next pattern's first day. A new pattern judges no
@@ -56,3 +58,14 @@ side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
 - **`services/person_days.py`** is the one place that works out a person's day: hours, breaks, absences and the plannable
   minutes = pattern less unpaid breaks less approved absences, each minute once; None when the hours are unknown. Public
   holidays, free days and opening times are not taken off (KAN-1769).
+- **The planner day's `people`** carry breaks (none on a day off), absences and `plannableMinutes`. **Why somebody is away**
+  is `services/absence_labels.py`'s alone to tell: the category, and a requested absence at all, only to who may write
+  the matrix row `planner`, of an active person, and never to a Nexotec account or a support session. Reading the planner
+  is not enough, since the Betrieb may open it to other roles; those get `everyone_label` or nulls («Abwesend»).
+- **`GET …/planning/candidates` (`services/candidates.py`):** the active people a booking at that time would raise no
+  warning about: not away, not blocked, not outside known hours. Another booking rules nobody out. Who has only asked
+  for an absence stays in, with `requestedAbsence` as the hint (null for who may not know).
+- **The nightly comparison (`reconciliation.py`):** `person_days` against `worktime.public.availability_of` for every planner
+  person, 31 days back to 366 ahead, labels included. It finds a copied break or absence changed by hand or lost and
+  reports the person's resource. A Betrieb with a pending fact of worktime waits a night; a dead one does not. Whatever
+  `person_days` learns to take off, `availability_of` must learn too, or every person is reported.

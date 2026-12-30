@@ -325,6 +325,23 @@ def slot_warnings(starts_at: dt.datetime, ends_at: dt.datetime, slots: Iterable[
     return found
 
 
+def blocked_during(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    resource_ids: Collection[uuid.UUID],
+    starts_at: dt.datetime,
+    ends_at: dt.datetime,
+) -> set[uuid.UUID]:
+    """Those of `resource_ids` that a block holds for any part of `[starts_at, ends_at)`."""
+
+    blocks = _overlapping(
+        db, dealership_id=dealership_id, starts_at=starts_at, ends_at=ends_at, kinds=(BookingKind.BLOCK,), exclude=None
+    )
+    held = resources_of(db, (block.id for block in blocks))
+    return {resource.id for resources in held.values() for resource in resources} & set(resource_ids)
+
+
 def _warnings(db: Session, candidate: Candidate) -> list[BookingWarning]:
     if candidate.kind is BookingKind.BLOCK:
         return []

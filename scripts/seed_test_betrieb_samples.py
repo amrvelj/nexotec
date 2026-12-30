@@ -704,6 +704,23 @@ def _signed_contract(api: Api, customer: dict[str, Any], car: dict[str, Any], se
         )
 
 
+def customer_car(api: Api, owner_key: str) -> tuple[str, str] | None:
+    """The ids of a sample contact and their sample car, as they stand; None when the Betrieb has taken either
+    away or gave the contact another address. Adds nothing."""
+
+    spec = next(car for car in CUSTOMER_CARS if car.owner == owner_key)
+    email = next(contact.email for contact in SAMPLE_CONTACTS if contact.key == owner_key)
+    found = api.call(f"Searching for {email}", "GET", "/v1/contacts", params={"q": email})["items"]
+    contact = _one(found, email=email)
+    if contact is None:
+        return None
+    owned = api.call(
+        f"Reading the cars of {contact['contactNumber']}", "GET", f"/v1/contacts/{contact['id']}/vehicles"
+    )["items"]
+    vehicle_id = next((link["vehicleId"] for link in owned if link["vehicle"]["vin"] == spec.vin), None)
+    return (contact["id"], vehicle_id) if vehicle_id is not None else None
+
+
 def add_sample_records(
     api: Api, location_id: str, seller_id: str, picked: list[CatalogueVariantPick | None], vat_rate: Decimal
 ) -> None:

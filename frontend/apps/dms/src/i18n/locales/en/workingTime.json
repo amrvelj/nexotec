@@ -65,7 +65,7 @@
     "title": "Absence types",
     "add": "Add absence type",
     "editTitle": "Edit absence type",
-    "intro": "Your list of reasons why somebody is away. Public holidays and company holidays come from the location and are not listed here.",
+    "intro": "Your list of reasons why somebody is away. Public holidays and company holidays come from the location and are not listed here. The workshop planner warns when somebody is booked during an approved absence.",
     "empty": "No absence types yet.",
     "column": "Absence type",
     "name": "Name",

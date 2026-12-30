@@ -20,6 +20,7 @@ from app.core.auth import AccessRole, Principal, create_access_token, get_curren
 from app.core.permissions import ModuleCode
 from app.main import app
 from app.planning.public import planned_user_ids
+from app.planning.schemas.bookings import PlannerAbsenceLabelRead, PlannerAbsenceRead
 from app.platform.organisation.models.dealership import Dealership
 from app.platform.organisation.services.entitlement import list_active_modules, set_entitlements
 from app.worktime.schemas import absences as shapes
@@ -53,6 +54,9 @@ WHOLE = {
 }
 # The label that is empty for who may not know (`absence_views.label_for`).
 LABELLED = {f"GET {BASE}/away", f"GET {BASE}/people/{{user_id}}/absence-preview"}
+# KAN-1874: the planner's day, whose own label is empty for who does not plan the person (`planning/services/
+# absence_labels.py`; tests/planning/test_kan1874_planner_api.py).
+PLANNED = {"GET /v1/dealerships/{dealership_id}/planning/day"}
 # The kinds there are, about nobody.
 KINDS = {
     f"GET {BASE}/absence-choices",
@@ -105,6 +109,8 @@ def test_the_whole_absence_is_answered_only_where_it_may_be_opened():
 
 def test_no_other_response_can_carry_a_category():
     assert _routes_with(shapes.WorktimeAbsenceLabelRead) == LABELLED
+    assert _routes_with(PlannerAbsenceLabelRead) == PLANNED
+    assert set(PlannerAbsenceRead.model_fields) == {"starts_at", "ends_at", "state", "label"}
     found = set()
     for key, route in _served():
         for model in _models(route.response_model):
@@ -113,7 +119,7 @@ def test_no_other_response_can_carry_a_category():
             )
             if absent and any(_TELLS.search(name) and name not in _NAMES for name in model.model_fields):
                 found.add(key)
-    assert found == WHOLE | LABELLED | KINDS
+    assert found == WHOLE | LABELLED | PLANNED | KINDS
 
 
 def test_what_everybody_is_told_names_no_absence():

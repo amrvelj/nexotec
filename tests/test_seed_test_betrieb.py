@@ -22,6 +22,7 @@ import weakref
 from decimal import ROUND_HALF_UP, Decimal
 from types import ModuleType
 
+import httpx
 import pytest
 import yaml
 from sqlalchemy import func, select
@@ -862,8 +863,9 @@ def test_each_technician_has_a_full_week_which_the_planner_shows_after_a_deliver
     assert all(len(person["workingHours"]) == 5 for person in people()), "Monday to Friday"
 
 
-def test_two_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_technician(seed, db_session, client):
-    """KAN-1873: approved holidays and an open request, once, however often the seed runs."""
+def test_three_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_technician(seed, db_session, client):
+    """KAN-1873, KAN-1874: approved holidays, an open request and two days entered over a booked job, once,
+    however often the seed runs."""
     seed()
     betrieb, headers = _manager(client, db_session)
 
@@ -872,19 +874,20 @@ def test_two_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_techn
         found = {p["email"]: _get(client, f"{betrieb}/worktime/people/{p['id']}/absences", headers)["items"] for p in people}
         return {email: items for email, items in found.items() if items}
 
-    technician, colleague = seed_test_betrieb.USERS[2], seed_test_betrieb.STAFF[0]
+    technician, colleague, booked = seed_test_betrieb.USERS[2], *seed_test_betrieb.STAFF[:2]
     first = absences()
-    assert first.keys() == {technician.email, colleague.email}
-    [asked], [entered] = first[technician.email], first[colleague.email]
+    assert first.keys() == {technician.email, colleague.email, booked.email}
+    [asked], [entered], [later] = (first[who.email] for who in (technician, colleague, booked))
     boss = "Claude Geschäftsführer"
     assert (asked["state"], asked["enteredByName"], asked["decidedByName"]) == ("requested", "Claude Werkstatt", None)
     assert (entered["state"], entered["enteredByName"], entered["decidedByName"]) == ("approved", boss, boss)
-    assert {absence["category"]["name"] for absence in (asked, entered)} == {"Ferien"}
+    assert {absence["category"]["name"] for absence in (asked, entered, later)} == {"Ferien"}
+    assert later["state"] == "approved"
     # The same week, Monday to Friday and its Thursday and Friday, at least three weeks on.
     monday = dt.date.fromisoformat(entered["firstDay"])
     assert monday.weekday() == 0 and monday > today_in_session_zone()[0] + dt.timedelta(days=20)
-    assert [(dt.date.fromisoformat(a[key]) - monday).days for a in (entered, asked) for key in ("firstDay", "lastDay")] == [
-        0, 4, 3, 4
+    assert [(dt.date.fromisoformat(a[key]) - monday).days for a in (entered, asked, later) for key in ("firstDay", "lastDay")] == [
+        0, 4, 3, 4, 1, 2
     ]
     # Whom the request goes to, and who of the workshop is away then already.
     his = _session(client, technician.email, PASSWORDS["TECHNICIAN"])
@@ -910,6 +913,62 @@ def test_two_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_techn
     assert {email: [a["id"] for a in items] for email, items in after.items()} == {
         email: [a["id"] for a in items] for email, items in first.items()
     }
+
+
+def test_after_a_delivery_the_planner_shows_a_job_to_replan_and_warns(seed, db_session, client):
+    """KAN-1874: what the seed booked before the absence is marked, and dragged onto the colleague on holiday it
+    warns. A second run books nothing more."""
+
+    seed()
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    location = _get(client, betrieb + "/locations", headers)["items"][0]["id"]
+    people = {
+        r["userLabel"]: r["id"] for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["userLabel"]
+    }
+    today = today_in_session_zone()[0]
+    tuesday = today + dt.timedelta(days=7 * seed_setup.ABSENCE_WEEKS_AHEAD + 8 - today.weekday())
+    path = f"{betrieb}/planning/day?locationId={location}&date={tuesday.isoformat()}"
+    [booking] = _get(client, path, headers)["bookings"]
+    assert booking["replan"] is None and booking["job"]["label"] == seed_setup.BOOKED_JOB
+
+    _deliver(client, headers)
+    day = _get(client, path, headers)
+    [booking] = day["bookings"]
+    assert (booking["replan"]["cause"], booking["replan"]["causedByResourceId"]) == ("person_absent", people["Luca Meier"])
+    away = {person["resourceId"] for person in day["people"] if person["absences"]}
+    assert away == {people["Marco Brunner"], people["Luca Meier"]}
+    lift = next(r["resourceId"] for r in booking["resources"] if r["kind"] == "workplace")
+    dragged = client.patch(
+        f"{betrieb}/planning/bookings/{booking['id']}",
+        json={"startsAt": booking["startsAt"], "resourceIds": [lift, people["Marco Brunner"]]},
+        headers={**headers, "If-Match": str(booking["version"])},
+    )
+    assert dragged.status_code == 422, dragged.text
+    assert [w["code"] for w in dragged.json()["error"]["details"]["warnings"]] == ["person_absent"]
+
+
+def test_a_job_a_cut_off_run_left_is_booked_by_the_next(seed, db_session, client, monkeypatch):
+    """KAN-1874: the order stands, its booking was refused: the next run books that order's job, not a second one."""
+
+    real = seed_setup._Api.call
+
+    def call(self, step, *args, **kwargs):
+        if step == "Booking the sample job":
+            raise seed_setup._Refused(step, httpx.Response(409, json={"error": {"message": "not now"}}))
+        return real(self, step, *args, **kwargs)
+
+    with monkeypatch.context() as cut:
+        cut.setattr(seed_setup._Api, "call", call)
+        with pytest.raises(SystemExit):
+            seed()
+    seed()
+    _, headers = _manager(client, db_session)
+    fleet = _sample_contact(client, headers, "fleet")
+    [order] = _get(client, f"/v1/service-orders?contactId={fleet['id']}", headers)["items"]
+    order = _get(client, f"/v1/service-orders/{order['id']}", headers)
+    [planned] = order["planning"]["jobs"]
+    assert ([job["name"] for job in order["jobs"]], len(planned["bookings"])) == ([seed_setup.BOOKED_JOB], 1)
 
 
 def test_ten_people_work_there_and_the_seven_staff_are_invited_never_mailed_without_a_password(

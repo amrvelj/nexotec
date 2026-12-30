@@ -2920,6 +2920,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/planning/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Candidates
+         * @description The location's people who can be booked for the whole of `[startsAt, endsAt)`, at most seven days, without a
+         *     warning about them: not away, not blocked, not outside their working hours. An absence that is only asked for
+         *     leaves the person in, with a hint.
+         */
+        get: operations["get_candidates_v1_dealerships__dealership_id__planning_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/planning/day": {
         parameters: {
             query?: never;
@@ -2929,7 +2951,8 @@ export interface paths {
         };
         /**
          * Get Planner Day
-         * @description The location's bookings of one Europe/Zurich day, its people's hours that day and its grid (O6).
+         * @description The location's bookings of one Europe/Zurich day, its people's hours, breaks and absences that day and its
+         *     grid (O6). Why somebody is away is told only to who may write the planner, and to no Nexotec account.
          */
         get: operations["get_planner_day_v1_dealerships__dealership_id__planning_day_get"];
         put?: never;
@@ -14289,6 +14312,12 @@ export interface components {
             ratio: number;
         };
         /**
+         * CopiedAbsenceState
+         * @description As the owner states it. Only an approved one takes the person's time; a requested one is a hint.
+         * @enum {string}
+         */
+        CopiedAbsenceState: "requested" | "approved" | "refused" | "withdrawn";
+        /**
          * CopyOutcome
          * @enum {string}
          */
@@ -20221,15 +20250,23 @@ export interface components {
         };
         /**
          * PersonDayRead
-         * @description A person resource's working hours of the day shown (worktime owns them).
+         * @description A person resource on the day shown: working hours, breaks and absences (worktime owns them).
          *     `hoursKnown` false: nothing is known for that date, so nothing is outside.
-         *     True without an interval: the person does not work that day.
+         *     True without an interval: the person does not work that day, and no break is listed.
+         *     `plannableMinutes`: the hours less the unpaid breaks less the approved absences, null while the
+         *     hours are unknown. Bookings, public holidays and closures are not taken off (KAN-1769).
          */
         PersonDayRead: {
+            /** Absences */
+            absences: components["schemas"]["PlannerAbsenceRead"][];
+            /** Breaks */
+            breaks: components["schemas"]["PlannerBreakRead"][];
             /** Hoursknown */
             hoursKnown: boolean;
             /** Intervals */
             intervals: components["schemas"]["WorkIntervalRead"][];
+            /** Plannableminutes */
+            plannableMinutes: number | null;
             /**
              * Resourceid
              * Format: uuid
@@ -20263,11 +20300,88 @@ export interface components {
             workplaceLabel: string | null;
         };
         /**
+         * PlannerAbsenceLabelRead
+         * @description Why somebody is away. All null: not for this reader, who is shown «Abwesend».
+         */
+        PlannerAbsenceLabelRead: {
+            /** Colour */
+            colour: string | null;
+            /** Name */
+            name: string | null;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
+         * PlannerAbsenceRead
+         * @description What an absence covers of the day. Only an approved one takes the time; a requested one is a hint, listed
+         *     for who may write the planner.
+         */
+        PlannerAbsenceRead: {
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            label: components["schemas"]["PlannerAbsenceLabelRead"];
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+            state: components["schemas"]["CopiedAbsenceState"];
+        };
+        /**
+         * PlannerBreakRead
+         * @description A fixed break of the location on that weekday. One that does not count as working time is not plannable.
+         */
+        PlannerBreakRead: {
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
+            /**
+             * Endsat
+             * Format: date-time
+             */
+            endsAt: string;
+            /** Name */
+            name: string;
+            /**
+             * Startsat
+             * Format: date-time
+             */
+            startsAt: string;
+        };
+        /**
+         * PlannerCandidateRead
+         * @description Somebody who can be booked at the time asked for. `requestedAbsence`: an absence not decided yet takes some
+         *     of it; null for who may not write the planner. `plannableMinutes`: as in the planner's day, of the day
+         *     the time starts on.
+         */
+        PlannerCandidateRead: {
+            /** Label */
+            label: string;
+            /** Plannableminutes */
+            plannableMinutes: number | null;
+            /** Requestedabsence */
+            requestedAbsence: boolean | null;
+            /**
+             * Resourceid
+             * Format: uuid
+             */
+            resourceId: string;
+        };
+        /** PlannerCandidatesRead */
+        PlannerCandidatesRead: {
+            /** Items */
+            items: components["schemas"]["PlannerCandidateRead"][];
+        };
+        /**
          * PlannerDayRead
          * @description One day of one location: its bookings in the Europe/Zurich day
          *     `[starts_at, ends_at)` — every booking not released that holds a resource
-         *     of the location and overlaps the day —, the working hours of its people on
-         *     that date, and the grid of setting O6 there (null while it is not set).
+         *     of the location and overlaps the day —, its people on that date with
+         *     their hours, breaks and absences, and the grid of setting O6 there (null while it is not set).
          */
         PlannerDayRead: {
             /** Bookings */
@@ -35430,6 +35544,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_candidates_v1_dealerships__dealership_id__planning_candidates_get: {
+        parameters: {
+            query: {
+                locationId: string;
+                startsAt: string;
+                endsAt: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerCandidatesRead"];
                 };
             };
             /** @description Validation Error */

@@ -122,5 +122,5 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), cl
 - **Labels:** `worktime.person_labels` (a person's and an absence's user name) and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.
 - **Ownership provider:** answers nothing; a leaver's patterns are about that person and stay.
-- **`worktime.public`:** the facts' names and `pattern_states` (every person's state as the fact states it), for a
-  consumer's nightly reconciliation only, never for a request.
+- **`worktime.public`:** the facts' names; `pattern_states` and `availability_of` (hours, breaks, absences, plannable
+  minutes per person and day) for a nightly reconciliation only, never a request.

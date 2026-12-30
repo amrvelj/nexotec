@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.person_day import DayPart, Period, days_of, instants, span_on, weekday_mask
+from app.core.person_day import DayPart, Interval, Period, days_of, instants, span_on, weekday_mask
 from app.core.relative_dates import session_zone
 from app.planning.models.person_absence import CopiedAbsenceState, PersonAbsence
 from app.planning.services.locks import lock_bookings
@@ -99,6 +99,14 @@ def absences_of(
     return found
 
 
+def taken_during(
+    day: dt.date, intervals: Sequence[Interval], starts_at: dt.datetime, ends_at: dt.datetime
+) -> bool:
+    """Whether what an absence covers of `day` takes any of `[starts_at, ends_at)`."""
+
+    return any(start < ends_at and starts_at < end for start, end in instants(day, intervals))
+
+
 def absent_during(
     absence: AbsenceCopy, patterns: Sequence[HoursPattern], starts_at: dt.datetime, ends_at: dt.datetime
 ) -> bool:
@@ -109,8 +117,8 @@ def absent_during(
         return False
     zone = session_zone()
     for day in days_of(absence.period, starts_at.astimezone(zone).date(), ends_at.astimezone(zone).date()):
-        taken = instants(day, span_on(absence.period, day, local_intervals_on(patterns, day) or []))
-        if any(start < ends_at and starts_at < end for start, end in taken):
+        taken = span_on(absence.period, day, local_intervals_on(patterns, day) or [])
+        if taken_during(day, taken, starts_at, ends_at):
             return True
     return False
 

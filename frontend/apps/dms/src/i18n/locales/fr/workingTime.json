@@ -65,7 +65,7 @@
     "title": "Types d'absence",
     "add": "Ajouter un type d'absence",
     "editTitle": "Modifier le type d'absence",
-    "intro": "Votre liste des motifs d'absence. Les jours fériés et les vacances d'entreprise viennent du site et ne figurent pas ici.",
+    "intro": "Votre liste des motifs d'absence. Les jours fériés et les vacances d'entreprise viennent du site et ne figurent pas ici. Le planning de l'atelier avertit lorsqu'une personne est planifiée pendant une absence approuvée.",
     "empty": "Aucun type d'absence saisi pour l'instant.",
     "column": "Type d'absence",
     "name": "Nom",

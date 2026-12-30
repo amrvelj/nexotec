@@ -1,7 +1,7 @@
 """The test Betrieb's set-up (KAN-962 PR-3, ADR-310 as amended): what its Geschäftsführer enters in
 Dealer Administration, through the application's own API, in the seed's process, signed in as him,
-then the sample records (PR-4, `seed_test_betrieb_samples.py`) and two absences (KAN-1873), one of them
-asked for by the technician, signed in himself.
+then the sample records (PR-4, `seed_test_betrieb_samples.py`) and three absences (KAN-1873, KAN-1874), one of
+them asked for by the technician, signed in himself, and one entered after a job was booked on the person.
 
 A sibling of `seed_test_betrieb.py`, which imports it at the start of the set-up, so a failure to
 load it stops only the set-up: the Betrieb, its users, their passwords and the legal texts are kept
@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.relative_dates import today_in_session_zone
+from app.core.relative_dates import session_zone, today_in_session_zone
 from app.db import get_db, get_session_factory
 from app.platform.identity.models.user import User, UserStatus
 
@@ -83,10 +83,12 @@ FREE_DAY = {
     "kind": "extra_free_day", "reason": "Heiligabend", "dayPart": "afternoon", "everyYear": True,
 }
 FREE_DAY_ON = (12, 24)
-# Where the two people with a sample absence work.
+# Where the people with a sample absence work.
 WORKSHOP = "Werkstatt"
 # How far ahead the sample absences lie at least: still to come while a session tries things out.
 ABSENCE_WEEKS_AHEAD = 3
+# The job booked on somebody whose absence is entered after it (KAN-1874), and where it is done.
+BOOKED_JOB, BOOKED_WORKPLACE = "Klimaanlage prüfen", "Hebebühne 3"
 # The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
 SETTING_VALUES: dict[str, dict[str, str]] = {
     "labour_rates.rates_entered": {"choice": "net"},
@@ -531,9 +533,62 @@ def _in_the_workshop(api: _Api, user: User, superior_id: str) -> None:
         )
 
 
-def _absences(api: _Api, technicians: list[User], as_technician: Callable[[], AbstractContextManager[_Api]]) -> None:
+def _booked_job(api: _Api, user: User, day: dt.date, car: tuple[str, str]) -> bool:
+    """A job on a customer's car, booked on `user` and a lift from 09:00 to 11:00 of `day`. An order a run cut off
+    here is taken up by the next. False when the planner no longer has the person or the lift."""
+    resources = api.get("Reading the planner", "/planning/resources")["items"]
+    person = next((r["id"] for r in resources if r["kind"] == "person" and r["userId"] == str(user.id)), None)
+    lift = next((r["id"] for r in resources if r["kind"] == "workplace" and r["name"] == BOOKED_WORKPLACE), None)
+    if person is None or lift is None:
+        return False
+    contact_id, vehicle_id = car
+
+    def step(order: dict[str, Any], what: str, path: str, body: dict[str, Any]) -> Any:
+        return api.call(
+            what, "POST", f"/v1/service-orders/{order['id']}{path}", ok=201, json=body,
+            headers={"If-Match": str(order["version"])},
+        )
+
+    order: dict[str, Any] | None = None
+    listed = api.call(
+        "Searching for the sample order", "GET", "/v1/service-orders",
+        params={"contactId": contact_id, "contactOrders": "open"},
+    )["items"]
+    for item in listed:
+        found = api.call("Reading the sample order", "GET", f"/v1/service-orders/{item['id']}")
+        if [job["name"] for job in found["jobs"]] in ([], [BOOKED_JOB]):
+            order = found
+    if order is None:
+        location_id = api.get("Reading the locations", "/locations")["items"][0]["id"]
+        order = api.call(
+            "Adding the sample order", "POST", "/v1/service-orders", ok=201,
+            json={"locationId": location_id, "contactId": contact_id, "vehicleId": vehicle_id},
+        )
+    if not order["jobs"]:
+        order = step(order, "Adding the sample job", "/jobs", {"name": BOOKED_JOB})
+    if not any(booking["status"] == "booked" for job in order["planning"]["jobs"] for booking in job["bookings"]):
+        starts_at, ends_at = (dt.datetime.combine(day, dt.time(hour), tzinfo=session_zone()) for hour in (9, 11))
+        order = step(
+            order, "Booking the sample job", f"/jobs/{order['jobs'][0]['id']}/bookings",
+            {
+                "workplaceId": lift, "personIds": [person], "startsAt": starts_at.isoformat(),
+                "endsAt": ends_at.isoformat(), "confirmedWarnings": [],
+            },
+        )
+        print(f"Booked a job of {order['orderNumber']} on {user.first_name} {user.last_name}.")
+    return True
+
+
+def _absences(
+    api: _Api,
+    technicians: list[User],
+    as_technician: Callable[[], AbstractContextManager[_Api]],
+    car: tuple[str, str] | None,
+) -> None:
     """In one week to come, holidays the Geschäftsführer entered for a technician, so approved, and two days of
-    it the test technician asks for himself, open (KAN-1873). Each only while worktime knows no absence of
+    it the test technician asks for himself, open (KAN-1873). Then two days of a third, entered after a job on `car`
+    was booked on him: once the facts are delivered the planner shows that job «Neu einplanen», and warns when it is
+    dragged onto the first (KAN-1874). Each only while worktime knows no absence of
     that person, whatever became of it: a run finds what an earlier one wrote, and what the Betrieb did with
     it stands. The day is worked out from today, so a new Betrieb's lie ahead of it."""
     asks, *others = technicians
@@ -565,6 +620,10 @@ def _absences(api: _Api, technicians: list[User], as_technician: Callable[[], Ab
     if others and none_yet(others[0]):
         _in_the_workshop(api, others[0], superior_id)
         enter(api, others[0], monday, monday + dt.timedelta(days=4))
+    tuesday = monday + dt.timedelta(days=1)
+    if len(others) > 1 and car is not None and none_yet(others[1]) and _booked_job(api, others[1], tuesday, car):
+        _in_the_workshop(api, others[1], superior_id)
+        enter(api, others[1], tuesday, tuesday + dt.timedelta(days=1))
     # One the Betrieb suspended cannot sign in, and stays suspended.
     if asks.status is UserStatus.ACTIVE and none_yet(asks):
         _in_the_workshop(api, asks, superior_id)
@@ -616,7 +675,7 @@ def set_up(
     session_factory: sessionmaker[Session],
 ) -> str | None:
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), the activation
-    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4) and two absences (KAN-1873), one
+    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4) and three absences (KAN-1873), one
     of them asked for by the first of `technicians`, who signs in with `technician_password`. None when the setup checklist
     is complete, the Betrieb is trading and the sample records are there; else why not. `db` reads the
     catalogue; the set-up's own requests open their sessions from `session_factory`."""
@@ -671,7 +730,10 @@ def set_up(
             samples.add_sample_records(api, location_id, str(seller.id), catalogue, vat_rate)
             step = "The sample absences"
             _absences(
-                api, technicians, lambda: signed_in(technicians[0].email, technician_password, "technician")
+                api,
+                technicians,
+                lambda: signed_in(technicians[0].email, technician_password, "technician"),
+                samples.customer_car(api, "fleet"),
             )
     except _Refused as refusal:
         return f"{step} stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
