@@ -7,7 +7,12 @@
     "badge": "Modello",
     "confirm": "Conferma",
     "confirmNamed": "Conferma: {{name}}",
-    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti."
+    "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti.",
+    "confirmAll": "Conferma tutti",
+    "confirmAllNamed": "Conferma tutti i modelli: {{list}}",
+    "notConfirmed_one": "{{count, number}} modello non è stato confermato: nel frattempo è stato modificato o rimosso. L'elenco ora lo mostra com'è.",
+    "notConfirmed_other": "{{count, number}} modelli non sono stati confermati: nel frattempo sono stati modificati o rimossi. L'elenco ora li mostra come sono.",
+    "notConfirmed_many": "{{count, number}} modelli non sono stati confermati: nel frattempo sono stati modificati o rimossi. L'elenco ora li mostra come sono."
   },
   "workplaceTypes": {
     "title": "Tipi di postazione",

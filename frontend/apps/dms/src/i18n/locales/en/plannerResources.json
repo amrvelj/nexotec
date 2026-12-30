@@ -7,7 +7,11 @@
     "badge": "Sample",
     "confirm": "Confirm",
     "confirmNamed": "Confirm: {{name}}",
-    "note": "Entries marked «Sample» come from Nexotec's starting set. Confirm or adapt them."
+    "note": "Entries marked «Sample» come from Nexotec's starting set. Confirm or adapt them.",
+    "confirmAll": "Confirm all",
+    "confirmAllNamed": "Confirm all samples: {{list}}",
+    "notConfirmed_one": "{{count, number}} sample was not confirmed: it was changed or removed in the meantime. The list now shows it as it is.",
+    "notConfirmed_other": "{{count, number}} samples were not confirmed: they were changed or removed in the meantime. The list now shows them as they are."
   },
   "workplaceTypes": {
     "title": "Workplace types",

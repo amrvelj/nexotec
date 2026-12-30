@@ -11,7 +11,7 @@ matrix row `planner_resources`: role aftersales and the manager read, the
 manager writes (Anto, 2026-11-25). The session guard counts this router as
 Dealer Administration, so a manager sets S7 up before activation.
 
-Mutations of an entry or a resource take If-Match on its version; every
+Mutations of an entry or a resource take If-Match on its version («Alle bestätigen», KAN-1639, carries one version per row in the body instead: ADR-535); every
 POST honours an Idempotency-Key (the route class), claimed only after the
 role check has passed.
 """
@@ -51,11 +51,15 @@ from app.planning.schemas.resources import (
     ResourceList,
     ResourceRead,
     ResourceUpdate,
+    SampleConfirmationRefusal,
+    SampleConfirmationsCreate,
+    TechnicianTypeConfirmations,
     TechnicianTypeCreate,
     TechnicianTypeList,
     TechnicianTypeRead,
     TechnicianTypeUpdate,
     WorkingDay,
+    WorkplaceTypeConfirmations,
     WorkplaceTypeCreate,
     WorkplaceTypeList,
     WorkplaceTypeRead,
@@ -177,6 +181,23 @@ def _confirm(
     return entry
 
 
+def _confirm_all(
+    spec: lists.ListSpec, db: Session, dealership_id: uuid.UUID, principal: Principal, body: SampleConfirmationsCreate
+) -> tuple[list[Any], list[SampleConfirmationRefusal]]:
+    guard(db, dealership_id, principal)
+    confirmed, refused = lists.confirm_entries(
+        db, spec, dealership_id=dealership_id, entries=[(entry.id, entry.version) for entry in body.entries],
+        actor_id=principal.user_id,
+    )
+    db.commit()
+    for entry in confirmed:
+        db.refresh(entry)
+    return confirmed, [
+        SampleConfirmationRefusal(id=refusal.entry_id, reason=refusal.reason, current_version=refusal.current_version)  # type: ignore[arg-type]
+        for refusal in refused
+    ]
+
+
 def _delete(
     spec: lists.ListSpec, db: Session, dealership_id: uuid.UUID, principal: Principal, entry_id: uuid.UUID, if_match: int
 ) -> Response:
@@ -234,6 +255,20 @@ def confirm_workplace_type(
     return _workplace_type(_confirm(lists.WORKPLACE_TYPES, db, dealership_id, principal, entry_id, if_match))
 
 
+@router.post(f"{_BASE}/workplace-types/confirmations", response_model=WorkplaceTypeConfirmations)
+def confirm_workplace_types(
+    dealership_id: uuid.UUID,
+    body: SampleConfirmationsCreate,
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """«Alle bestätigen» (KAN-1639): each sample with the version the screen showed, one audit row each;
+    a row gone or changed meanwhile is refused alone (`refused`), the others are confirmed."""
+
+    confirmed, refused = _confirm_all(lists.WORKPLACE_TYPES, db, dealership_id, principal, body)
+    return WorkplaceTypeConfirmations(confirmed=[_workplace_type(entry) for entry in confirmed], refused=refused)
+
+
 @router.delete(f"{_BASE}/workplace-types/{{entry_id}}", status_code=204)
 def delete_workplace_type(
     dealership_id: uuid.UUID,
@@ -289,6 +324,19 @@ def confirm_technician_type(
     db: Session = Depends(get_db),
 ):
     return _technician_type(_confirm(lists.TECHNICIAN_TYPES, db, dealership_id, principal, entry_id, if_match))
+
+
+@router.post(f"{_BASE}/technician-types/confirmations", response_model=TechnicianTypeConfirmations)
+def confirm_technician_types(
+    dealership_id: uuid.UUID,
+    body: SampleConfirmationsCreate,
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """«Alle bestätigen» (KAN-1639), as for the workplace types."""
+
+    confirmed, refused = _confirm_all(lists.TECHNICIAN_TYPES, db, dealership_id, principal, body)
+    return TechnicianTypeConfirmations(confirmed=[_technician_type(entry) for entry in confirmed], refused=refused)
 
 
 @router.delete(f"{_BASE}/technician-types/{{entry_id}}", status_code=204)

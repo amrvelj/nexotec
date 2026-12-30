@@ -71,3 +71,29 @@ describe('a contact opened as an overlay (KAN-1331)', () => {
     expect(layer.querySelector('[data-inline-editable]')).toBeNull()
   })
 })
+
+// KAN-1825 — Escape in the website and notes editors closed the whole contact overlay (pushed by the
+// offer workspace and the contract page): the editors did not claim the key, as the kit's
+// InlineEditField does. It closes the editor now, and the overlay stays.
+describe('Escape in a contact editor inside the overlay (KAN-1825)', () => {
+  it.each([
+    ['website', 'textbox', { website: null }],
+    ['notes', 'textbox', { notes: null }],
+  ] as const)('the %s editor closes, the overlay stays', async (key, role, overrides) => {
+    install({ contactType: 'individual' as const, ...overrides })
+    const user = userEvent.setup()
+    renderWithProviders(<Host read={false} />)
+    await user.click(await screen.findByRole('button', { name: 'open' }))
+    const layer = await screen.findByRole('dialog')
+
+    await user.click(await within(layer).findByRole('button', { name: field(key) }))
+    const editor = await within(layer).findByRole(role, { name: i18n.t(`contactDetail.overview.fields.${key}`) })
+    await user.type(editor, 'x')
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(within(layer).queryByRole(role, { name: i18n.t(`contactDetail.overview.fields.${key}`) })).toBeNull(),
+    )
+    expect(screen.getByRole('dialog')).toBe(layer)
+  })
+})

@@ -103,4 +103,4 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
   worker» notice's button; 403 in production) by a platform admin or, since KAN-962 PR-6, the manager of
   the active test Betrieb (`is_test_dealership`; `platform.public.on_demand_delivery`, which the session's
   `mayDeliverEventsOnDemand` asks too). No daily job; then
-  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`). Due rows (KAN-1592) are not run by the drain yet: KAN-1912.
+  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`). Then one due-work pass (KAN-1912, ADR-427): the due rows whose moment has come by the drain's moment, after the consumers; a failing pass is logged, never a failed drain.

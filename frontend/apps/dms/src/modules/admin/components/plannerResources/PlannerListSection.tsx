@@ -12,7 +12,8 @@ import { entryName } from '../../../../shared/displayNames'
  * A type copied from Nexotec's starting set is a sample until the manager
  * changes or confirms it (ADR-222); an entry a resource uses cannot be
  * deleted (the API's 409 `planning_list_entry_in_use`), so its delete is
- * offered disabled with the reason.
+ * offered disabled with the reason. «Alle bestätigen» confirms every open
+ * sample of the list in one change (KAN-1639).
  */
 export function PlannerListSection({
   list,
@@ -22,6 +23,7 @@ export function PlannerListSection({
   onAdd,
   onEdit,
   onConfirm,
+  onConfirmAll,
   onDelete,
 }: {
   list: PlannerList
@@ -32,13 +34,16 @@ export function PlannerListSection({
   onAdd: () => void
   onEdit: (entry: ListEntry) => void
   onConfirm: (entry: ListEntry) => void
+  /** Every open sample of the list, each with the version shown (KAN-1639). */
+  onConfirmAll: (samples: ListEntry[]) => void
   onDelete: (entry: ListEntry) => void
 }) {
   const { t, i18n } = useTranslation()
   const title = t(`plannerResources.${list}.title`)
   const technician = list === 'technicianTypes'
   const qualification = list === 'qualifications'
-  const anySample = entries.some((entry) => 'isSample' in entry && entry.isSample)
+  const samples = entries.filter((entry) => 'isSample' in entry && entry.isSample)
+  const anySample = samples.length > 0
   return (
     <Stack gap="xs" component="section" aria-label={title}>
       <Group justify="space-between">
@@ -51,9 +56,21 @@ export function PlannerListSection({
           )}
         </div>
         {canWrite && (
-          <Button size="xs" onClick={onAdd}>
-            {t(`plannerResources.${list}.add`)}
-          </Button>
+          <Group gap="xs">
+            {samples.length > 1 && (
+              <Button
+                size="xs"
+                variant="light"
+                aria-label={t('plannerResources.samples.confirmAllNamed', { list: title })}
+                onClick={() => onConfirmAll(samples)}
+              >
+                {t('plannerResources.samples.confirmAll')}
+              </Button>
+            )}
+            <Button size="xs" onClick={onAdd}>
+              {t(`plannerResources.${list}.add`)}
+            </Button>
+          </Group>
         )}
       </Group>
       {entries.length === 0 ? (

@@ -7,7 +7,12 @@
     "badge": "Modèle",
     "confirm": "Confirmer",
     "confirmNamed": "Confirmer : {{name}}",
-    "note": "Les entrées «Modèle» proviennent du jeu de départ de Nexotec. Confirmez-les ou adaptez-les."
+    "note": "Les entrées «Modèle» proviennent du jeu de départ de Nexotec. Confirmez-les ou adaptez-les.",
+    "confirmAll": "Tout confirmer",
+    "confirmAllNamed": "Confirmer tous les modèles : {{list}}",
+    "notConfirmed_one": "{{count, number}} modèle n'a pas été confirmé : il a été modifié ou supprimé entre-temps. La liste le montre maintenant tel qu'il est.",
+    "notConfirmed_other": "{{count, number}} modèles n'ont pas été confirmés : ils ont été modifiés ou supprimés entre-temps. La liste les montre maintenant tels qu'ils sont.",
+    "notConfirmed_many": "{{count, number}} modèles n'ont pas été confirmés : ils ont été modifiés ou supprimés entre-temps. La liste les montre maintenant tels qu'ils sont."
   },
   "workplaceTypes": {
     "title": "Types de poste de travail",
