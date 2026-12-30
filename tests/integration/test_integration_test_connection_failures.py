@@ -35,6 +35,7 @@ from app.main import app as fastapi_app
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
 from tests.identity_support import platform_admin_headers
+from tests.response_text import without_ids_and_times
 from tests.token_support import dealer_group_of
 
 # One builder per way a real provider connection can fail, each with the fragment
@@ -295,7 +296,8 @@ def test_the_test_endpoint_answers_200_with_an_error_status_never_500(client, db
     assert body["status"] == "error"
     # KAN-1637: the dealer reads the kind in their own words, never our technical ones; staff read those.
     assert (body["lastFailure"], body["lastError"]) == (kind, None)
-    assert expected not in response.text
+    # Not the raw text: a random id holds `401` or `403` now and then (KAN-1836).
+    assert expected not in without_ids_and_times(response.text)
     staff = client.get(f"/v1/integrations/connections/{s.connection.id}", headers=platform_admin_headers())
     assert staff.json()["lastFailure"] == kind
     assert expected in staff.json()["lastError"], staff.json()["lastError"]
