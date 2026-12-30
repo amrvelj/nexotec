@@ -824,6 +824,20 @@ def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, clien
     )
 
 
+def test_the_location_has_one_yearly_free_day_however_often_the_seed_runs(seed, db_session, client):
+    """KAN-1882."""
+    seed()
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    location = _get(client, betrieb + "/locations", headers)["items"][0]
+    [day] = _get(client, f"{betrieb}/locations/{location['id']}/closures", headers)["items"]
+    christmas_eve = f"{today_in_session_zone()[0].year}-12-24"
+    assert (day["reason"], day["kind"], day["dayPart"], day["everyYear"]) == (
+        "Heiligabend", "extra_free_day", "afternoon", True
+    )
+    assert (day["startsOn"], day["endsOn"]) == (christmas_eve, christmas_eve)
+
+
 def test_each_technician_has_a_full_week_which_the_planner_shows_after_a_delivery(seed, db_session, client):
     """KAN-1872: the seed writes the hours where they are kept (worktime) and asks there whether they are
     there already; the planner's copy is empty until events are delivered, which the seed never does."""

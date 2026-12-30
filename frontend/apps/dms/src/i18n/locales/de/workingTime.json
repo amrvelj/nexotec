@@ -65,7 +65,7 @@
     "title": "Absenzarten",
     "add": "Absenzart hinzufügen",
     "editTitle": "Absenzart bearbeiten",
-    "intro": "Ihre Liste der Gründe, weshalb jemand fehlt. Feiertage kommen vom Standort und stehen nicht hier.",
+    "intro": "Ihre Liste der Gründe, weshalb jemand fehlt. Feiertage und Betriebsferien kommen vom Standort und stehen nicht hier.",
     "empty": "Noch keine Absenzarten erfasst.",
     "column": "Absenzart",
     "name": "Name",

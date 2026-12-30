@@ -9,10 +9,15 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
   - "app/planned_people_registry.py"
   - "app/core/person_day.py"
+  - "app/platform/organisation/services/closure_days.py"
+  - "app/platform/organisation/services/non_working_days.py"
+  - "frontend/apps/dms/src/modules/admin/components/locations/*losure*"
+  - "frontend/apps/dms/src/modules/admin/components/locations/CompanyHolidaysDialog.tsx"
 ---
 <!-- Maintainer note. ADR-522 (Target Architecture) and «PRD - Time & Absence»
 https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding; read the section before building against
-a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29). -->
+a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), closures by KAN-1882
+(2026-12-30). -->
 
 # Worktime — working hours, breaks, presences and absences
 
@@ -87,6 +92,16 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29). --
   out), never rows per day. How many days it takes is counted on every read (`services/counting.py`), never stored: a public
   holiday and a free day do not count, Betriebsferien do; no pattern: unknown, not 0. Two live ones never overlap,
   except a single one over a series.
+- **Closed days are platform's (`location_closure`; KAN-1882):** an extra free day (paid; half or yearly only as one single
+  day) or Betriebsferien (whole days, never yearly). `closure_days.closures_on` alone says which days they are; worktime
+  asks `platform.public.location_non_working_days`.
+- **A day's target (`target_minutes_on`):** a whole holiday or free day 0, a half one exactly half the day's; Betriebsferien
+  leave it as it is, only the person's «Ferien» lower it: who works through keeps it.
+- **«Ferien» from Betriebsferien (`services/closure_holidays.py`, `…/closures/{id}/holidays`):** a manager's own second step after the
+  closure, never one transaction with it (ADR-047) and never by itself: the screen proposes, the manager sends. One approved
+  absence per person with `source_closure_id`; repeating it doubles nobody, moved dates are followed for who is named, a
+  withdrawal works after the closure is gone. Somebody away already, or with a change asked, is left alone. The screen
+  (the location's page) withdraws before it deletes, and offers neither step to staff or before activation.
 - **States:** requested → approved, refused or withdrawn; approved → withdrawn. Who may move them stands in one place, the
   head of `services/absences.py`: nobody decides on their own request, and what a person may not do with an approved
   one they ask for (`worktime_absence_change`, one at a time).
@@ -104,7 +119,5 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29). --
 - **Labels:** `worktime.person_labels` (a person's and an absence's user name) and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.
 - **Ownership provider:** answers nothing; a leaver's patterns are about that person and stay.
-- **Moved from planning (migration `d4a6190be27c`):** each planner person's week became one pattern from the day the
-  resource was created; before that day the hours are unknown. No fact was published: planning filled its copy itself.
 - **`worktime.public`:** the fact's name and `pattern_states` (every person's state as the fact states it), for a
   consumer's nightly reconciliation only, never for a request.

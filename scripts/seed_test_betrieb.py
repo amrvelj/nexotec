@@ -75,6 +75,9 @@ through `|| true`, and docker compose's may run it locally. What it does:
   open for whoever tries the approval. The two get the department «Werkstatt» and the Geschäftsführer as
   superior where they have none. A person with an absence of any kind is left as they are.
 
+- adds the location's own free day (KAN-1882), «Heiligabend», an afternoon every year, while the location has
+  no closed day of its own.
+
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
 audit row): a Betrieb that only shares the name is never touched. The rows it writes as system
 writes are handed to its Geschäftsführer in the run that writes them, and only those.
