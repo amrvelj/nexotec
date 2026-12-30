@@ -10,6 +10,7 @@ a frozen record of plain values (ADR-162). A read on the caller's session.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -54,4 +55,21 @@ def person_of_user(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID)
         is_active=resource.is_active,
         technician_type_id=resource.technician_type_id,
         counted_time_factor=factor,
+    )
+
+
+def planned_user_ids(db: Session, *, dealership_id: uuid.UUID, user_ids: Collection[uuid.UUID]) -> frozenset[uuid.UUID]:
+    """Which of these users are planned in the Betrieb: an active planner person."""
+
+    if not user_ids:
+        return frozenset()
+    return frozenset(
+        db.scalars(
+            select(Resource.user_id).where(
+                Resource.tenant_id == dealership_id,
+                Resource.kind == ResourceKind.PERSON,
+                Resource.is_active.is_(True),
+                Resource.user_id.in_(user_ids),
+            )
+        )
     )

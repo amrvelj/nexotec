@@ -7,10 +7,12 @@ import uuid
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from app.core.person_day import DayPart
+from app.worktime.models.absence import AbsenceState, WorktimeAbsenceChange
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.template import WorktimeTemplateDay
-from tests.worktime_support import HOURS, add_break, add_pattern, add_person, add_template
+from tests.worktime_support import HOURS, absence, add_break, add_pattern, add_person, add_template, category
 
 _TENANT = uuid.UUID(int=1)
 _OTHER = uuid.UUID(int=2)
@@ -150,3 +152,62 @@ def test_a_break_on_no_weekday_without_length_or_with_half_a_location_is_refused
 
 def test_a_break_takes_working_time_off_unless_it_says_it_counts(db_session):
     assert add_break(db_session, _TENANT).counts_as_working_time is False
+
+
+# --- absences (KAN-1873) ------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def kind(db_session):
+    row = category(_TENANT)
+    db_session.add(row)
+    db_session.flush()
+    return row
+
+
+_DECIDED = {"decided_by": _USER, "decided_by_name": "Boss", "decided_at": dt.datetime(2027, 5, 1, tzinfo=dt.UTC)}
+
+
+@pytest.mark.parametrize(
+    ("change", "constraint"),
+    [
+        ({"last_day": dt.date(2027, 5, 5)}, "days"),
+        ({"last_day": dt.date(2029, 5, 7)}, "days"),
+        ({"weekdays": 0}, "weekdays"),
+        ({"part": DayPart.MORNING, "last_day": dt.date(2027, 5, 7)}, "part_of_one_day"),
+        ({"part": DayPart.HOURS}, "hours"),
+        ({"part": DayPart.HOURS, "starts_at": dt.time(9), "ends_at": dt.time(9)}, "hours"),
+        ({"ends_at": dt.time(9)}, "hours"),
+        ({"state": AbsenceState.REFUSED, **_DECIDED}, "refusal_reason"),
+        ({"refusal_reason": "x"}, "refusal_reason"),
+        ({"decided_by": _USER}, "decided"),
+    ],
+)
+def test_an_absence_that_does_not_hold_together_is_refused(db_session, kind, change, constraint):
+    row = absence(kind, _USER, dt.date(2027, 5, 6), **{"last": change.pop("last_day", None), **change})
+    _refused(db_session, f'"ck_worktime_absence_{constraint}"', row)
+
+
+def test_an_absence_never_names_another_betriebs_category(db_session, kind):
+    row = absence(kind, _USER, dt.date(2027, 5, 6))
+    row.tenant_id = _OTHER
+    _refused(db_session, "fk_worktime_absence_category_tenant", row)
+
+
+def test_one_change_waits_at_a_time_and_a_cancellation_has_no_period(db_session, kind):
+    row = absence(kind, _USER, dt.date(2027, 5, 6))
+    db_session.add(row)
+    db_session.flush()
+
+    def change(**fields):
+        return WorktimeAbsenceChange(
+            tenant_id=_TENANT, absence_id=row.id, asked_by=_USER, asked_by_name="Sandra", asked_at=_DECIDED["decided_at"],
+            **{"cancels": True, "state": AbsenceState.REQUESTED, **fields},
+        )
+
+    period = {"first_day": row.first_day, "last_day": row.last_day, "part": DayPart.WHOLE, "excluded_days": []}
+    _refused(db_session, "ck_worktime_absence_change_period", change(**period))
+    _refused(db_session, "ck_worktime_absence_change_period", change(cancels=False))
+    db_session.add_all([change(state=AbsenceState.WITHDRAWN), change(cancels=False, **period)])
+    db_session.flush()
+    _refused(db_session, "uq_worktime_absence_change_open", change())

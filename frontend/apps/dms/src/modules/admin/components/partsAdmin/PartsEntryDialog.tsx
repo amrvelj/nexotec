@@ -6,8 +6,8 @@ import type { PartsArticleGroupRead, PartsReasonRead, PartsUnitRead } from '../.
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
-import { RefusalAlert } from '../plannerResources/RefusalAlert'
-import { useRefusal } from '../plannerResources/refusal'
+import { RefusalAlert } from '../../../../shared/RefusalAlert'
+import { useRefusal } from '../../../../shared/useRefusal'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 

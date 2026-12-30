@@ -84,9 +84,12 @@ from app.platform.identity.services.connected_account import (
 from app.platform.identity.services.group_labels import get_group_display_labels
 from app.platform.identity.services.identity_refs import (
     ActingUser,
+    PersonFacts,
     get_active_user_acting_in,
     get_line_manager_id,
     list_active_users_acting_in,
+    list_people,
+    list_superiors_of,
 )
 from app.platform.identity.services.key_rotation import rotate_encryption_key
 from app.platform.identity.services.notification_catalogue import NotificationEventCode
@@ -142,7 +145,11 @@ from app.platform.organisation.services.labour_rate_settings import (
     LabourTimeUnit,
     labour_time_unit,
 )
-from app.platform.organisation.services.location import LocationLabel, get_location_labels
+from app.platform.organisation.services.location import (
+    LocationLabel,
+    get_location_labels,
+    get_only_active_location_id,
+)
 from app.platform.organisation.services.location_open_time import (
     ClosedPart,
     ClosedReason,
@@ -150,6 +157,11 @@ from app.platform.organisation.services.location_open_time import (
     LocationOpenTime,
     OpenInterval,
     location_open_time,
+)
+from app.platform.organisation.services.non_working_days import (
+    NonWorkingDay,
+    NonWorkingKind,
+    location_non_working_days,
 )
 from app.platform.organisation.services.number_range import allocate_number, continue_sequence
 from app.platform.organisation.services.number_range_check import number_known_to_range_check
@@ -380,12 +392,15 @@ __all__ = [
     "MessageType",
     "MessageTypeKind",
     "MessageTypeRegistrationError",
+    "NonWorkingDay",
+    "NonWorkingKind",
     "NotificationEventCode",
     "NotificationSubject",
     "NumberRangeDocumentType",
     "OnDemandDelivery",
     "OpenInterval",
     "ParagraphBlock",
+    "PersonFacts",
     "Placeholder",
     "PlatformExporter",
     "PublicPage",
@@ -443,6 +458,7 @@ __all__ = [
     "get_location_or_404",
     "get_message_type",
     "get_offboarded_audit_attribution",
+    "get_only_active_location_id",
     "get_primary_location_id",
     "get_reference_value_label",
     "get_user_display_labels",
@@ -459,11 +475,14 @@ __all__ = [
     "list_active_users_acting_in",
     "list_dealer_manager_emails",
     "list_group_read_dealerships",
+    "list_people",
     "list_standard_text_choices",
+    "list_superiors_of",
     "list_user_dealer_group_ids",
     "list_user_dealership_ids",
     "location_channel_facts",
     "location_channel_images",
+    "location_non_working_days",
     "location_open_time",
     "location_reference_check",
     "lock_agreement_contact",

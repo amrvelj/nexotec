@@ -16,6 +16,14 @@ from app.core.reconciliation import ReconciliationAlarm
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import Location
 from app.worktime import reconciliation
+from app.worktime.models.absence import (
+    AbsenceOccasion,
+    AbsenceState,
+    WorktimeAbsence,
+    WorktimeAbsenceChange,
+    WorktimeAbsenceHistory,
+)
+from app.worktime.models.category import WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.person import WorktimePerson
 from app.worktime.public import (
@@ -29,7 +37,7 @@ from app.worktime.services import labels
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.postgres_only import ROW_LOCKS
-from tests.worktime_support import add_break, add_pattern, add_person, add_template
+from tests.worktime_support import absence, add_break, add_pattern, add_person, add_template, category
 
 _LONG_AGO = dt.timedelta(hours=30)
 
@@ -48,6 +56,30 @@ def kept(client, db_session):
     at_seat = add_break(db_session, tenant, location_id=seat.id, label=seat.name)
     db_session.commit()
     return tenant, person.id, at_seat.id, seat.id
+
+
+def _absent(db, tenant: uuid.UUID, user_id: uuid.UUID, **fields) -> WorktimeAbsence:
+    """An absence with a change asked and a line of history."""
+
+    kind = category(tenant, f"Pikett {uuid.uuid4()}")
+    db.add(kind)
+    db.flush()
+    row = absence(kind, user_id, dt.date(2027, 5, 6), **fields)
+    db.add(row)
+    db.flush()
+    now = dt.datetime.now(dt.UTC)
+    db.add_all([
+        WorktimeAbsenceChange(
+            tenant_id=tenant, absence_id=row.id, cancels=True, state=AbsenceState.REQUESTED,
+            asked_by=user_id, asked_by_name="Sandra Meier", asked_at=now,
+        ),
+        WorktimeAbsenceHistory(
+            tenant_id=tenant, absence_id=row.id, occasion=AbsenceOccasion.REPORTED, happened_at=now,
+            actor_id=user_id, actor_name="Sandra Meier", details={},
+        ),
+    ])
+    db.flush()
+    return row
 
 
 def _backdate(db, model, row_id: uuid.UUID, stamp: str) -> dt.datetime:
@@ -89,17 +121,40 @@ def test_an_id_naming_nothing_is_reported(db_session, kept):
     }
 
 
+def test_every_user_an_absence_names_is_checked(db_session, kept):
+    tenant, person_id, _, _ = kept
+    nobody = uuid.uuid4()
+    decided = {"decided_by": nobody, "decided_by_name": "?", "decided_at": dt.datetime.now(dt.UTC)}
+    row = _absent(db_session, tenant, nobody, **decided)
+    _absent(db_session, tenant, db_session.get(WorktimePerson, person_id).user_id)
+    db_session.commit()
+    findings = _findings(db_session)
+    assert {label for label, _ in findings} == {
+        "worktime_absence.user_id -> user.id",
+        "worktime_absence.entered_by -> user.id",
+        "worktime_absence.decided_by -> user.id",
+        "worktime_absence_change.asked_by -> user.id",
+        "worktime_absence_history.actor_id -> user.id",
+    }
+    assert len(findings) == 5 and ("worktime_absence.user_id -> user.id", row.id) in findings
+
+
 def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_session, kept):
     _, person_id, _, _ = kept
     nowhere = uuid.uuid4()
     pattern = add_pattern(db_session, add_person(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id))
     add_template(db_session, nowhere)
     add_break(db_session, nowhere)
+    db_session.add(WorktimeStartingSet(tenant_id=nowhere, edition="x"))
+    _absent(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id)
     db_session.commit()
     assert pattern.tenant_id == nowhere
     assert {label for label, _ in _findings(db_session)} == {
         f"worktime_{table}.tenant_id -> dealership.id"
-        for table in ("person", "pattern", "pattern_day", "template", "template_day", "break")
+        for table in (
+            "person", "pattern", "pattern_day", "template", "template_day", "break", "absence_category", "starting_set",
+            "absence", "absence_change", "absence_history",
+        )
     }
 
 
@@ -134,6 +189,25 @@ def test_a_renamed_user_is_relabelled_without_a_version_bump(db_session, kept):
     person = db_session.get(WorktimePerson, person_id)
     assert (person.user_label, person.version) == ("Sandra Keller", 1)
     assert person.user_label_refreshed_at > then and person.updated_at > then
+
+
+def test_an_absence_follows_its_persons_name_too_and_its_age_is_watched(db_session, kept):
+    tenant, person_id, _, _ = kept
+    user = db_session.get(User, db_session.get(WorktimePerson, person_id).user_id)
+    row_id = _absent(db_session, tenant, user.id).id
+    user.last_name = "Keller"
+    db_session.commit()
+    _backdate(db_session, WorktimeAbsence, row_id, "user_label_refreshed_at")
+    assert oldest_person_label_age_seconds(db_session) >= 30 * 3600
+
+    report = refresh_person_labels(db_session)
+
+    assert report.changed == [(person_id, "Sandra Meier", "Sandra Keller"), (row_id, "Sandra Meier", "Sandra Keller")]
+    db_session.expire_all()
+    row = db_session.get(WorktimeAbsence, row_id)
+    # Who entered it keeps the name they had then.
+    assert (row.user_label, row.entered_by_name, row.version) == ("Sandra Keller", "Sandra Meier", 1)
+    assert oldest_person_label_age_seconds(db_session) < 3600
 
 
 @pytest.mark.parametrize("deactivated", [False, True])

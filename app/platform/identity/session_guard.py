@@ -205,8 +205,10 @@ _ADMINISTRATION_MODULE_PREFIXES = (
     "app.parts.api.master_data",
     # KAN-1435: the valuations' deductions — set up before activation.
     "app.valuation.api.deduction_presets_admin",
-    # KAN-1872: the fixed breaks, the pattern templates and the users' patterns, set up before activation.
+    # KAN-1872, KAN-1873: the fixed breaks, the pattern templates, the users' patterns and the absence
+    # categories, set up before activation.
     "app.worktime.api.breaks",
+    "app.worktime.api.categories",
     "app.worktime.api.patterns",
     "app.worktime.api.templates",
 )

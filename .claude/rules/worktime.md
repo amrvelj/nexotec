@@ -3,13 +3,16 @@ paths:
   - "app/worktime/**"
   - "alembic/versions/worktime/**"
   - "tests/worktime/**"
+  - "frontend/apps/dms/src/modules/worktime/**"
   - "frontend/apps/dms/src/modules/admin/components/workingTime/**"
   - "frontend/apps/dms/src/modules/admin/pages/WorkingTimePage*"
   - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
+  - "app/planned_people_registry.py"
+  - "app/core/person_day.py"
 ---
 <!-- Maintainer note. ADR-522 (Target Architecture) and «PRD - Time & Absence»
 https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding; read the section before building against
-a line). Written by KAN-1872 (2026-12-28). -->
+a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29). -->
 
 # Worktime — working hours, breaks, presences and absences
 
@@ -17,8 +20,8 @@ a line). Written by KAN-1872 (2026-12-28). -->
   only: users, locations, holidays, settings, notifications. `test_context_dependency_direction.py` holds both
   directions. Planning judges bookings from its own copy, fed by worktime's facts; no request of the planner calls
   into worktime (rule 11).
-- **It owns** the working pattern of a person, the pattern templates and the fixed breaks (built: tables, API, fact);
-  presences, absences, balances and the month's sheet come with their tickets.
+- **It owns** a person's working pattern, the pattern templates, the fixed breaks, the absences and their categories
+  (built: tables, API, facts); presences, balances and the month's sheet come with their tickets.
 - **No money:** no wage, rate or cost of a person in any table, payload or screen (ruling 255).
 - **`worktime_person`**: one per user and Betrieb, made on the first write. Its `version` stands for all of the
   person's patterns: one If-Match and one row lock per person.
@@ -38,14 +41,27 @@ a line). Written by KAN-1872 (2026-12-28). -->
   Betrieb. A PUT replaces the whole record, so every field
   of the record is required and none is reset by being left out (inside a day, `week` defaults to 1 and the second
   interval to none); one that says what is stored writes nothing. The session guard names
-  these modules and `api/patterns.py`, never the package: a router for presences or absences is work and must not pass
-  there.
-- **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`). The week
+  `api/breaks.py`, `templates.py`, `patterns.py` and `categories.py`, never the package: `absences.py` and `away.py` are
+  work and do not pass there, nor will presences.
+- **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`, `?list=categories`). The week
   form (`WeekFields`, `weekForm.ts`) is one for templates and patterns: it holds a time it cannot read as typed, and
-  a refused day is named at the day. No sentence there promises stamping or absences before they are built.
+  a refused day is named at the day. No sentence there promises stamping before it is built.
+- **«Absenzarten» (Z.09, `AbsenceCategoriesSection`):** the switches of one row are sent one after the other, each with
+  the version of the answer before. A category in use is deactivated, never deleted. Its colour is a name; the shades
+  are the kit's `category` tokens, which tell entries apart and mean nothing by themselves.
 - **A person's screen (Z.10):** the user's own page, `?tab=worktime` (`PersonWorkingTime`). The pattern in force is text,
   never fields: a change is «Neues Modell ab …»; only one that has not started (`mayChange`) has a row menu. Its
   template is matched by name. Somebody of a sister Betrieb, no user of this one (404), has this tab alone.
+- **«Zeit» (`/time`, `modules/worktime`; KAN-1873):** everybody's but Nexotec staff's (the API answers them 404), so it
+  is no entry of Verwaltung. `?absence=<id>` opens one absence: notifications link there. What a reader may do is the
+  server's `may`, how long an absence is and whom it goes to is its preview; the SPA repeats no rule of either.
+- **On the phone it is `/my-time` (`PhoneTimePage`, Z.13)**, under `PhoneLayout` and behind no module; `/time` in a phone's
+  window redirects there with its query. «Krank melden» is today, whole or from now to the end of the pattern's day, and
+  asks nothing about the illness. Its kind is the choice with `isSickness` (`seed_code`, whatever its name now);
+  none offered: the person chooses. The workshop's phone menu leads there by address, never by import.
+- **`AbsenceLabel` alone draws a label** of an absence, in the planner too (from the module's `index.ts`): without a
+  name it reads «Abwesend» and nothing hints that there is more. Its query keys start with `working-time` as
+  Verwaltung's do, so a write on either screen refreshes both.
 - **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
   its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
 - **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping
@@ -64,7 +80,28 @@ a line). Written by KAN-1872 (2026-12-28). -->
 - **`worktime.pattern.changed` (`services/pattern_facts.py`):** the person's whole state with `version`, in the write's own
   transaction. `patterns: []`: hours unknown. A write that changes nothing states nothing.
 - **Every table carries `tenant_id`**, child tables too, and a child's foreign key is composite with it.
-- **Labels:** `worktime.person_labels` and `worktime.break_locations` (`services/labels.py`, rules in
+- **Categories (`worktime_absence_category`; `…/absence-categories`, the manager's):** ten samples copied once per Betrieb on
+  the first read (`services/starting_set.py`), named in its language; while still samples they follow a change of it.
+  A changed name, colour or visibility states the absences to come again. `…/absence-choices` is everybody's.
+- **`worktime_absence`** is one period (`app/core/person_day.py`: whole, half, hours, or a weekly series with days taken
+  out), never rows per day. How many days it takes is counted on every read (`services/counting.py`), never stored: a public
+  holiday and a free day do not count, Betriebsferien do; no pattern: unknown, not 0. Two live ones never overlap,
+  except a single one over a series.
+- **States:** requested → approved, refused or withdrawn; approved → withdrawn. Who may move them stands in one place, the
+  head of `services/absences.py`: nobody decides on their own request, and what a person may not do with an approved
+  one they ask for (`worktime_absence_change`, one at a time).
+- **Two matrix rows for a write:** one's own absence asks `own_time`, somebody else's `team_time`. A route that learns
+  whose it is only from the record checks the row after opening it (`_refuse_unless_writes_for`).
+- **Who sees the category (Z-D-11):** `services/absence_views.py` alone decides; no route builds a label itself. The person,
+  the superior, a manager and who plans the person; the rest get no name, colour or id. A Nexotec account and a
+  support session never. `tests/cross_context/test_kan1873_category_is_withheld.py` walks every route and schema.
+  Neither note nor refusal reason is in a fact, the audit log or a notification; no diagnosis field, no upload.
+- **Who plans a person** is planning's to say, which sits above: `register_planned_people` (`worktime.public`), filled by
+  `app/planned_people_registry.py` from `app/main.py` and the worker. Unregistered, nobody is planned and the planner reads
+  «Abwesend». Any other question worktime has upwards takes such a door, never an import.
+- **Facts `worktime.absence.requested`, `.approved`, `.changed`, `.cancelled` (`services/absence_facts.py`):** the whole absence
+  after the write, with `categoryLabel` and `everyoneLabel` (null: «Abwesend»). Platform tells the people from them.
+- **Labels:** `worktime.person_labels` (a person's and an absence's user name) and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.
 - **Ownership provider:** answers nothing; a leaver's patterns are about that person and stay.
 - **Moved from planning (migration `d4a6190be27c`):** each planner person's week became one pattern from the day the

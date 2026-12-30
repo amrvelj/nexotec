@@ -49,6 +49,9 @@ KAN-1389 (AS6-01, ADR-517): the planner lists as Aftersales names them in what a
 reconciliation predicate `list_entry_not_of_dealership`, and `grid_minutes_or_none` (O6 at a
 location, for the hours to plan of a job with none, section 3.1).
 
+KAN-1873: `planned_user_ids`, a read: worktime, which sits below planning, shows a planner the kind of
+absence of the people he plans. The composition root `app/planned_people_registry.py` hands it over.
+
 KAN-1336: `planner_resources_checklist_item`, planning's item on the setup
 checklist, registered by the composition root `app/checklist_registry.py`.
 """
@@ -103,7 +106,7 @@ from app.planning.services.list_records import (
     list_entries_of,
     list_entry_not_of_dealership,
 )
-from app.planning.services.person_records import PersonRecord
+from app.planning.services.person_records import PersonRecord, planned_user_ids
 from app.planning.services.person_records import person_of_user as _person_of_user
 from app.planning.services.planner_settings import grid_minutes_or_none as _grid_minutes_or_none
 from app.planning.services.planner_settings import register_settings as _register_settings
@@ -374,6 +377,7 @@ __all__ = [
     "oldest_location_label_age_seconds",
     "oldest_person_label_age_seconds",
     "person_of_user",
+    "planned_user_ids",
     "planner_resources_checklist_item",
     "refresh_location_labels",
     "refresh_person_labels",

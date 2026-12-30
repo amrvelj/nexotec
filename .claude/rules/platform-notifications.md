@@ -75,7 +75,10 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   `assignment.workshop_quality_check_failed` (KAN-815, decision 58: `…_on_quality_check_failed` of
   `aftersales.service_order_quality_check.failed` tells each person in `people` but the checker (`checkedBy`; a «Selbstkontrolle», KAN-1125), with the note cut to 64, linking
   to the job of his latest clock on the phone, `jobs`), and KAN-1005's `assignment.workshop_position_done_for` (the done consumer, when
-  `recordedBy` is not him) and `assignment.workshop_clock_added` (`…_on_workshop_clock_added`). From
+  `recordedBy` is not him) and `assignment.workshop_clock_added` (`…_on_workshop_clock_added`), and KAN-1873's five of an absence
+  (`handle_absence_message` of `worktime.absence.*`: `assignment.absence_requested`/`_reported` to
+  `list_superiors_of`, `_approved`/`_refused`/`_changed` to the person, never for their own act, body per
+  `occasion`; **no text and no parameter names the category**, Z-RULE-4). From
   another context `notify` would write
   platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
   context states its own outbox fact and platform's consumer raises the notification on its own

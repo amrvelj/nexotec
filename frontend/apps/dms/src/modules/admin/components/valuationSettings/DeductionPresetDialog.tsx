@@ -7,8 +7,8 @@ import type { DeductionPresetRead } from '../../../../api/types'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
-import { RefusalAlert } from '../plannerResources/RefusalAlert'
-import { useRefusal } from '../plannerResources/refusal'
+import { RefusalAlert } from '../../../../shared/RefusalAlert'
+import { useRefusal } from '../../../../shared/useRefusal'
 
 const LABEL_LENGTH = 200
 /** The refusals said at «Bezeichnung»: the name is there already, or the list is full. */

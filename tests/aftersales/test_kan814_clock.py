@@ -553,7 +553,8 @@ def test_check_25_the_technicians_own_routes_carry_no_money():
         if (capability.read_roles is not None and AccessRole.TECHNICIAN in capability.read_roles)
         or AccessRole.TECHNICIAN in capability.write_roles
     }
-    assert named == {"workshop_clock"}
+    # His own time and his people's (KAN-1873) are worktime's rows; the KAN-869 walk searches their routes.
+    assert named == {"workshop_clock", "own_time", "team_time"}
     walked = 0
     problems: list[str] = []
     for path, route in api_routes(app.routes):

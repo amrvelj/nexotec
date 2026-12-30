@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { QuickChoiceRead, QuickChoiceWrite, ServicePackageList } from '../../../../api/types'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
-import { useRefusal, type Refusal } from '../plannerResources/refusal'
+import { useRefusal, type Refusal } from '../../../../shared/useRefusal'
 
 export interface QuickChoice {
   /** The packages in the list's order, as the user last set them. */

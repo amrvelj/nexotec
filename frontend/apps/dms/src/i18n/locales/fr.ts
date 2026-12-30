@@ -113,6 +113,7 @@ import ns_vehiclesList from './fr/vehiclesList.json'
 import ns_workingTime from './fr/workingTime.json'
 import ns_workshop from './fr/workshop.json'
 import ns_workshopAdmin from './fr/workshopAdmin.json'
+import ns_worktime from './fr/worktime.json'
 
 const bundle = {
   account: ns_account,
@@ -207,6 +208,7 @@ const bundle = {
   workingTime: ns_workingTime,
   workshop: ns_workshop,
   workshopAdmin: ns_workshopAdmin,
+  worktime: ns_worktime,
 }
 
 export default bundle

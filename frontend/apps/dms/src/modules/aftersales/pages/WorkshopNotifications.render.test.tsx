@@ -57,7 +57,7 @@ describe('the technician\'s notifications on the phone (KAN-1179)', () => {
     renderPhone('/workshop')
     await screen.findByRole('heading', { level: 1, name: t('workshop.title') })
 
-    await user.click(screen.getByRole('button', { name: t('workshop.menu.open') }))
+    await user.click(screen.getByRole('button', { name: t('shell.phoneMenu.open') }))
     await user.click(await screen.findByRole('menuitem', { name: t('workshop.menu.notifications') }))
 
     expect(await screen.findByRole('heading', { level: 1, name: t('notifications.title') })).toBeInTheDocument()

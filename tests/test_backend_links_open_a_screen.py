@@ -1,7 +1,8 @@
 """A link the backend hands out — a notification's, a refusal's, a status or checklist item's —
 opens the screen that shows what it speaks of. KAN-910 criterion 36: when a screen of «Verwaltung»
 moves, the old address redirects for good, because stored notifications keep it, and the code names
-the new one. This fails on a link left at an address that only redirects, or at none."""
+the new one. This fails on a link left at an address that only redirects, or at none. «Zeit»
+(KAN-1873) is linked with the absence it opens, so the screen has to read that parameter too."""
 
 import ast
 import re
@@ -13,6 +14,9 @@ _APP = Path(__file__).resolve().parents[1] / "app"
 # A whole string constant: prose that mentions an address, and the settings alias — an f-string
 # whose constant ends in a slash (`test_declared_settings_have_labels.py`) — are no link here.
 _LINK = re.compile(r"/administration(?:/[a-z0-9-]+)+")
+# The first part of an f-string that names what the screen opens: `f"/time?absence={absence_id}"`.
+_TIME_LINK = re.compile(r"(/time(?:/[a-z0-9-]+)*)\?(\w+)=")
+_TIME_PAGE = _APP.parent / "frontend/apps/dms/src/modules/worktime/pages/TimePage.tsx"
 
 
 def _links() -> list[tuple[str, str]]:
@@ -32,6 +36,29 @@ def test_every_link_into_verwaltung_opens_a_screen():
     assert len(links) > 10, "the scan reads the links the code hands out"
     served = served_addresses()
     assert [f"{where} {link}" for where, link in links if link not in served] == []
+
+
+def _time_links() -> list[tuple[str, str, str]]:
+    found = []
+    for path in sorted(_APP.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        if "/time" not in source:
+            continue
+        for node in ast.walk(ast.parse(source)):
+            if not (isinstance(node, ast.JoinedStr) and isinstance(node.values[0], ast.Constant)):
+                continue
+            if link := _TIME_LINK.fullmatch(str(node.values[0].value)):
+                found.append((f"{path.relative_to(_APP.parent)}:{node.lineno}", link[1], link[2]))
+    return found
+
+
+def test_every_link_to_zeit_opens_a_screen_that_reads_it():
+    links = _time_links()
+    assert links, "the scan reads the link of an absence notification"
+    served = served_addresses()
+    assert [f"{where} {address}" for where, address, _ in links if served.get(address) != "TimePage"] == []
+    page = _TIME_PAGE.read_text(encoding="utf-8")
+    assert [f"{where} ?{name}=" for where, _, name in links if f"searchParams.get('{name}')" not in page] == []
 
 
 def test_the_route_reader_on_a_sample():

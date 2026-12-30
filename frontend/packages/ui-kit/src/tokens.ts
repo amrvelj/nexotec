@@ -86,6 +86,18 @@ export const semantic = {
  * semantic vocabulary, its own token in the source file. */
 export const shimmer = "var(--shimmer)";
 
+/** The colours a Betrieb can give an entry of its own list (an absence type), in the order they are
+ * offered. They tell entries apart and mean nothing by themselves: the entry's name stands beside. */
+export const category = {
+  green: "var(--cat-green)",
+  red: "var(--cat-red)",
+  blue: "var(--cat-blue)",
+  cyan: "var(--cat-cyan)",
+  grey: "var(--cat-grey)",
+  yellow: "var(--cat-yellow)",
+  violet: "var(--cat-violet)",
+} as const;
+
 export const spacing = {
   xs: "var(--sp-xs)", // icon-to-label gap inside a badge
   sm: "var(--sp-sm)", // gap between buttons in a group

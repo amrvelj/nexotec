@@ -4,7 +4,7 @@ import { Badge } from '@nexotec/ui-kit'
 import type { TechnicianTypeRead } from '../../../../api/types'
 import { formatNumber } from '../../../../shared/format'
 import type { ListEntry, PlannerList } from './PlannerDialogs'
-import { entryName } from './refusal'
+import { entryName } from '../../../../shared/displayNames'
 
 /**
  * One of the planner's three lists (S7): workplace types, technician types

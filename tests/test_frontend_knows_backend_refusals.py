@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 DMS_SRC = ROOT / "frontend" / "apps" / "dms" / "src"
 API_REFUSAL_TS = DMS_SRC / "shared" / "apiRefusal.ts"
+# Spread into REASON_KEYS, split from it for the file size.
+WORKTIME_REFUSALS_TS = DMS_SRC / "shared" / "apiRefusalWorktime.ts"
 NOT_A_REFUSAL_JSON = DMS_SRC / "shared" / "notARefusalReasons.json"
 # KAN-1265 PR 2: the field list moved out of BlockingConditionBanner.tsx; the banner and the car
 # page's open points both read it here.
@@ -93,7 +95,9 @@ def translated_reasons() -> set[str]:
     source = API_REFUSAL_TS.read_text(encoding="utf-8")
     table = re.search(r"^const REASON_KEYS: Record<string, string> = \{\n(.*?)^\}\n", source, re.MULTILINE | re.DOTALL)
     assert table, "apiRefusal.ts no longer declares REASON_KEYS as this test reads it"
-    named = re.findall(r"^\s*([a-z0-9_]+):|^\s*'([a-z0-9_]+)',?$", table.group(1), re.MULTILINE)
+    assert "...WORKTIME_REFUSAL_REASONS," in table.group(1)
+    entries = table.group(1) + WORKTIME_REFUSALS_TS.read_text(encoding="utf-8")
+    named = re.findall(r"^\s*([a-z0-9_]+):|^\s*'([a-z0-9_]+)',?$", entries, re.MULTILINE)
     return {key or item for key, item in named}
 
 

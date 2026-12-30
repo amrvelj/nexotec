@@ -56,7 +56,7 @@ from app.platform.organisation.models.location_schedule import (
     LocationDepartment,
     LocationOpeningHours,
 )
-from app.platform.organisation.services.holidays import MAX_YEAR, MIN_YEAR, dates_in_year
+from app.platform.organisation.services.holidays import MAX_YEAR, MIN_YEAR, dates_between
 
 # A half public holiday («Nachmittag frei», e.g. 1 May in Solothurn) is closed
 # from noon (ADR-457).
@@ -179,10 +179,8 @@ def location_open_time(
     holidays_on: dict[dt.date, list[Holiday]] = {}
     if location.holiday_calendar_id is not None:
         holidays = list(db.scalars(select(Holiday).where(Holiday.calendar_id == location.holiday_calendar_id)))
-        for year in range(first_day.year, last_day.year + 1):
-            for entry in dates_in_year(holidays, year):
-                if first_day <= entry.date <= last_day:
-                    holidays_on.setdefault(entry.date, []).append(entry.holiday)
+        for entry in dates_between(holidays, first_day, last_day):
+            holidays_on.setdefault(entry.date, []).append(entry.holiday)
 
     zone = session_zone()
     days: list[LocationOpenDay] = []

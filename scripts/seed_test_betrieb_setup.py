@@ -1,6 +1,7 @@
 """The test Betrieb's set-up (KAN-962 PR-3, ADR-310 as amended): what its Geschäftsführer enters in
 Dealer Administration, through the application's own API, in the seed's process, signed in as him,
-then the sample records (PR-4, `seed_test_betrieb_samples.py`).
+then the sample records (PR-4, `seed_test_betrieb_samples.py`) and two absences (KAN-1873), one of them
+asked for by the technician, signed in himself.
 
 A sibling of `seed_test_betrieb.py`, which imports it at the start of the set-up, so a failure to
 load it stops only the set-up: the Betrieb, its users, their passwords and the legal texts are kept
@@ -12,18 +13,21 @@ docstring, and ADR-310's amendment of 2026-12-10.
 """
 
 import contextlib
+import datetime as dt
 import hashlib
 import json
 import logging
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.relative_dates import today_in_session_zone
 from app.db import get_db, get_session_factory
-from app.platform.identity.models.user import User
+from app.platform.identity.models.user import User, UserStatus
 
 if TYPE_CHECKING:
     import httpx
@@ -74,6 +78,10 @@ FIXED_BREAK = {
     "countsAsWorkingTime": False,
 }
 FULL_TIME = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": WORKING_HOURS}
+# Where the two people with a sample absence work.
+WORKSHOP = "Werkstatt"
+# How far ahead the sample absences lie at least: still to come while a session tries things out.
+ABSENCE_WEEKS_AHEAD = 3
 # The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
 SETTING_VALUES: dict[str, dict[str, str]] = {
     "labour_rates.rates_entered": {"choice": "net"},
@@ -220,31 +228,32 @@ def _set_up_db() -> Iterator[Session]:
         db.close()
 
 
-def _sign_in(client: "TestClient", email: str, password: str) -> None:
-    """The Geschäftsführer's sign-in with his password: the session cookie lands on `client`."""
+def _sign_in(client: "TestClient", email: str, password: str, who: str) -> None:
+    """A sign-in with the password alone: the session cookie lands on `client`."""
 
     response = client.post("/v1/auth/login", json={"email": email, "password": password})
     if response.status_code == 200 and response.json().get("mfaRequired"):
         # Enforcement is off for this Betrieb, but a factor someone enrolled for him is still asked.
         raise _Refused(
-            "Signing in as the Geschäftsführer",
+            f"Signing in as the {who}",
             response,
             "he has a second factor enrolled, and the set-up signs in with his password alone",
         )
     if response.status_code != 200 or not response.json().get("session"):
-        raise _Refused("Signing in as the Geschäftsführer", response)
+        raise _Refused(f"Signing in as the {who}", response)
 
 
 @contextlib.contextmanager
-def _signed_in_as_manager(
+def _signed_in(
     test_client: "type[TestClient]",
     application: "FastAPI",
     session_factory: sessionmaker[Session],
     email: str,
     password: str,
+    who: str,
 ) -> "Iterator[TestClient]":
-    """The application in this process, its database the seed's (`session_factory`), signed in as the
-    Geschäftsführer with his password - the sign-in a person makes, with no second factor (this
+    """The application in this process, its database the seed's (`session_factory`), signed in as `who`
+    with his password - the sign-in a person makes, with no second factor (this
     Betrieb's users have none) - and signed out again at the end. The request log is kept quiet:
     the seed says what it did."""
 
@@ -259,7 +268,7 @@ def _signed_in_as_manager(
     for logger in quiet:
         logger.setLevel(logging.WARNING)
     try:
-        _sign_in(client, email, password)
+        _sign_in(client, email, password, who)
         yield client
     finally:
         try:
@@ -488,6 +497,64 @@ def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
                 print(f"Added the workplace {name}.")
 
 
+def _in_the_workshop(api: _Api, user: User, superior_id: str) -> None:
+    """The user's department and superior, each while it is empty: who else of the workshop is away, and to
+    whom a request goes."""
+    path = f"/users/{user.id}"
+    stored = api.get(f"Reading {user.email}", path)
+    wanted = {"department": WORKSHOP, "lineManagerUserId": superior_id}
+    change = {field: value for field, value in wanted.items() if stored[field] is None}
+    if change:
+        api.call(
+            f"Setting the department and the superior of {user.email}",
+            "PATCH",
+            api.betrieb + path,
+            json=change,
+            headers={"If-Match": str(stored["version"])},
+        )
+
+
+def _absences(api: _Api, technicians: list[User], as_technician: Callable[[], AbstractContextManager[_Api]]) -> None:
+    """In one week to come, holidays the Geschäftsführer entered for a technician, so approved, and two days of
+    it the test technician asks for himself, open (KAN-1873). Each only while worktime knows no absence of
+    that person, whatever became of it: a run finds what an earlier one wrote, and what the Betrieb did with
+    it stands. The day is worked out from today, so a new Betrieb's lie ahead of it."""
+    asks, *others = technicians
+    today = today_in_session_zone()[0]
+    monday = today + dt.timedelta(days=7 * ABSENCE_WEEKS_AHEAD + 7 - today.weekday())
+
+    def none_yet(user: User) -> bool:
+        return not api.get(f"Reading the absences of {user.email}", f"/worktime/people/{user.id}/absences")["items"]
+
+    def enter(by: _Api, user: User, first: dt.date, last: dt.date) -> None:
+        choices = by.get("Reading the kinds of absence", "/worktime/absence-choices")["items"]
+        holidays = next((kind["id"] for kind in choices if kind["takesHolidayDays"] and kind["needsApproval"]), None)
+        if holidays is None:
+            print(f"No absence added for {user.email}: the business offers no holidays that are approved.")
+            return
+        by.call(
+            f"Adding an absence of {user.email}",
+            "POST",
+            f"{api.betrieb}/worktime/people/{user.id}/absences",
+            ok=201,
+            json={
+                "categoryId": holidays, "firstDay": first.isoformat(), "lastDay": last.isoformat(), "weekdays": None,
+                "excludedDays": [], "part": "whole", "startsAt": None, "endsAt": None, "note": None,
+            },
+        )
+        print(f"Added an absence of {user.first_name} {user.last_name}.")
+
+    superior_id = api.call("Reading who is signed in", "GET", "/v1/auth/me")["user"]["id"]
+    if others and none_yet(others[0]):
+        _in_the_workshop(api, others[0], superior_id)
+        enter(api, others[0], monday, monday + dt.timedelta(days=4))
+    # One the Betrieb suspended cannot sign in, and stays suspended.
+    if asks.status is UserStatus.ACTIVE and none_yet(asks):
+        _in_the_workshop(api, asks, superior_id)
+        with as_technician() as his:
+            enter(his, asks, monday + dt.timedelta(days=3), monday + dt.timedelta(days=4))
+
+
 def _own_article_group(api: _Api, missing: set[str]) -> None:
     """The Betrieb's own article group, while it has none (the checklist's item misses exactly then:
     any group completes it)."""
@@ -528,10 +595,12 @@ def set_up(
     technicians: list[User],
     seller: User,
     *,
+    technician_password: str,
     session_factory: sessionmaker[Session],
 ) -> str | None:
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), the activation
-    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4). None when the setup checklist
+    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4) and two absences (KAN-1873), one
+    of them asked for by the first of `technicians`, who signs in with `technician_password`. None when the setup checklist
     is complete, the Betrieb is trading and the sample records are there; else why not. `db` reads the
     catalogue; the set-up's own requests open their sessions from `session_factory`."""
     try:
@@ -546,13 +615,14 @@ def set_up(
         return f"The set-up could not load its sample records: {failure}; the users and the legal texts are kept."
     catalogue = samples.catalogue_cars(db)
     step = "The set-up"
+
+    @contextlib.contextmanager
+    def signed_in(email: str, with_password: str, who: str) -> Iterator[_Api]:
+        with _signed_in(test_client, application, session_factory, email, with_password, who) as client:
+            yield _Api(client, business.id, sign_in=lambda: _sign_in(client, email, with_password, who))
+
     try:
-        with _signed_in_as_manager(
-            test_client, application, session_factory, business.manager_email, password
-        ) as client:
-            api = _Api(
-                client, business.id, sign_in=lambda: _sign_in(client, business.manager_email, password)
-            )
+        with signed_in(business.manager_email, password, "Geschäftsführer") as api:
             missing = {
                 item["code"]
                 for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
@@ -581,6 +651,10 @@ def set_up(
             vat_rate = Decimal(str(api.get("Reading the VAT rate", "").get("vatRate") or VAT_RATE))
             step = "The sample records"
             samples.add_sample_records(api, location_id, str(seller.id), catalogue, vat_rate)
+            step = "The sample absences"
+            _absences(
+                api, technicians, lambda: signed_in(technicians[0].email, technician_password, "technician")
+            )
     except _Refused as refusal:
         return f"{step} stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
     return None

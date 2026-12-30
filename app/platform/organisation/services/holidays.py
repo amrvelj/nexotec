@@ -117,6 +117,17 @@ def dates_in_year(holidays: list[Holiday], year: int) -> list[HolidayDate]:
     return sorted(out, key=lambda d: (d.date, d.holiday.sort_order))
 
 
+def dates_between(holidays: list[Holiday], first_day: dt.date, last_day: dt.date) -> list[HolidayDate]:
+    """The observed dates from `first_day` to `last_day`, both included, over as many years as that is."""
+
+    return [
+        entry
+        for year in range(first_day.year, last_day.year + 1)
+        for entry in dates_in_year(holidays, year)
+        if first_day <= entry.date <= last_day
+    ]
+
+
 def list_calendars(db: Session) -> list[HolidayCalendar]:
     return list(
         db.scalars(

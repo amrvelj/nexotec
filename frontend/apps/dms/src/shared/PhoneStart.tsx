@@ -13,6 +13,18 @@ export const DESKTOP_QUERY = '(min-width: 768px) and (hover: hover) and (pointer
 
 const WORKSHOP_PATH = '/workshop'
 
+/** «Meine Zeit» on the phone (KAN-1873): everybody's, where `/time` is the desktop's page of it. */
+export const MY_TIME_PATH = '/my-time'
+
+export const isPhoneWindow = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches
+
+/** The phone screen a person starts from: P1 for who clocks in a Betrieb with Aftersales, else the start page. */
+export function usePhoneHome(): string {
+  const { entitlements } = useAuth()
+  const clocks = useCanWrite('workshop_clock')
+  return clocks && entitlements.includes('aftersales') ? WORKSHOP_PATH : '/'
+}
+
 /** In this tab, the start page opened the phone screens: only then do they lead back to it. */
 const OPENED_BY_START = 'nexotec:phone-start'
 
@@ -64,13 +76,11 @@ export function useReturnToDesktopStart() {
 /**
  * The start page (FR-UI-07's dashboard), except on a phone for a person who clocks in a Betrieb
  * with Aftersales: there it is P1, his day (KAN-814 part 4b). Decided by the session's
- * capability and the screen's width, never a role table (ADR-104); the desktop is unchanged and
- * nothing else is redirected. The way back, once the window is a desktop's: `useReturnToDesktopStart`.
+ * capability and the screen's width, never a role table (ADR-104); the desktop is unchanged. The one
+ * other address that opens a phone screen instead is `/time` (`modules/worktime`). The way back, once the window is a desktop's: `useReturnToDesktopStart`.
  */
 export function PhoneStart({ children }: { children: ReactNode }) {
-  const { entitlements } = useAuth()
-  const clocks = useCanWrite('workshop_clock')
-  const onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches
-  if (onPhone && clocks && entitlements.includes('aftersales')) return <ToWorkshop />
+  const home = usePhoneHome()
+  if (isPhoneWindow() && home === WORKSHOP_PATH) return <ToWorkshop />
   return <>{children}</>
 }

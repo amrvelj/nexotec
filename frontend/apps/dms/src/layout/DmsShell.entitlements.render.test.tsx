@@ -24,7 +24,7 @@ const USER = {
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 }
 
-function renderShell(entitlements: string[], readableModules: ReadableModule[] = readableModulesOf(entitlements)) {
+function renderShell(entitlements: string[], readableModules: ReadableModule[] = readableModulesOf(entitlements), accessRoles = USER.accessRoles) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1920 })
   installFakeBackend([
     {
@@ -36,7 +36,7 @@ function renderShell(entitlements: string[], readableModules: ReadableModule[] =
       method: 'GET',
       match: /\/auth\/me$/,
       handler: () => ({
-        user: USER,
+        user: { ...USER, accessRoles },
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements,
@@ -68,6 +68,17 @@ async function administrationMenus(nav: HTMLElement) {
 }
 
 describe('DmsShell navigation follows the module entitlements (KAN-198)', () => {
+  // KAN-1873: working time is part of every Betrieb, behind no module; a Nexotec account has none.
+  it('everybody of a Betrieb has «Zeit», a Nexotec account has not', async () => {
+    const { unmount } = renderShell([])
+    const link = await screen.findByRole('link', { name: t('shell.nav.time') })
+    expect(link).toHaveAttribute('href', '/time')
+    unmount()
+    renderShell(ALL_ENTITLEMENTS, undefined, ['platform_admin'])
+    const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
+    expect(await within(nav).findByText(t('shell.nav.contacts'))).toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: t('shell.nav.time') })).not.toBeInTheDocument()
+  })
 
   it('a workshop without the sales entitlement sees no sales, stock or valuations entry', async () => {
     renderShell(['aftersales'])

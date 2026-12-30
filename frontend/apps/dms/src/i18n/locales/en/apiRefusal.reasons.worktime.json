@@ -1,5 +1,18 @@
 {
+  "worktime_absence_category_fixed": "The type of an absence cannot be changed. Withdraw it and enter a new one.",
+  "worktime_absence_in_the_past": "Your superior enters or changes days in the past.",
+  "worktime_absence_inside_holidays": "You have approved holidays at this time. Your superior enters this absence.",
+  "worktime_absence_not_open": "This absence has already been decided or withdrawn.",
+  "worktime_absence_not_your_team": "Only the person, their superior and a Betriebs-Admin enter absences.",
+  "worktime_absence_only_the_person": "Only the person can do this. You can change the absence, approve it or refuse it with a reason.",
+  "worktime_absence_overlaps": "There is already an absence at this time.",
+  "worktime_absence_own_decision": "Somebody else decides on your own request.",
+  "worktime_absence_period_invalid": "The period is not valid. Check the days and times; an absence lasts two years at most.",
   "worktime_break_invalid": "The break is not valid: it ends after it starts and holds on at least one weekday.",
+  "worktime_category_in_use": "This absence type is already in use. Deactivate it instead.",
+  "worktime_category_inactive": "This absence type is no longer available. Choose another one.",
+  "worktime_category_name_taken": "An absence type of this name already exists.",
+  "worktime_change_already_asked": "A change of this absence has already been requested. It has to be decided first.",
   "worktime_full_week_empty": "A pattern that counts as full time needs at least one working day.",
   "worktime_name_taken": "A working time pattern of this name already exists.",
   "worktime_pattern_date_taken": "Another pattern already starts on this day.",
@@ -7,5 +20,6 @@
   "worktime_pattern_invalid": "The working hours do not fit together: each time ends after it starts, the second starts after the first ends, and each weekday appears once per week.",
   "worktime_pattern_starts_before_today": "A further pattern starts today at the earliest.",
   "worktime_person_not_in_dealership": "Working hours are kept only for people who work in this business.",
+  "worktime_refusal_reason_required": "State why you refuse.",
   "worktime_template_unknown": "This template no longer exists. Choose another one."
 }

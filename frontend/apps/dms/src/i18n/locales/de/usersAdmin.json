@@ -28,12 +28,12 @@
     "platform_admin": "Nexotec-Mitarbeiter"
   },
   "accessRoleSummary": {
-    "sales": "Erfasst Kontakte, Fahrzeuge und Konfigurationen, Offerten und Verträge, Bewertungen und die Angaben der Lagerfahrzeuge.",
-    "aftersales": "Erfasst Kontakte, Fahrzeuge, Werkstattaufträge und den Planer.",
-    "parts": "Führt die Teile, ihre Artikel und Preise.",
-    "inventory": "Erfasst Lagerfahrzeuge, ihren Einkauf und ihre Inserate, Kontakte (auch als Lieferanten), Fahrzeuge, Konfigurationen und Bewertungen.",
-    "finance": "Führt die Rechnungen.",
-    "technician": "Sieht die eigenen Arbeiten ohne Preise und stempelt die eigene Zeit.",
+    "sales": "Erfasst Kontakte, Fahrzeuge und Konfigurationen, Offerten und Verträge, Bewertungen und die Angaben der Lagerfahrzeuge. Erfasst eigene Absenzen und die der unterstellten Personen.",
+    "aftersales": "Erfasst Kontakte, Fahrzeuge, Werkstattaufträge und den Planer. Erfasst eigene Absenzen und die der unterstellten Personen.",
+    "parts": "Führt die Teile, ihre Artikel und Preise. Erfasst eigene Absenzen und die der unterstellten Personen.",
+    "inventory": "Erfasst Lagerfahrzeuge, ihren Einkauf und ihre Inserate, Kontakte (auch als Lieferanten), Fahrzeuge, Konfigurationen und Bewertungen. Erfasst eigene Absenzen und die der unterstellten Personen.",
+    "finance": "Führt die Rechnungen. Erfasst eigene Absenzen und die der unterstellten Personen.",
+    "technician": "Sieht die eigenen Arbeiten ohne Preise und stempelt die eigene Zeit. Erfasst eigene Absenzen und die der unterstellten Personen.",
     "auditor": "Liest nur, ändert nichts."
   },
   "accessRoleReadNote": "Was eine Rolle lesen darf, legt der Betrieb unter Verwaltung › Betrieb › Leserechte fest. Ein Betriebs-Admin darf alles, was eine Rolle darf.",

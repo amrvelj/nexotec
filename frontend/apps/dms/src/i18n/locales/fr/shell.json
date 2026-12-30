@@ -1,6 +1,7 @@
 {
   "nav": {
     "dashboard": "Tableau de bord",
+    "time": "Temps",
     "masterData": "Données de base",
     "contacts": "Contacts",
     "vehicles": "Véhicules",
@@ -165,6 +166,16 @@
       "title": "Non disponible dans cette entreprise",
       "body": "Vous travaillez dans l'entreprise {{name}}. Cette page affiche les données propres à Nexotec. « {{end}} » ferme l'entreprise et ouvre la page.",
       "toAdministration": "Vers l'administration de l'entreprise"
+    }
+  },
+  "phoneMenu": {
+    "open": "Menu",
+    "language": "Langue",
+    "languages": {
+      "de": "Allemand",
+      "fr": "Français",
+      "it": "Italien",
+      "en": "Anglais"
     }
   }
 }

@@ -77,6 +77,7 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "labour_rate_category": StaffChangeArea.LABOUR_RATES,
     "labour_rate_agreement": StaffChangeArea.LABOUR_RATES,
     "user_labour_category": StaffChangeArea.LABOUR_RATES,
+    "worktime_absence_category": StaffChangeArea.WORKING_TIME,
     "worktime_break": StaffChangeArea.WORKING_TIME,
     "worktime_person": StaffChangeArea.WORKING_TIME,
     "worktime_template": StaffChangeArea.WORKING_TIME,

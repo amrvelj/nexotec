@@ -1,5 +1,18 @@
 {
+  "worktime_absence_category_fixed": "Die Art einer Absenz lässt sich nicht ändern. Ziehen Sie sie zurück und erfassen Sie eine neue.",
+  "worktime_absence_in_the_past": "Vergangene Tage erfasst oder ändert Ihr Vorgesetzter.",
+  "worktime_absence_inside_holidays": "In dieser Zeit haben Sie bewilligte Ferien. Diese Absenz meldet Ihr Vorgesetzter.",
+  "worktime_absence_not_open": "Diese Absenz ist bereits entschieden oder zurückgezogen.",
+  "worktime_absence_not_your_team": "Absenzen erfassen nur die Person selbst, ihr Vorgesetzter und ein Betriebs-Admin.",
+  "worktime_absence_only_the_person": "Das kann nur die Person selbst. Sie können die Absenz ändern, bewilligen oder mit einer Begründung ablehnen.",
+  "worktime_absence_overlaps": "In dieser Zeit gibt es bereits eine Absenz.",
+  "worktime_absence_own_decision": "Über den eigenen Antrag entscheidet jemand anderes.",
+  "worktime_absence_period_invalid": "Der Zeitraum ist nicht gültig. Prüfen Sie Tage und Zeiten; eine Absenz dauert höchstens zwei Jahre.",
   "worktime_break_invalid": "Die Pause ist nicht gültig: Sie endet nach ihrem Beginn und gilt an mindestens einem Wochentag.",
+  "worktime_category_in_use": "Diese Absenzart wird bereits verwendet. Deaktivieren Sie sie stattdessen.",
+  "worktime_category_inactive": "Diese Absenzart gibt es nicht mehr. Wählen Sie eine andere.",
+  "worktime_category_name_taken": "Es gibt bereits eine Absenzart mit diesem Namen.",
+  "worktime_change_already_asked": "Für diese Absenz ist bereits eine Änderung beantragt. Darüber muss zuerst entschieden werden.",
   "worktime_full_week_empty": "Ein Modell, das als Vollzeit gilt, braucht mindestens einen Arbeitstag.",
   "worktime_name_taken": "Es gibt bereits ein Arbeitszeitmodell mit diesem Namen.",
   "worktime_pattern_date_taken": "An diesem Tag beginnt bereits ein anderes Modell.",
@@ -7,5 +20,6 @@
   "worktime_pattern_invalid": "Die Arbeitszeiten passen nicht zusammen: Jede Zeit endet nach ihrem Beginn, die zweite beginnt nach dem Ende der ersten, und jeder Wochentag kommt pro Woche einmal vor.",
   "worktime_pattern_starts_before_today": "Ein weiteres Modell beginnt frühestens heute.",
   "worktime_person_not_in_dealership": "Arbeitszeiten gibt es nur für Personen, die in diesem Betrieb arbeiten.",
+  "worktime_refusal_reason_required": "Geben Sie an, weshalb Sie ablehnen.",
   "worktime_template_unknown": "Diese Vorlage gibt es nicht mehr. Wählen Sie eine andere."
 }

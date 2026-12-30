@@ -1,0 +1,203 @@
+{
+  "request": "Demander une absence",
+  "enterForSomebody": "Saisir une absence pour quelqu'un",
+  "saveError": "L'enregistrement n'a pas été possible.",
+  "loadError": "Les absences n'ont pas pu être chargées.",
+  "notForStaff": "Le temps et les absences n'existent que pour les personnes d'une entreprise.",
+  "away": "Absent",
+  "daysUnknown": "inconnu",
+  "reason": "Motif",
+  "tabs": {
+    "mine": "Mon temps"
+  },
+  "mine": {
+    "title": "Mes absences",
+    "empty": "Aucune absence saisie pour le moment.",
+    "withdraw": "Retirer",
+    "withdrawNamed": "Retirer : {{period}}"
+  },
+  "columns": {
+    "category": "Type",
+    "when": "Quand",
+    "days": "Jours",
+    "state": "État",
+    "actions": "Actions"
+  },
+  "state": {
+    "requested": "Demandée",
+    "approved": "Approuvée",
+    "refused": "Refusée",
+    "withdrawn": "Retirée",
+    "changeAsked": "Modification demandée",
+    "cancellationAsked": "Annulation demandée"
+  },
+  "period": {
+    "range": "du {{from}} au {{to}}",
+    "weekly": "chaque semaine {{list}} : {{range}}",
+    "morning": "matin",
+    "afternoon": "après-midi",
+    "hours": "de {{from}} à {{to}}",
+    "without": "sans {{list}}"
+  },
+  "dialog": {
+    "title": {
+      "request": "Demander une absence",
+      "enter": "Saisir une absence pour quelqu'un",
+      "change": "Modifier l'absence",
+      "askChange": "Demander une modification"
+    },
+    "request": "Demander",
+    "enter": "Inscrire",
+    "person": "Personne",
+    "personNotFound": "Personne trouvée",
+    "category": "Type",
+    "more": "Autres",
+    "day": "Jour",
+    "firstDay": "Du",
+    "lastDay": "Au",
+    "length": "Durée",
+    "lengths": {
+      "whole": "Jours entiers",
+      "half": "Demi-journée",
+      "hours": "Heures"
+    },
+    "half": "Quelle moitié",
+    "startsAt": "De (heure)",
+    "endsAt": "À (heure)",
+    "weekly": "Chaque semaine",
+    "weekdays": "Ces jours de la semaine",
+    "leaveOut": "Exclure un jour",
+    "leaveOutAdd": "Exclure",
+    "leaveOutUndo": "Ne plus exclure : {{day}}",
+    "leftOut": "Jours exclus",
+    "note": "Note, facultative",
+    "notePlaceholder": "p. ex. pont",
+    "noteHint": "Merci de ne rien indiquer sur la santé.",
+    "goesTo": "La demande est soumise à {{names}} pour approbation. Vous verrez la réponse ici et dans une notification.",
+    "goesToNobody": "Personne ne peut décider de cette demande pour le moment. Renseignez-vous dans l'entreprise.",
+    "staysOpen": "La demande reste ouverte jusqu'à ce qu'elle soit approuvée ou refusée.",
+    "enteredAtOnce": "Est inscrite directement et n'a pas besoin d'approbation.",
+    "enteredForSomebody": "Est inscrite directement. La personne reçoit une notification."
+  },
+  "missing": {
+    "person": "Choisissez une personne.",
+    "category": "Choisissez un type.",
+    "firstDay": "Saisissez le premier jour.",
+    "lastDay": "Saisissez le dernier jour.",
+    "lastBeforeFirst": "Le dernier jour précède le premier.",
+    "startsAt": "Saisissez le début.",
+    "endsAt": "Saisissez la fin.",
+    "endsBeforeStart": "La fin doit être après le début.",
+    "weekdays": "Choisissez au moins un jour.",
+    "leaveOut": "Choisissez un jour de cette absence.",
+    "reason": "Indiquez pourquoi vous refusez."
+  },
+  "preview": {
+    "error": "Les jours n'ont pas pu être calculés.",
+    "holiday": "{{day}} : {{name}}, ne compte pas.",
+    "freeDay": "jour libre",
+    "hoursUnknown": "Le temps de travail n'est pas encore saisi. Le nombre de jours n'est donc pas connu.",
+    "holidaysUnknown": "Sans site principal, les jours fériés ne sont pas pris en compte.",
+    "away": "Du service « {{department}} », déjà absents ces jours-là :",
+    "overlaps": "Il y a déjà une absence à cette période : {{period}}.",
+    "holidayDays_one": "{{count, number}} jour de vacances.",
+    "holidayDays_many": "{{count, number}} jours de vacances.",
+    "holidayDays_other": "{{count, number}} jours de vacances.",
+    "days_one": "{{count, number}} jour.",
+    "days_many": "{{count, number}} jours.",
+    "days_other": "{{count, number}} jours.",
+    "moreHolidays_one": "S'y ajoute {{count, number}} autre jour libre qui ne compte pas.",
+    "moreHolidays_many": "S'y ajoutent {{count, number}} autres jours libres qui ne comptent pas.",
+    "moreHolidays_other": "S'y ajoutent {{count, number}} autres jours libres qui ne comptent pas.",
+    "noWork_one": "{{count, number}} jour sans temps de travail ne compte pas.",
+    "noWork_many": "{{count, number}} jours sans temps de travail ne comptent pas.",
+    "noWork_other": "{{count, number}} jours sans temps de travail ne comptent pas.",
+    "otherAbsence_one": "{{count, number}} jour a déjà une autre absence et ne compte pas.",
+    "otherAbsence_many": "{{count, number}} jours ont déjà une autre absence et ne comptent pas.",
+    "otherAbsence_other": "{{count, number}} jours ont déjà une autre absence et ne comptent pas."
+  },
+  "detail": {
+    "title": "Absence",
+    "titleOf": "Absence de {{name}}",
+    "enteredBy": "Saisie par",
+    "approvedBy": "Approuvée par",
+    "refusedBy": "Refusée par",
+    "note": "Note",
+    "changeTo": "Nouveau : {{period}}. Jours : {{dayCount}}.",
+    "personIsTold": "Si vous modifiez ou annulez l'absence, {{name}} reçoit une notification."
+  },
+  "act": {
+    "approve": "Approuver",
+    "approveChange": "Approuver la modification",
+    "approveCancellation": "Approuver l'annulation",
+    "refuse": "Refuser",
+    "change": "Modifier",
+    "askChange": "Demander une modification",
+    "askCancellation": "Demander l'annulation",
+    "withdraw": "Retirer la demande",
+    "withdrawChange": "Retirer la demande de modification",
+    "cancel": "Annuler l'absence"
+  },
+  "refuse": {
+    "title": "Refuser la demande",
+    "changeTitle": "Refuser la modification",
+    "cancellationTitle": "Refuser l'annulation"
+  },
+  "confirm": {
+    "withdraw": {
+      "title": "Retirer la demande",
+      "body": "Retirer la demande ({{period}}) ? Il ne sera plus décidé à son sujet."
+    },
+    "cancel": {
+      "title": "Annuler l'absence",
+      "body": "Annuler l'absence ({{period}}) ? Elle est alors supprimée."
+    },
+    "askCancellation": {
+      "title": "Demander l'annulation",
+      "body": "Demander l'annulation de l'absence ({{period}}) ? Jusqu'à la décision, l'absence reste valable."
+    },
+    "withdrawChange": {
+      "title": "Retirer la demande de modification",
+      "body": "Retirer la demande de modification ? L'absence ({{period}}) reste inchangée."
+    }
+  },
+  "history": {
+    "title": "Historique",
+    "asks": "Nouveau : {{period}}.",
+    "asksCancellation": "L'absence doit être supprimée.",
+    "category": "Nouveau type : <name/>.",
+    "period": "Nouveau : {{period}}.",
+    "note": "Note modifiée.",
+    "reason": "Motif : {{reason}}",
+    "occasions": {
+      "requested": "Demandée par {{name}}.",
+      "reported": "Annoncée par {{name}}.",
+      "entered": "Inscrite par {{name}}.",
+      "approved": "Approuvée par {{name}}.",
+      "refused": "Refusée par {{name}}.",
+      "changed": "Modifiée par {{name}}.",
+      "withdrawn": "Retirée par {{name}}.",
+      "cancelled": "Annulée par {{name}}.",
+      "change_requested": "Modification demandée par {{name}}.",
+      "change_approved": "Modification approuvée par {{name}}.",
+      "change_refused": "Modification refusée par {{name}}.",
+      "change_withdrawn": "Demande de modification retirée par {{name}}."
+    }
+  },
+  "phone": {
+    "back": "Retour",
+    "dayCount_one": "{{count, number}} jour",
+    "dayCount_many": "{{count, number}} jours",
+    "dayCount_other": "{{count, number}} jours"
+  },
+  "sick": {
+    "report": "Annoncer une maladie",
+    "how": "Combien de temps êtes-vous absent aujourd'hui ?",
+    "length": {
+      "whole": "Toute la journée",
+      "rest": "Le reste de la journée"
+    },
+    "needsApproval": "Demande une approbation. L'absence reste demandée jusqu'à la décision.",
+    "longer": "Si cela dure plus qu'aujourd'hui, choisissez «Demander une absence»."
+  }
+}

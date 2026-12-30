@@ -61,4 +61,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # KAN-1005 (ruling 211): its sixth and seventh, a position the desk marked done for the person and
     # worked time the desk added for him.
     # KAN-926 (FR-I-14): the administration family's event of a car that reached an ageing threshold.
-    assert len(rows) == 24
+    # KAN-1873 (FR-Z-15 to FR-Z-19): the assignment family's five of an absence.
+    assert len(rows) == 29

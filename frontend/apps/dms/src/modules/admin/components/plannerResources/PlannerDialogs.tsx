@@ -29,9 +29,9 @@ import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { userWorkingTimePath } from '../users/userPaths'
-import { RefusalAlert } from './RefusalAlert'
-import { entryName } from './refusal'
-import { useSave } from './useSave'
+import { RefusalAlert } from '../../../../shared/RefusalAlert'
+import { entryName } from '../../../../shared/displayNames'
+import { useSave } from '../../../../shared/useSave'
 import { WEEKDAYS, weekToForm } from '../workingTime/weekForm'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
@@ -97,7 +97,7 @@ export function ListEntryDialog({
   const rankInput = useOptionalNumberEntry(rank, setRank, { whole: true })
   const factorInput = useOptionalNumberEntry(factor, setFactor)
   const [mandatory, setMandatory] = useState(isQualification(entry) ? entry.isMandatory : false)
-  const { refusal, reloadLabel, submitting, submit } = useSave()
+  const { refusal, reloadLabel, submitting, submit } = useSave('plannerResources.saveError')
 
   const rankValue = rank === '' ? null : Number(rank)
   const factorValue = factorString(factor)
@@ -200,46 +200,6 @@ export function ListEntryDialog({
   )
 }
 
-/** Confirms a destructive step — deleting a list entry, deactivating a resource. */
-export function ConfirmDialog({
-  title,
-  body,
-  actionLabel,
-  onClose,
-  onConfirm,
-  onReload,
-  fallbackKey,
-}: {
-  title: string
-  body: string
-  actionLabel: string
-  onClose: () => void
-  onConfirm: () => Promise<void>
-  onReload: () => void
-  /** The text of a refusal that names no reason, for a caller outside the planner's lists (KAN-963). */
-  fallbackKey?: string
-}) {
-  const { t } = useTranslation()
-  const { refusal, reloadLabel, submitting, submit } = useSave(fallbackKey)
-  return (
-    <FormDialog
-      opened
-      destructive
-      onClose={onClose}
-      title={title}
-      submitLabel={actionLabel}
-      cancelLabel={t('common.cancel')}
-      submitting={submitting}
-      onSubmit={() => submit(onConfirm)}
-    >
-      <Stack gap="sm">
-        <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={onReload} />
-        <Text fz="sm">{body}</Text>
-      </Stack>
-    </FormDialog>
-  )
-}
-
 export interface ResourceBody {
   name?: string
   userId?: string
@@ -303,7 +263,7 @@ export function ResourceDialog({
   const [qualificationIds, setQualificationIds] = useState<string[]>(resource?.qualificationIds ?? [])
   const [sortOrder, setSortOrder] = useState<number | string>(resource?.sortOrder ?? 0)
   const sortOrderInput = useOptionalNumberEntry(sortOrder, setSortOrder, { whole: true })
-  const { refusal, reloadLabel, submitting, submit } = useSave()
+  const { refusal, reloadLabel, submitting, submit } = useSave('plannerResources.saveError')
 
   // A deactivated location the resource still stands at stays selectable as it is.
   const locationOptions = locations.map((location) => ({ value: location.id, label: location.name }))
