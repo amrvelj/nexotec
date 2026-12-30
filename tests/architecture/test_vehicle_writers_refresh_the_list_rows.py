@@ -7,7 +7,17 @@ the nightly reconciliation names the car then, but nobody has to wait for it: th
 modules for a write to one of the three tables, and asks each function that makes one for the refresh.
 
 It reads what the code says, not what it does: a write through a name this test does not know (a column
-set in a loop by `setattr`) is seen as well, by the attribute call on a record.
+set in a loop by `setattr`) is seen as well, by the attribute call on a record. A record is a name the
+function annotates as one of the models, assigns from an expression naming one, or assigns from a call
+to a Vehicle function whose return annotation names one (`vehicle = get_vehicle_mdm_or_404(…)`, KAN-1722).
+The notes that a group or a Betrieb knows the car (`note_group_knows`, `note_betrieb_knows`,
+`note_vehicles_known_to_groups`) work out only a pair that is new, so they count as the refresh only in a
+function that creates the car (`VehicleMdm(…)`): there every pair is new (KAN-1722).
+
+What it still cannot see (KAN-1722): a record handed in without an annotation, or loaded through a
+helper of another module that is not annotated, or through a loop over a query's rows; a write through
+a helper the writer calls (the helper is a writer of its own and asked on its own); a refresh that is
+called but not reached (a branch, an early return).
 `tests/vehicle/test_kan1112_list_read_model.py` proves each writer's rows.
 """
 
@@ -22,10 +32,10 @@ _VEHICLE = _REPO_ROOT / "app" / "vehicle"
 # What a list row is worked out from, beside the catalogue (whose rename the fill settles).
 _MODELS = {"VehicleMdm", "VehicleOdometerReading", "VehiclePlate"}
 _WRITES = {"insert", "update", "delete", "postgresql_insert", "sqlite_insert", "_repoint"}
-# What works the rows out again: directly, or through the note that a group knows the car or a merge.
-_REFRESHES = {
-    "refresh_list_rows", "note_group_knows", "note_betrieb_knows", "note_vehicles_known_to_groups", "follow_merge",
-}
+# What works the rows out again: directly, or through a merge.
+_REFRESHES = {"refresh_list_rows", "follow_merge"}
+# What works out only a pair that is new: a refresh only where the car itself is new (KAN-1722).
+_NOTES_OF_A_NEW_PAIR = {"note_group_knows", "note_betrieb_knows", "note_vehicles_known_to_groups"}
 
 # «file::function»: why the write leaves no list row behind.
 _NO_ROW_BEHIND = {
@@ -62,8 +72,28 @@ def _writes_in(function: ast.AST) -> set[str | None]:
     return found
 
 
-def _assigns_a_record(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """Sets an attribute on (or `setattr`s) a name the function annotates or loads as one of the models."""
+def _loaders(source: str) -> set[str]:
+    """The functions of `source` whose return annotation names one of the models (`-> VehicleMdm | None`)."""
+
+    return {
+        node.name
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.returns is not None
+        and any(model in ast.unparse(node.returns) for model in _MODELS)
+    }
+
+
+def _loads_a_record(value: ast.AST, loaders: frozenset[str]) -> bool:
+    if any(model in ast.unparse(value) for model in _MODELS):
+        return True
+    call = value.value if isinstance(value, ast.Await) else value
+    return isinstance(call, ast.Call) and _name(call.func) in loaders
+
+
+def _assigns_a_record(function: ast.FunctionDef | ast.AsyncFunctionDef, loaders: frozenset[str] = frozenset()) -> bool:
+    """Sets an attribute on (or `setattr`s) a name the function annotates or loads as one of the models,
+    directly or through one of `loaders`."""
 
     records = {
         arg.arg
@@ -71,7 +101,7 @@ def _assigns_a_record(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
         if arg.annotation is not None and any(model in ast.unparse(arg.annotation) for model in _MODELS)
     }
     for node in ast.walk(function):
-        if isinstance(node, ast.Assign) and any(model in ast.unparse(node.value) for model in _MODELS):
+        if isinstance(node, ast.Assign) and _loads_a_record(node.value, loaders):
             records |= {target.id for target in node.targets if isinstance(target, ast.Name)}
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and any(
             model in ast.unparse(node.annotation) for model in _MODELS
@@ -94,24 +124,30 @@ def _assigns_a_record(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 
 
 def _refreshes(function: ast.AST) -> bool:
-    return any(isinstance(node, ast.Call) and _name(node.func) in _REFRESHES for node in ast.walk(function))
+    calls = {_name(node.func) for node in ast.walk(function) if isinstance(node, ast.Call)}
+    if calls & _REFRESHES:
+        return True
+    return bool(calls & _NOTES_OF_A_NEW_PAIR) and "VehicleMdm" in calls
 
 
-def _writers(source: str) -> dict[str, bool]:
+def _writers(source: str, loaders: frozenset[str] = frozenset()) -> dict[str, bool]:
     """Every top-level function that writes one of the models, and whether it works the rows out again."""
 
     return {
         node.name: _refreshes(node)
         for node in ast.parse(source).body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (_writes_in(node) or _assigns_a_record(node))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and (_writes_in(node) or _assigns_a_record(node, loaders))
     }
 
 
 def _all_writers() -> dict[str, bool]:
+    sources = {path: path.read_text(encoding="utf-8") for path in sorted(_VEHICLE.rglob("*.py"))}
+    loaders = frozenset(name for source in sources.values() for name in _loaders(source))
     return {
         f"{path.relative_to(_REPO_ROOT).as_posix()}::{function}": refreshes
-        for path in sorted(_VEHICLE.rglob("*.py"))
-        for function, refreshes in _writers(path.read_text(encoding="utf-8")).items()
+        for path, source in sources.items()
+        for function, refreshes in _writers(source, loaders).items()
     }
 
 
@@ -166,6 +202,56 @@ def reads(db, vehicle: VehicleMdm):
     return select(VehicleMdm).where(VehicleMdm.vin == vehicle.vin)
 '''
     assert _writers(source) == {"loads": False, "takes": False, "loops": False, "bulk": False, "creates": True}
+
+
+def test_a_note_of_a_new_pair_is_no_refresh_of_a_car_that_changed():
+    """KAN-1722: the notes work out only a pair that is new; a changed car's pairs are not."""
+
+    source = '''
+def changes(db, vehicle_id, betrieb_id):
+    vehicle = db.get(VehicleMdm, vehicle_id)
+    vehicle.extras = []
+    note_betrieb_knows(db, vehicle_id=vehicle.id, dealership_id=betrieb_id)
+
+def creates(db, group_id):
+    vehicle = VehicleMdm(vin="x")
+    db.add(vehicle)
+    note_group_knows(db, vehicle_id=vehicle.id, group_id=group_id)
+'''
+    assert _writers(source) == {"changes": False, "creates": True}
+
+
+def test_a_record_loaded_through_a_helper_is_seen():
+    """KAN-1722: `vehicle = get_vehicle_mdm_or_404(…)`, then `vehicle.vin = …`."""
+
+    source = '''
+def get_vehicle_mdm_or_404(db, vehicle_id) -> VehicleMdm:
+    return db.get(VehicleMdm, vehicle_id)
+
+async def a_plate(db, plate_id) -> VehiclePlate | None:
+    return None
+
+def corrects(db, vehicle_id):
+    vehicle = get_vehicle_mdm_or_404(db, vehicle_id)
+    vehicle.vin = "x"
+
+async def ends(db, plate_id):
+    plate = await a_plate(db, plate_id)
+    plate.valid_to = None
+
+def reads(db, vehicle_id):
+    vehicle = get_vehicle_mdm_or_404(db, vehicle_id)
+    return vehicle.vin
+'''
+    loaders = frozenset(_loaders(source))
+    assert loaders == {"get_vehicle_mdm_or_404", "a_plate"}
+    assert _writers(source, loaders) == {"corrects": False, "ends": False}
+    assert _writers(source) == {}, "without the loaders the helper's record is not seen"
+
+
+def test_the_scan_knows_the_vehicle_loaders():
+    loaders = {name for path in _VEHICLE.rglob("*.py") for name in _loaders(path.read_text(encoding="utf-8"))}
+    assert {"get_vehicle_mdm_or_404", "get_vehicle_mdm_by_vin", "live_vehicle_mdm"} <= loaders
 
 
 def test_no_other_context_writes_a_car():
