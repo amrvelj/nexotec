@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Checkbox, Stack } from '@mantine/core'
-import { KeyValueRow, purple, semantic } from '@nexotec/ui-kit'
+import { KeyValueRow, RefusalLine } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
 import { YesNo } from './ReadOnlyValue'
 import { useRefusableSave, type Refusal, type SaveField } from './useRefusableSave'
@@ -13,7 +13,7 @@ import { useRefusableSave, type Refusal, type SaveField } from './useRefusableSa
  * does. A refusal must never look like a saved change: «Nicht kontaktieren»
  * stops offers and contracts (ADR-065).
  */
-/** The refusal under a field, in the kit's look; «Neu laden» on a stale version. */
+/** The refusal under a field, through the kit's `RefusalLine`; «Neu laden» on a stale version. */
 export function FieldRefusal({
   refusal,
   onReload,
@@ -24,27 +24,8 @@ export function FieldRefusal({
   reloadLabel: string
 }) {
   if (!refusal) return null
-  return (
-    <div
-      role="alert"
-      data-field-refusal
-      style={{ fontSize: 12, color: semantic.destructive.text, marginTop: 4, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}
-    >
-      <span>{refusal.text}</span>
-      {refusal.conflict && onReload && (
-        <button
-          type="button"
-          // As the kit's InlineEditField: pressing it must not blur an open editor first, whose
-          // blur would send the refused value again and take the button away before the click.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onReload}
-          style={{ border: 'none', background: 'none', color: purple[6], cursor: 'pointer', fontWeight: 600, padding: 0, whiteSpace: 'nowrap' }}
-        >
-          {reloadLabel}
-        </button>
-      )}
-    </div>
-  )
+  // KAN-1825: the kit's own refusal line, the one `InlineEditField` draws.
+  return <RefusalLine text={refusal.text} onReload={refusal.conflict ? onReload : undefined} reloadLabel={reloadLabel} />
 }
 
 /** A box of the contact that saves at once; the box shows what is stored, the

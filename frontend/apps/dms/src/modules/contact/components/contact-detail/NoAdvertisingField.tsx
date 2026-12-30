@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Checkbox, Stack, Text } from '@mantine/core'
-import { KeyValueRow } from '@nexotec/ui-kit'
+import { KeyValueRow, RefusalLine } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import type { ContactRead, ContactUpdateInput } from '../../../../api/types'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
@@ -66,11 +66,7 @@ export function NoAdvertisingField({
             })}
           </Text>
         )}
-        {refusal && (
-          <Text fz="xs" c="red" role="alert">
-            {refusal}
-          </Text>
-        )}
+        {refusal && <RefusalLine text={refusal} />}
       </Stack>
     </KeyValueRow>
   )

@@ -3,7 +3,8 @@ import { Pencil } from "lucide-react";
 import { Popover, TextInput } from "@mantine/core";
 import { useInsideGridCell } from "../datagrid/cellContainment";
 import { EmptyFieldLabel } from "./EmptyFieldLabel";
-import { purple, radius, semantic, slate } from "../tokens";
+import { RefusalLine } from "./RefusalLine";
+import { purple, radius, slate } from "../tokens";
 
 export interface EditorRenderProps {
   value: string;
@@ -199,35 +200,16 @@ export function InlineEditField({
         disabled={saving}
       />
     );
+    // KAN-1825: the kit's one refusal line; in a grid cell it sits in the popover, flush.
     const refusal = error && (
-      <div
-        role="alert"
-        style={{
-          fontSize: 12,
-          color: semantic.destructive.text,
-          marginTop: insideGridCell ? 0 : 4,
-          display: "flex",
-          gap: 6,
-          alignItems: "center",
-          flexWrap: "wrap",
-        }}
-      >
-        <span id={refusalTextId}>{error.text}</span>
-        {error.conflict && onReload && (
-          <button
-            ref={reloadRef}
-            type="button"
-            // In the popover the button sits outside the editor's wrapper (a
-            // portal): pressing it must not blur the editor, whose blur
-            // would save the refused value again before the reload.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onReload}
-            style={{ border: "none", background: "none", color: purple[6], cursor: "pointer", fontWeight: 600, padding: 0, whiteSpace: "nowrap" }}
-          >
-            {reloadLabel}
-          </button>
-        )}
-      </div>
+      <RefusalLine
+        text={error.text}
+        textId={refusalTextId}
+        onReload={error.conflict ? onReload : undefined}
+        reloadLabel={reloadLabel}
+        reloadRef={reloadRef}
+        flush={insideGridCell}
+      />
     );
     return (
       <div

@@ -271,7 +271,12 @@ function WebsiteField({
             onChange={(e) => setDraft(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void commit()
-              else if (e.key === 'Escape') cancel()
+              else if (e.key === 'Escape') {
+                // KAN-1825: claimed, as the kit's InlineEditField does: inside the contact overlay
+                // Escape closes this editor, not the overlay.
+                e.preventDefault()
+                cancel()
+              }
             }}
             onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
@@ -390,7 +395,11 @@ function NotesField({
             value={draft}
             disabled={saving}
             onChange={(e) => setDraft(e.currentTarget.value)}
-            onKeyDown={(e) => e.key === 'Escape' && cancel()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              e.preventDefault() // KAN-1825: this editor's Escape, not the overlay's
+              cancel()
+            }}
             onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
           <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
