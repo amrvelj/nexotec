@@ -14,9 +14,9 @@ from app.core.outbox import publish
 from app.core.validators import is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import StockItem
 from app.inventory.schemas.stock_item import StockItemVinCorrectionRequest
+from app.inventory.services.stock_holding import held_with_vin, lock_vin
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item import (
-    _check_vin_not_in_stock,
     _item_in_stock_with_vehicle,
     _item_in_stock_with_vin,
     configuration_vin_differs_error,
@@ -53,8 +53,9 @@ def correct_vin(
     `vin_correction_left_stock`); it has no vehicle-mdm record — a pipeline
     car never bought, whose VIN is corrected in its configuration and wins at
     booking (KAN-575) — (409 `vin_correction_needs_vehicle`); the VIN is the
-    one it has (422 `vin_unchanged`); another item of the Betrieb holds it in
-    stock (409 `vin_already_in_stock`); the configuration names a third VIN
+    one it has (422 `vin_unchanged`); another car the Betrieb holds carries it —
+    on its item, its record or only its configuration (409 `vin_already_in_stock`,
+    KAN-1802, Anto's ruling 5 on KAN-1263); the configuration names a third VIN
     (422 `configuration_vin_differs`). Vehicle's refusals pass through
     (`vin_belongs_to_other_vehicle`, `vin_names_merged_vehicle` — KAN-729,
     `vehicle_vin_changed`, `vehicle_merged`).
@@ -66,6 +67,16 @@ def correct_vin(
     stock) or `vin_belongs_to_other_vehicle`, and a real VIN makes it a VIN
     record. A car bought under a VIN takes no chassis number (422
     `invalid_vin`).
+
+    **A car taken in meanwhile (KAN-1802).** The check above holds no lock;
+    after Vehicle's step it is asked again under the (Betrieb, VIN) lock the
+    four intake paths take (`stock_holding.lock_vin`, ADR-503), so a create
+    naming the same car is waited for and then refuses this correction — or,
+    taken after it, sees this car and is refused itself. Only the VIN's lock,
+    and only once Vehicle has committed: whoever holds Stock's advisory locks
+    never waits on a configuration row (the configurator's PATCH holds that
+    row while it waits for them), so the refusal is rolled back first, every
+    lock with it, and only then compensated.
 
     The caller loaded `item` with its row lock and checked If-Match."""
 
@@ -89,7 +100,7 @@ def correct_vin(
             details={"field": "newVin", "reason": "vin_unchanged"},
         )
     if is_valid_vin(new_vin):
-        _check_vin_not_in_stock(db, tenant_id=item.tenant_id, vin=new_vin, excluding=item.id)
+        _refuse_a_held_car(db, item=item, vin=new_vin)
     elif is_valid_vin(old_vin):
         # A car bought under a VIN keeps a VIN; only a pre-1981 car bought
         # under its chassis number takes a chassis number (KAN-535). Vehicle
@@ -115,16 +126,7 @@ def correct_vin(
         configuration_id=item.configuration_id,
     )
 
-    try:
-        _write_corrected_vin(db, item=item, old_vin=old_vin, new_vin=new_vin, reason=data.reason, actor_id=actor_id)
-        db.commit()
-    except Exception:
-        # Compensate before this transaction ends: every stock write was
-        # flushed inside `_write_corrected_vin`'s savepoint, so a refused one
-        # rolled back only that savepoint and the item's row lock is still
-        # held — no second correction of the item slips in between. (Only a
-        # failure of the COMMIT itself ends it first; reconciliation reports
-        # what that leaves.) Vehicle's own session needs nothing from this one.
+    def compensate() -> None:
         if vehicle.record_changed or vehicle.configuration_changed:
             # Only what this call changed is put back: a record already
             # carrying the new VIN stays; a configuration it only re-linked
@@ -142,10 +144,49 @@ def correct_vin(
                 reason=data.reason,
                 actor_id=actor_id,
             )
+
+    if is_valid_vin(new_vin):
+        try:
+            lock_vin(db, tenant_id=tenant_id, vin=new_vin)
+            _refuse_a_held_car(db, item=item, vin=new_vin)
+        except ConflictError:
+            db.rollback()  # the VIN's lock and the item's go before Vehicle is asked again (docstring)
+            compensate()
+            raise
+
+    try:
+        _write_corrected_vin(db, item=item, old_vin=old_vin, new_vin=new_vin, reason=data.reason, actor_id=actor_id)
+        db.commit()
+    except Exception:
+        # Compensate before this transaction ends: every stock write was
+        # flushed inside `_write_corrected_vin`'s savepoint, so a refused one
+        # rolled back only that savepoint and the item's row lock is still
+        # held — no second correction of the item slips in between. (Only a
+        # failure of the COMMIT itself ends it first; reconciliation reports
+        # what that leaves.) Vehicle's own session needs nothing from this one.
+        # This transaction holds the VIN's advisory lock by now (KAN-1802); a
+        # configurator PATCH of this car's configuration naming the same VIN
+        # at this instant would wait for it while holding the row Vehicle
+        # writes back — the price of keeping the item's lock, for a failure
+        # that is already rare.
+        compensate()
         db.rollback()
         raise
     db.refresh(item)
     return item
+
+
+def _refuse_a_held_car(db: Session, *, item: StockItem, vin: str) -> None:
+    """KAN-1802: 409 `vin_already_in_stock`, naming the holder, when another car
+    this Betrieb holds (not out of stock, pipeline included) is the one with this
+    ISO VIN — by its item's VIN, its vehicle-mdm record or only its
+    configuration's (`stock_holding.held_with_vin`, the four intake paths'
+    reading). This car itself is left out: its record or configuration may
+    carry the new VIN already."""
+
+    held_by = held_with_vin(db, tenant_id=item.tenant_id, vin=vin, excluding_item_id=item.id)
+    if held_by is not None:
+        raise _vin_already_in_stock(held_by)
 
 
 def _check_chassis_number_not_in_stock(db: Session, *, item: StockItem, chassis_number: str) -> None:

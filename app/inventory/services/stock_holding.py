@@ -18,8 +18,10 @@ holds (`configuration_vin.py`) and a purchase booked with a typed VIN
 configuration's VIN is then read as it stands, and no two paths wait for each
 other. What a contract's confirmation takes in is not asked: one valuation may
 back several contracts (Anto, KAN-101), so one trade-in may be in pipeline
-twice; its purchase asks only for the VIN on another item, as before, and so
-does «VIN korrigieren» on a bought car (`stock_vin_correction.py`).
+twice; its purchase asks only for the VIN on another item, as before. «VIN
+korrigieren» on a bought car asks `held_with_vin` too, under `lock_vin`
+alone and only after Vehicle's own step has committed
+(`stock_vin_correction.py`, KAN-1802).
 """
 
 import hashlib
