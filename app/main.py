@@ -30,6 +30,7 @@ from app.export_registry import register_exporters
 from app.integration.public import start_business_profile_photo_runner, stop_business_profile_photo_runner
 from app.message_type_registry import register_message_types
 from app.ownership_registry import register_ownership_providers
+from app.planned_people_registry import register_planned_people_reader
 from app.platform.administration.services import data_export_runner
 from app.platform.identity.services.password_hashing import start_verify_timing
 from app.platform.identity.session_guard import enforce_live_session, enforce_open_dealership
@@ -44,6 +45,8 @@ configure_sentry()
 register_ownership_providers()
 register_configuration_copiers()
 register_configuration_hosts()
+# KAN-1873: whom planning plans, so worktime shows a planner the kind of their absences.
+register_planned_people_reader()
 # KAN-218: every context's exporter, so the export and offboarding ask the
 # registry (app.core.export) and import no context themselves.
 register_exporters()

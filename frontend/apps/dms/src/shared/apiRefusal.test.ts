@@ -395,9 +395,12 @@ describe('the reason table', () => {
     expect(REASON_LITERALS.filter((pattern) => !pattern.flags.includes('g'))).toEqual([])
   })
   it("lists REASON_KEYS' reasons where the backend-lane twin reads them (KAN-679)", () => {
-    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'apiRefusal.ts'), 'utf-8')
+    const here = dirname(fileURLToPath(import.meta.url))
+    const source = readFileSync(join(here, 'apiRefusal.ts'), 'utf-8')
     const table = source.match(/^const REASON_KEYS: Record<string, string> = \{\n([\s\S]*?)^\}\n/m)?.[1] ?? ''
-    const named = [...table.matchAll(/^\s*([a-z0-9_]+):|^\s*'([a-z0-9_]+)',?$/gm)].map((m) => m[1] ?? m[2])
+    expect(table).toContain('...WORKTIME_REFUSAL_REASONS,')
+    const worktime = readFileSync(join(here, 'apiRefusalWorktime.ts'), 'utf-8')
+    const named = [...`${table}${worktime}`.matchAll(/^\s*([a-z0-9_]+):|^\s*'([a-z0-9_]+)',?$/gm)].map((m) => m[1] ?? m[2])
     expect(named.length).toBeGreaterThan(0)
     expect([...named].sort()).toEqual([...TRANSLATED_REFUSAL_REASONS].sort())
   })

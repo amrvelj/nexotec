@@ -122,6 +122,11 @@ export function formatKilometres(km: number): string {
   return `${formatNumber(km)} km`
 }
 
+/** KAN-1873 — the name of an ISO weekday (Monday 1 … Sunday 7): «Do», «jeu», «gio», «Thu». */
+export const weekdayName = (weekday: number, locale: string, width: 'short' | 'long' = 'short'): string =>
+  // 4 January 2027 is a Monday.
+  new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(new Date(Date.UTC(2027, 0, 3 + weekday))).replace('.', '')
+
 /** KAN-1872 — working time in hours and minutes: «8:10», «40:50». */
 export function formatHoursMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`

@@ -1059,6 +1059,8 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # that keeps its name only.
         "/v1/dealerships/{dealership_id}/worktime/breaks/{break_id}",
         "/v1/dealerships/{dealership_id}/worktime/templates/{template_id}",
+        # KAN-1873: an absence category no absence names; one in use is refused (409). Worktime's own row.
+        "/v1/dealerships/{dealership_id}/worktime/absence-categories/{category_id}",
         # A person's working pattern that has not started before today: its fact states the person's
         # whole state by user id, never the pattern's id, and the audit row keeps what it said.
         "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns/{pattern_id}",

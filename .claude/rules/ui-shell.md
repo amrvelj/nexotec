@@ -8,7 +8,7 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/administration/**"
   - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/useAdministeredDealership*"
-  - "frontend/apps/dms/src/shared/PhoneStart*"
+  - "frontend/apps/dms/src/shared/Phone*"
   - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
   - "frontend/apps/dms/src/modules/dashboard/**"
@@ -99,14 +99,14 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299); so does
   `avoidRedundantChunkLoads`, which would make every screen's file import the entry (KAN-1725, ADR-488).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
-  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu: notifications,
-  the user's UI language (KAN-1182), sign-out; one column ≤ 560 px, neutral — purple stays for actions; the same
+  `/workshop…` and `/my-time` (KAN-1873, everybody's) render under the kit's `PhoneShell` (ADR-245; header with back and
+  menu, `shared/PhoneShellMenu.tsx`: the area's entries, the user's UI language (KAN-1182), sign-out; one column ≤ 560 px, neutral — purple stays for actions; the same
   notice slot), signed in like every screen, without the sidebar
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
-  that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
-  else redirects, and no menu entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
+  that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; `/time`
+  opens `/my-time` there (`worktime.md`); nothing else redirects, and no sidebar entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
   a mouse (`useReturnToDesktopStart`, KAN-946); a phone on its side keeps it.
 - **The screens of «Verwaltung»** — menus with link tabs, «Erweitert», their one title and breadcrumb, moved
   addresses: `platform-admin-access.md`.

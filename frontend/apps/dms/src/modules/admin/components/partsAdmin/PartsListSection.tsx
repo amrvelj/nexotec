@@ -9,9 +9,9 @@ import { closeOnly } from '../../../../shared/closeOnly'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { formatNumber } from '../../../../shared/format'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { ConfirmDialog } from '../../../../shared/ConfirmDialog'
+import { entryName } from '../../../../shared/displayNames'
 import { OwnListSection, RowButtons } from '../listSection/OwnListSection'
-import { ConfirmDialog } from '../plannerResources/PlannerDialogs'
-import { entryName } from '../plannerResources/refusal'
 import { PartsEntryDialog, type PartsEntry, type PartsList } from './PartsEntryDialog'
 
 const LIST_PATHS: Record<PartsList, string> = {

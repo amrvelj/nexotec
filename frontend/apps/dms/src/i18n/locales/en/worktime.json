@@ -1,0 +1,197 @@
+{
+  "request": "Request absence",
+  "enterForSomebody": "Enter absence for somebody",
+  "saveError": "This could not be saved.",
+  "loadError": "The absences could not be loaded.",
+  "notForStaff": "Time and absences exist only for the people of a business.",
+  "away": "Away",
+  "daysUnknown": "unknown",
+  "reason": "Reason",
+  "tabs": {
+    "mine": "My time"
+  },
+  "mine": {
+    "title": "My absences",
+    "empty": "No absences entered yet.",
+    "withdraw": "Withdraw",
+    "withdrawNamed": "Withdraw: {{period}}"
+  },
+  "columns": {
+    "category": "Type",
+    "when": "When",
+    "days": "Days",
+    "state": "Status",
+    "actions": "Actions"
+  },
+  "state": {
+    "requested": "Requested",
+    "approved": "Approved",
+    "refused": "Refused",
+    "withdrawn": "Withdrawn",
+    "changeAsked": "Change requested",
+    "cancellationAsked": "Cancellation requested"
+  },
+  "period": {
+    "range": "{{from}} to {{to}}",
+    "weekly": "every week {{list}}: {{range}}",
+    "morning": "morning",
+    "afternoon": "afternoon",
+    "hours": "{{from}} to {{to}}",
+    "without": "without {{list}}"
+  },
+  "dialog": {
+    "title": {
+      "request": "Request absence",
+      "enter": "Enter absence for somebody",
+      "change": "Change absence",
+      "askChange": "Request a change"
+    },
+    "request": "Request",
+    "enter": "Enter",
+    "person": "Person",
+    "personNotFound": "Nobody found",
+    "category": "Type",
+    "more": "More",
+    "day": "Day",
+    "firstDay": "From",
+    "lastDay": "To",
+    "length": "Length",
+    "lengths": {
+      "whole": "Whole days",
+      "half": "Half day",
+      "hours": "Hours"
+    },
+    "half": "Which half",
+    "startsAt": "From (time)",
+    "endsAt": "To (time)",
+    "weekly": "Every week",
+    "weekdays": "On these weekdays",
+    "leaveOut": "Leave out a day",
+    "leaveOutAdd": "Leave out",
+    "leaveOutUndo": "Do not leave out: {{day}}",
+    "leftOut": "Days left out",
+    "note": "Note, optional",
+    "notePlaceholder": "e.g. bridge day",
+    "noteHint": "Please enter nothing about health.",
+    "goesTo": "Goes to {{names}} for approval. You see the answer here and as a notification.",
+    "goesToNobody": "Nobody can decide on this at the moment. Please ask in your business.",
+    "staysOpen": "The request stays open until it is approved or refused.",
+    "enteredAtOnce": "Is entered at once and needs no approval.",
+    "enteredForSomebody": "Is entered at once. The person receives a notification."
+  },
+  "missing": {
+    "person": "Choose a person.",
+    "category": "Choose a type.",
+    "firstDay": "Enter the first day.",
+    "lastDay": "Enter the last day.",
+    "lastBeforeFirst": "The last day is before the first.",
+    "startsAt": "Enter the start.",
+    "endsAt": "Enter the end.",
+    "endsBeforeStart": "The end must be after the start.",
+    "weekdays": "Choose at least one day.",
+    "leaveOut": "Choose a day of this absence.",
+    "reason": "Say why you refuse."
+  },
+  "preview": {
+    "error": "The days could not be worked out.",
+    "holiday": "{{day}} is {{name}} and does not count.",
+    "freeDay": "a day off",
+    "hoursUnknown": "The working hours are not entered yet, so the number of days is not known.",
+    "holidaysUnknown": "Without a main location, public holidays are not taken into account.",
+    "away": "From “{{department}}”, already away on these days:",
+    "overlaps": "There is already an absence at this time: {{period}}.",
+    "holidayDays_one": "{{count, number}} day of holiday.",
+    "holidayDays_other": "{{count, number}} days of holiday.",
+    "days_one": "{{count, number}} day.",
+    "days_other": "{{count, number}} days.",
+    "moreHolidays_one": "{{count, number}} more day off does not count.",
+    "moreHolidays_other": "{{count, number}} more days off do not count.",
+    "noWork_one": "{{count, number}} day without working hours does not count.",
+    "noWork_other": "{{count, number}} days without working hours do not count.",
+    "otherAbsence_one": "{{count, number}} day already has another absence and does not count.",
+    "otherAbsence_other": "{{count, number}} days already have another absence and do not count."
+  },
+  "detail": {
+    "title": "Absence",
+    "titleOf": "Absence of {{name}}",
+    "enteredBy": "Entered by",
+    "approvedBy": "Approved by",
+    "refusedBy": "Refused by",
+    "note": "Note",
+    "changeTo": "New: {{period}}. Days: {{dayCount}}.",
+    "personIsTold": "If you change or cancel the absence, {{name}} receives a notification."
+  },
+  "act": {
+    "approve": "Approve",
+    "approveChange": "Approve change",
+    "approveCancellation": "Approve cancellation",
+    "refuse": "Refuse",
+    "change": "Change",
+    "askChange": "Request a change",
+    "askCancellation": "Request cancellation",
+    "withdraw": "Withdraw request",
+    "withdrawChange": "Withdraw change request",
+    "cancel": "Cancel absence"
+  },
+  "refuse": {
+    "title": "Refuse request",
+    "changeTitle": "Refuse change",
+    "cancellationTitle": "Refuse cancellation"
+  },
+  "confirm": {
+    "withdraw": {
+      "title": "Withdraw request",
+      "body": "Withdraw the request for {{period}}? It will no longer be decided on."
+    },
+    "cancel": {
+      "title": "Cancel absence",
+      "body": "Cancel the absence {{period}}? It then no longer applies."
+    },
+    "askCancellation": {
+      "title": "Request cancellation",
+      "body": "Request the cancellation of the absence {{period}}? The absence stays valid until the decision."
+    },
+    "withdrawChange": {
+      "title": "Withdraw change request",
+      "body": "Withdraw the change request? The absence {{period}} stays as it is."
+    }
+  },
+  "history": {
+    "title": "History",
+    "asks": "New: {{period}}.",
+    "asksCancellation": "The absence is to be cancelled.",
+    "category": "New type: <name/>.",
+    "period": "New: {{period}}.",
+    "note": "Note changed.",
+    "reason": "Reason: {{reason}}",
+    "occasions": {
+      "requested": "Requested by {{name}}.",
+      "reported": "Reported by {{name}}.",
+      "entered": "Entered by {{name}}.",
+      "approved": "Approved by {{name}}.",
+      "refused": "Refused by {{name}}.",
+      "changed": "Changed by {{name}}.",
+      "withdrawn": "Withdrawn by {{name}}.",
+      "cancelled": "Cancelled by {{name}}.",
+      "change_requested": "Change requested by {{name}}.",
+      "change_approved": "Change approved by {{name}}.",
+      "change_refused": "Change refused by {{name}}.",
+      "change_withdrawn": "Change request withdrawn by {{name}}."
+    }
+  },
+  "phone": {
+    "back": "Back",
+    "dayCount_one": "{{count, number}} day",
+    "dayCount_other": "{{count, number}} days"
+  },
+  "sick": {
+    "report": "Report sick",
+    "how": "How long are you away today?",
+    "length": {
+      "whole": "The whole day",
+      "rest": "The rest of the day"
+    },
+    "needsApproval": "Needs an approval. The absence stays requested until somebody decides.",
+    "longer": "If it lasts longer than today, choose «Request absence»."
+  }
+}

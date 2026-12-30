@@ -2,16 +2,8 @@
   "title": "Mes travaux",
   "back": "Retour",
   "menu": {
-    "open": "Menu",
     "notifications": "Notifications",
-    "language": "Langue",
-    "languages": {
-      "de": "Allemand",
-      "fr": "Français",
-      "it": "Italien",
-      "en": "Anglais"
-    },
-    "signOut": "Se déconnecter"
+    "absences": "Mes absences"
   },
   "search": {
     "label": "Chercher un véhicule à l'atelier",

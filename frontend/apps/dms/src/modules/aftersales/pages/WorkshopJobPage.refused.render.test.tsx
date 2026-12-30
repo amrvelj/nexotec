@@ -93,7 +93,7 @@ describe('a change refused after its job was left (KAN-1702)', () => {
     expect(alert).toHaveTextContent(said(t('workshop.job.done')))
     expect(alert).toHaveTextContent(t(`apiRefusal.reasons.${FROZEN}`))
 
-    await user.click(await press(t('workshop.menu.open')))
+    await user.click(await press(t('shell.phoneMenu.open')))
     await user.click(await screen.findByRole('menuitem', { name: t('workshop.menu.notifications') }))
     await screen.findByRole('heading', { level: 1, name: t('notifications.title') })
     expect(await theRefusal()).toHaveTextContent(said(t('workshop.job.done')))

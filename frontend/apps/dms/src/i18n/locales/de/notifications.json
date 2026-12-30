@@ -164,6 +164,34 @@
       "body_job_declined": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» abgelehnt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
       "body_job_deleted": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gelöscht. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}}).",
       "body_job_stopped": "Auf Ihrem Auftrag {{orderNumber}} wurde die Gruppe «{{jobName}}» gestoppt. Die Planeinträge der Gruppe, die noch nicht begonnen hatten, wurden freigegeben ({{count, number}})."
+    },
+    "absenceRequested": {
+      "title": "Ein Absenzantrag wartet auf Sie",
+      "body": "{{personLabel}} beantragt eine Absenz {{period}}. Bewilligen Sie sie oder lehnen Sie sie ab.",
+      "body_change_requested": "{{personLabel}} möchte die bewilligte Absenz {{period}} ändern. Bewilligen Sie die Änderung oder lehnen Sie sie ab.",
+      "body_cancellation_requested": "{{personLabel}} möchte die bewilligte Absenz {{period}} absagen. Bewilligen Sie die Absage oder lehnen Sie sie ab."
+    },
+    "absenceReported": {
+      "title": "Eine Absenz wurde gemeldet",
+      "body": "{{personLabel}} hat eine Absenz {{period}} gemeldet. Sie braucht keine Bewilligung."
+    },
+    "absenceApproved": {
+      "title": "Ihr Absenzantrag ist bewilligt",
+      "body": "{{actorName}} hat Ihre Absenz {{period}} bewilligt.",
+      "body_change_approved": "{{actorName}} hat Ihre Änderung bewilligt. Ihre Absenz gilt jetzt {{period}}.",
+      "body_cancellation_approved": "{{actorName}} hat Ihre Absage bewilligt. Ihre Absenz {{period}} fällt weg."
+    },
+    "absenceRefused": {
+      "title": "Ihr Absenzantrag ist abgelehnt",
+      "body": "{{actorName}} hat Ihre Absenz {{period}} abgelehnt. Den Grund sehen Sie bei der Absenz.",
+      "body_change_refused": "{{actorName}} hat Ihre Änderung abgelehnt. Ihre Absenz {{period}} bleibt, wie sie ist. Den Grund sehen Sie bei der Absenz.",
+      "body_cancellation_refused": "{{actorName}} hat Ihre Absage abgelehnt. Ihre Absenz {{period}} bleibt, wie sie ist. Den Grund sehen Sie bei der Absenz."
+    },
+    "absenceChanged": {
+      "title": "Ihre Absenzen wurden geändert",
+      "body": "{{actorName}} hat Ihre Absenz geändert. Sie ist jetzt {{period}} eingetragen.",
+      "body_entered": "{{actorName}} hat für Sie eine Absenz {{period}} eingetragen.",
+      "body_cancelled": "{{actorName}} hat Ihre Absenz {{period}} abgesagt."
     }
   },
   "recoveryActions": {
@@ -173,5 +201,10 @@
     "sessionsRevoked": "alle Sitzungen beendet",
     "managerGranted": "Recht als Betriebs-Admin erteilt",
     "emailChanged": "Anmeldeadresse geändert"
+  },
+  "absencePeriod": {
+    "day": "am {{firstDay}}",
+    "range": "vom {{firstDay}} bis {{lastDay}}",
+    "weekly": "jede Woche vom {{firstDay}} bis {{lastDay}}"
   }
 }

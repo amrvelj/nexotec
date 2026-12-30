@@ -28,12 +28,12 @@
     "platform_admin": "Nexotec staff"
   },
   "accessRoleSummary": {
-    "sales": "Enters contacts, vehicles and configurations, offers and contracts, valuations and the details of stock cars.",
-    "aftersales": "Enters contacts, vehicles, workshop orders and the planner.",
-    "parts": "Keeps the parts, their articles and prices.",
-    "inventory": "Enters stock cars, their purchase and their listings, contacts (as suppliers too), vehicles, configurations and valuations.",
-    "finance": "Keeps the invoices.",
-    "technician": "Sees their own jobs without prices and clocks their own time.",
+    "sales": "Enters contacts, vehicles and configurations, offers and contracts, valuations and the details of stock cars. Enters their own absences and those of the people who report to them.",
+    "aftersales": "Enters contacts, vehicles, workshop orders and the planner. Enters their own absences and those of the people who report to them.",
+    "parts": "Keeps the parts, their articles and prices. Enters their own absences and those of the people who report to them.",
+    "inventory": "Enters stock cars, their purchase and their listings, contacts (as suppliers too), vehicles, configurations and valuations. Enters their own absences and those of the people who report to them.",
+    "finance": "Keeps the invoices. Enters their own absences and those of the people who report to them.",
+    "technician": "Sees their own jobs without prices and clocks their own time. Enters their own absences and those of the people who report to them.",
     "auditor": "Reads only, changes nothing."
   },
   "accessRoleReadNote": "What a role may read is set by the business under Administration › Business › Read access. A Betriebs-Admin may do everything a role may.",

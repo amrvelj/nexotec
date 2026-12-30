@@ -12,8 +12,9 @@ import type {
   ServicePackageWrite,
 } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
-import { entryName, useRefusal } from '../components/plannerResources/refusal'
+import { RefusalAlert } from '../../../shared/RefusalAlert'
+import { entryName } from '../../../shared/displayNames'
+import { useRefusal } from '../../../shared/useRefusal'
 import { QuickChoiceBox } from '../components/serviceCatalogue/QuickChoiceBox'
 import { QuickChoiceCell } from '../components/serviceCatalogue/QuickChoiceCell'
 import { useQuickChoice } from '../components/serviceCatalogue/useQuickChoice'

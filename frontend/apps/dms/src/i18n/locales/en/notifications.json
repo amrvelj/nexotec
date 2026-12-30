@@ -164,6 +164,34 @@
       "body_job_declined": "On your order {{orderNumber}}, the group «{{jobName}}» was declined. Its planner bookings that had not begun were released ({{count, number}}).",
       "body_job_deleted": "On your order {{orderNumber}}, the group «{{jobName}}» was deleted. Its planner bookings that had not begun were released ({{count, number}}).",
       "body_job_stopped": "On your order {{orderNumber}}, the group «{{jobName}}» was stopped. Its planner bookings that had not begun were released ({{count, number}})."
+    },
+    "absenceRequested": {
+      "title": "An absence request is waiting for you",
+      "body": "{{personLabel}} requests an absence {{period}}. Approve or refuse it.",
+      "body_change_requested": "{{personLabel}} would like to change the approved absence {{period}}. Approve or refuse the change.",
+      "body_cancellation_requested": "{{personLabel}} would like to cancel the approved absence {{period}}. Approve or refuse the cancellation."
+    },
+    "absenceReported": {
+      "title": "An absence was reported",
+      "body": "{{personLabel}} reported an absence {{period}}. It needs no approval."
+    },
+    "absenceApproved": {
+      "title": "Your absence request is approved",
+      "body": "{{actorName}} approved your absence {{period}}.",
+      "body_change_approved": "{{actorName}} approved your change. Your absence is now entered {{period}}.",
+      "body_cancellation_approved": "{{actorName}} approved your cancellation. Your absence {{period}} no longer applies."
+    },
+    "absenceRefused": {
+      "title": "Your absence request is refused",
+      "body": "{{actorName}} refused your absence {{period}}. The absence shows the reason.",
+      "body_change_refused": "{{actorName}} refused your change. Your absence {{period}} stays as it is. The absence shows the reason.",
+      "body_cancellation_refused": "{{actorName}} refused your cancellation. Your absence {{period}} stays as it is. The absence shows the reason."
+    },
+    "absenceChanged": {
+      "title": "Your absences were changed",
+      "body": "{{actorName}} changed your absence. It is now entered {{period}}.",
+      "body_entered": "{{actorName}} entered an absence for you {{period}}.",
+      "body_cancelled": "{{actorName}} cancelled your absence {{period}}."
     }
   },
   "recoveryActions": {
@@ -173,5 +201,10 @@
     "sessionsRevoked": "every session ended",
     "managerGranted": "Betriebs-Admin right granted",
     "emailChanged": "sign-in address changed"
+  },
+  "absencePeriod": {
+    "day": "on {{firstDay}}",
+    "range": "from {{firstDay}} to {{lastDay}}",
+    "weekly": "every week from {{firstDay}} to {{lastDay}}"
   }
 }

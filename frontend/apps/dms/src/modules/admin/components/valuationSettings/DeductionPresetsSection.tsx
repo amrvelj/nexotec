@@ -10,7 +10,7 @@ import { closeOnly } from '../../../../shared/closeOnly'
 import { formatCurrencyChf } from '../../../../shared/format'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { OwnListSection, RowButtons } from '../listSection/OwnListSection'
-import { ConfirmDialog } from '../plannerResources/PlannerDialogs'
+import { ConfirmDialog } from '../../../../shared/ConfirmDialog'
 import { DeductionPresetDialog, type DeductionPresetBody } from './DeductionPresetDialog'
 
 type Direction = 'up' | 'down'

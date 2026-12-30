@@ -164,6 +164,34 @@
       "body_job_declined": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato rifiutato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}}).",
       "body_job_deleted": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato eliminato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}}).",
       "body_job_stopped": "Sul suo ordine {{orderNumber}} il gruppo «{{jobName}}» è stato fermato. Le voci del planner del gruppo non ancora iniziate sono state liberate ({{count, number}})."
+    },
+    "absenceRequested": {
+      "title": "Una richiesta di assenza la attende",
+      "body": "{{personLabel}} chiede un'assenza {{period}}. La approvi o la rifiuti.",
+      "body_change_requested": "{{personLabel}} desidera modificare l'assenza approvata {{period}}. Approvi la modifica o la rifiuti.",
+      "body_cancellation_requested": "{{personLabel}} desidera annullare l'assenza approvata {{period}}. Approvi l'annullamento o lo rifiuti."
+    },
+    "absenceReported": {
+      "title": "È stata segnalata un'assenza",
+      "body": "{{personLabel}} ha segnalato un'assenza {{period}}. Non richiede approvazione."
+    },
+    "absenceApproved": {
+      "title": "La sua richiesta di assenza è approvata",
+      "body": "{{actorName}} ha approvato la sua assenza {{period}}.",
+      "body_change_approved": "{{actorName}} ha approvato la sua modifica. La sua assenza è ora registrata {{period}}.",
+      "body_cancellation_approved": "{{actorName}} ha approvato il suo annullamento. La sua assenza {{period}} decade."
+    },
+    "absenceRefused": {
+      "title": "La sua richiesta di assenza è rifiutata",
+      "body": "{{actorName}} ha rifiutato la sua assenza {{period}}. Il motivo è indicato nell'assenza.",
+      "body_change_refused": "{{actorName}} ha rifiutato la sua modifica. La sua assenza {{period}} resta invariata. Il motivo è indicato nell'assenza.",
+      "body_cancellation_refused": "{{actorName}} ha rifiutato il suo annullamento. La sua assenza {{period}} resta invariata. Il motivo è indicato nell'assenza."
+    },
+    "absenceChanged": {
+      "title": "Le sue assenze sono state modificate",
+      "body": "{{actorName}} ha modificato la sua assenza. È ora registrata {{period}}.",
+      "body_entered": "{{actorName}} ha registrato per lei un'assenza {{period}}.",
+      "body_cancelled": "{{actorName}} ha annullato la sua assenza {{period}}."
     }
   },
   "recoveryActions": {
@@ -173,5 +201,10 @@
     "sessionsRevoked": "tutte le sessioni terminate",
     "managerGranted": "diritto di Betriebs-Admin concesso",
     "emailChanged": "indirizzo di accesso modificato"
+  },
+  "absencePeriod": {
+    "day": "il {{firstDay}}",
+    "range": "dal {{firstDay}} al {{lastDay}}",
+    "weekly": "ogni settimana dal {{firstDay}} al {{lastDay}}"
   }
 }

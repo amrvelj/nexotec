@@ -13,7 +13,10 @@ from sqlalchemy.orm import Session
 from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.base import utcnow
+from app.core.person_day import DayPart
 from app.platform.organisation.models.dealership import Location
+from app.worktime.models.absence import AbsenceState, WorktimeAbsence
+from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
@@ -96,11 +99,58 @@ def add_break(
     return row
 
 
+def category(tenant_id: uuid.UUID, name: str = "Pikett", **fields) -> WorktimeAbsenceCategory:
+    """Not added yet: «Pikett», the Betrieb's own, all four switches off."""
+
+    return WorktimeAbsenceCategory(
+        tenant_id=tenant_id,
+        **{
+            "name": name,
+            "colour": AbsenceColour.VIOLET,
+            "counts_as_working_time": False,
+            "takes_holiday_days": False,
+            "needs_approval": False,
+            "visible_to_all": False,
+            **fields,
+        },
+    )
+
+
+def absence(
+    kind: WorktimeAbsenceCategory, user_id: uuid.UUID, first: dt.date, last: dt.date | None = None, **fields
+) -> WorktimeAbsence:
+    """Not added yet: an approved one of whole days, entered by the person."""
+
+    return WorktimeAbsence(
+        tenant_id=kind.tenant_id,
+        category_id=kind.id,
+        user_id=user_id,
+        **{
+            "user_label": "Sandra Meier",
+            "user_label_refreshed_at": utcnow(),
+            "first_day": first,
+            "last_day": last or first,
+            "excluded_days": [],
+            "part": DayPart.WHOLE,
+            "state": AbsenceState.APPROVED,
+            "entered_by": user_id,
+            "entered_by_name": "Sandra Meier",
+            "entered_at": utcnow(),
+            **fields,
+        },
+    )
+
+
 # --- the API ------------------------------------------------------------------------------------
 
 ZNUENI = {
     "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
     "countsAsWorkingTime": False,
+}
+PIKETT = {
+    "name": "Pikett Abschleppdienst", "nameTranslations": {"fr": "Piquet"}, "colour": "violet",
+    "countsAsWorkingTime": True, "takesHolidayDays": False, "needsApproval": False, "visibleToAll": True,
+    "isActive": True, "sortOrder": 11,
 }
 DAY_JSON = {"startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"}
 FULL = {
@@ -152,6 +202,6 @@ class Betrieb:
 
     def employee(self, first_name: str, last_name: str, **fields) -> uuid.UUID:
         user = s.manager(
-            self.client, self.db, self.id, isDealerManager=False, firstName=first_name, lastName=last_name, **fields
+            self.client, self.db, self.id, firstName=first_name, lastName=last_name, **{"isDealerManager": False, **fields}
         )
         return uuid.UUID(user["id"])

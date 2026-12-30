@@ -100,6 +100,7 @@ from app.planning.consumers import (
 from app.planning_vehicle_merge import CONSUMER_NAME as PLANNING_BOOKINGS_ON_VEHICLE_MERGED
 from app.planning_vehicle_merge import move_planner_bookings_on_vehicle_merged
 from app.platform.consumers import (
+    handle_absence_message,
     handle_connected_account_revoked_message,
     handle_connection_expiry_approaching_message,
     handle_digest_released_message,
@@ -138,6 +139,7 @@ from app.vehicle.consumers import (
     handle_stay_vehicle_identified_message,
     stock_fact_consumers,
 )
+from app.worktime import consumers as worktime_consumers
 
 
 def register_consumers(transport: InProcessTransport) -> None:
@@ -153,6 +155,7 @@ def register_consumers(transport: InProcessTransport) -> None:
         _vehicle,
         _integration,
         _planning,
+        _worktime,
         _parts,
         _reporting,
     ):
@@ -482,6 +485,14 @@ def _platform(transport: InProcessTransport) -> None:
         consumer_name="platform.assignment_notification_on_bookings_released",
         handler=handle_service_order_booking_release_decided_message,
     )
+    # KAN-1873 (ADR-172): worktime's facts of an absence tell who decides on it, or its person.
+    for event_type, consumer_name in (
+        ("worktime.absence.requested", "platform.absence_notification_on_requested"),
+        ("worktime.absence.approved", "platform.absence_notification_on_approved"),
+        ("worktime.absence.changed", "platform.absence_notification_on_changed"),
+        ("worktime.absence.cancelled", "platform.absence_notification_on_cancelled"),
+    ):
+        transport.register(event_type, consumer_name=consumer_name, handler=handle_absence_message)
 
 
 def _vehicle(transport: InProcessTransport) -> None:
@@ -627,6 +638,15 @@ def _planning(transport: InProcessTransport) -> None:
         "vehicle.vehicle_mdm.merged",
         consumer_name=PLANNING_BOOKINGS_ON_VEHICLE_MERGED,
         handler=move_planner_bookings_on_vehicle_merged,
+    )
+
+
+def _worktime(transport: InProcessTransport) -> None:
+    # KAN-1873 (KAN-841's rule) — likewise worktime's absence categories still samples.
+    transport.register(
+        worktime_consumers.SAMPLE_NAMES_EVENT_TYPE,
+        consumer_name=worktime_consumers.SAMPLE_NAMES_CONSUMER_NAME,
+        handler=worktime_consumers.handle_dealership_updated_message,
     )
 
 

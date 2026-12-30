@@ -72,11 +72,35 @@ const TEMPLATES = [
   }),
 ]
 
-function install({ extra = [], canWrite = true, breaks = BREAKS, templates = TEMPLATES }: {
+// KAN-1873 — «Absenzarten» (Z.09).
+const category = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  nameTranslations: {},
+  colour: 'green',
+  countsAsWorkingTime: true,
+  takesHolidayDays: false,
+  needsApproval: false,
+  visibleToAll: true,
+  isActive: true,
+  isSample: false,
+  inUse: false,
+  sortOrder: 1,
+  version: 2,
+  ...extra,
+})
+const CATEGORIES = [
+  category('c-1', 'Vacances', { nameTranslations: { de: 'Ferien' }, takesHolidayDays: true, needsApproval: true, isSample: true, inUse: true }),
+  category('c-2', 'Krankheit', { colour: 'red', visibleToAll: false, isSample: true, sortOrder: 2 }),
+  category('c-3', 'Pikett', { colour: 'violet', isActive: false, sortOrder: 11 }),
+]
+
+function install({ extra = [], canWrite = true, breaks = BREAKS, templates = TEMPLATES, categories = CATEGORIES }: {
   extra?: FakeRoute[]
   canWrite?: boolean
   breaks?: unknown[]
   templates?: unknown[]
+  categories?: unknown[]
 } = {}) {
   return installFakeBackend([
     ...extra,
@@ -93,6 +117,7 @@ function install({ extra = [], canWrite = true, breaks = BREAKS, templates = TEM
     },
     { method: 'GET', match: at('breaks'), handler: () => ({ items: breaks }) },
     { method: 'GET', match: at('templates'), handler: () => ({ items: templates }) },
+    { method: 'GET', match: at('absence-categories'), handler: () => ({ items: categories }) },
     {
       method: 'GET',
       match: /^\/dealerships\/dealership-1\/locations$/,
@@ -213,8 +238,8 @@ describe('the fixed breaks', () => {
 })
 
 describe('a list that does not load', () => {
-  it.each(['breaks', 'templates'])('says so for %s', async (list) => {
-    install({ extra: [{ method: 'GET', match: at(list), handler: () => status(500, { error: { code: 'internal', message: 'boom', details: null } }) }] })
+  it.each([['breaks', 'breaks'], ['templates', 'templates'], ['categories', 'absence-categories']])('says so for %s', async (list, path) => {
+    install({ extra: [{ method: 'GET', match: at(path), handler: () => status(500, { error: { code: 'internal', message: 'boom', details: null } }) }] })
     open(`?list=${list}`)
     expect(await screen.findByText(t('workingTime.loadError'))).toBeInTheDocument()
   })
@@ -319,5 +344,188 @@ describe('the pattern templates', () => {
     await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }))
     await edit(user, 'Werkstatt Vollzeit', 'workingTime.delete')
     expect(await screen.findByText(t('workingTime.templates.deleteFullTimeBody', { name: 'Werkstatt Vollzeit' }))).toBeInTheDocument()
+  })
+})
+
+describe('the absence categories', () => {
+  const PATH = 'absence-categories'
+  const table = () => screen.findByRole('table', { name: 'Absenzarten' })
+  // By the name itself: a column heading holds «Ferien» too.
+  const kind = (list: HTMLElement, name: string) => within(list).getByText(name).closest('tr') as HTMLElement
+  const refused = (reason: string, details = {}) => () => status(409, { error: { code: 'conflict', message: 'x', details: { reason, ...details } } })
+  const sent = (id: string) => {
+    const { id: _id, isSample: _sample, inUse: _used, version: _version, ...body } = CATEGORIES.find((entry) => entry.id === id)!
+    return body
+  }
+  const toggle = (line: HTMLElement, name: string) => within(line).getByRole('switch', { name: (n) => n.startsWith(name) })
+
+  it('is the third list, and shows each kind with its colour, its switches and what others see', async () => {
+    const user = userEvent.setup()
+    install()
+    open()
+    await user.click(await screen.findByRole('radio', { name: 'Absenzarten' }))
+    const holidays = kind(await table(), 'Ferien')
+    expect(within(holidays).getByText('Muster')).toBeInTheDocument()
+    expect(within(holidays).getByRole('img', { name: 'Grün' })).toBeInTheDocument()
+    for (const name of ['Zählt als Arbeitszeit', 'Braucht Ferientage', 'Braucht Bewilligung', 'Für alle sichtbar']) expect(toggle(holidays, name)).toBeChecked()
+    expect(within(holidays).queryByText('andere sehen «Abwesend»')).not.toBeInTheDocument()
+
+    const sickness = kind(await table(), 'Krankheit')
+    expect(toggle(sickness, 'Für alle sichtbar')).not.toBeChecked()
+    expect(within(sickness).getByText('andere sehen «Abwesend»')).toBeInTheDocument()
+    const own = kind(await table(), 'Pikett')
+    expect(within(own).queryByText('Muster')).not.toBeInTheDocument()
+    expect(within(own).getByText('Deaktiviert')).toBeInTheDocument()
+    expect(screen.getByText(/noch nicht von Ihnen bestätigt oder geändert.*Wer die Art einer Absenz immer sieht/)).toBeInTheDocument()
+  })
+
+  it('sends two switches of one row one after the other, the second with the version of the first answer', async () => {
+    const user = userEvent.setup()
+    let version = 2
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const backend = install({
+      extra: [{
+        method: 'PUT',
+        match: at(`${PATH}/c-2`),
+        handler: async (req) => {
+          if (version === 2) await held
+          version += 1
+          return { ...CATEGORIES[1], ...(req.body as object), isSample: false, version }
+        },
+      }],
+    })
+    open('?list=categories')
+    const line = kind(await table(), 'Krankheit')
+    await user.click(toggle(line, 'Braucht Bewilligung'))
+    await user.click(toggle(line, 'Für alle sichtbar'))
+    expect(toggle(line, 'Für alle sichtbar')).toBeChecked()
+    expect(backend.callsTo(at(`${PATH}/c-2`), 'PUT')).toHaveLength(1)
+    release()
+    await waitFor(() => expect(backend.callsTo(at(`${PATH}/c-2`), 'PUT')).toHaveLength(2))
+    const [first, second] = backend.callsTo(at(`${PATH}/c-2`), 'PUT')
+    expect([first.headers.get('If-Match'), second.headers.get('If-Match')]).toEqual(['2', '3'])
+    expect(first.body).toEqual({ ...sent('c-2'), needsApproval: true })
+    expect(second.body).toEqual({ ...sent('c-2'), needsApproval: true, visibleToAll: true })
+    await waitFor(() => expect(backend.callsTo(at(PATH), 'GET')).toHaveLength(2))
+  })
+
+  it('takes a refused switch back, says why and offers the reload', async () => {
+    const user = userEvent.setup()
+    const backend = install({ extra: [{ method: 'PUT', match: at(`${PATH}/c-2`), handler: refused('stale_version', { currentVersion: 5 }) }] })
+    open('?list=categories')
+    const line = kind(await table(), 'Krankheit')
+    await user.click(toggle(line, 'Für alle sichtbar'))
+    const alert = await screen.findByRole('alert')
+    expect(toggle(line, 'Für alle sichtbar')).not.toBeChecked()
+    const before = backend.callsTo(at(PATH), 'GET').length
+    await user.click(within(alert).getByRole('button', { name: t('common.inlineEdit.reload') }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    await waitFor(() => expect(backend.callsTo(at(PATH), 'GET').length).toBeGreaterThan(before))
+  })
+
+  const choose = async (user: ReturnType<typeof userEvent.setup>, name: string, action: string) => {
+    await user.click(within(kind(await table(), name)).getByRole('button', { name: `Aktionen: ${name}` }))
+    await user.click(await screen.findByRole('menuitem', { name: action }))
+  }
+
+  it('confirms a sample as it is, and offers that for samples alone', async () => {
+    const user = userEvent.setup()
+    const confirmation = at(`${PATH}/c-1/confirmation`)
+    const backend = install({ extra: [{ method: 'POST', match: confirmation, handler: () => ({ ...CATEGORIES[0], isSample: false, version: 3 }) }] })
+    open('?list=categories')
+    await user.click(within(kind(await table(), 'Pikett')).getByRole('button', { name: 'Aktionen: Pikett' }))
+    await screen.findByRole('menuitem', { name: 'Aktivieren' })
+    expect(screen.queryByRole('menuitem', { name: 'Bestätigen' })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await choose(user, 'Ferien', 'Bestätigen')
+    await waitFor(() => expect(backend.callsTo(confirmation, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(confirmation, 'POST')[0].headers.get('If-Match')).toBe('2')
+  })
+
+  it('deactivates a kind in use, which cannot be deleted', async () => {
+    const user = userEvent.setup()
+    const backend = install({ extra: [{ method: 'PUT', match: at(`${PATH}/c-1`), handler: answered('c-1') }] })
+    open('?list=categories')
+    await user.click(within(kind(await table(), 'Ferien')).getByRole('button', { name: 'Aktionen: Ferien' }))
+    const remove = await screen.findByRole('menuitem', { name: (n) => n.startsWith('Löschen') })
+    expect(remove).toHaveAttribute('data-disabled', 'true')
+    await user.click(screen.getByRole('menuitem', { name: 'Deaktivieren' }))
+    await waitFor(() => expect(backend.callsTo(at(`${PATH}/c-1`), 'PUT')).toHaveLength(1))
+    expect(backend.callsTo(at(`${PATH}/c-1`), 'PUT')[0].body).toEqual({ ...sent('c-1'), isActive: false })
+  })
+
+  it('asks before a kind is deleted and says when it was used meanwhile', async () => {
+    const user = userEvent.setup()
+    const backend = install({ extra: [{ method: 'DELETE', match: at(`${PATH}/c-2`), handler: refused('worktime_category_in_use') }] })
+    open('?list=categories')
+    await choose(user, 'Krankheit', 'Löschen')
+    const dialog = await screen.findByRole('dialog')
+    expect(backend.callsTo(at(`${PATH}/c-2`), 'DELETE')).toHaveLength(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }))
+    expect(await within(dialog).findByText('Diese Absenzart wird bereits verwendet. Deaktivieren Sie sie stattdessen.')).toBeInTheDocument()
+    expect(backend.callsTo(at(`${PATH}/c-2`), 'DELETE')[0].headers.get('If-Match')).toBe('2')
+  })
+
+  it('adds a kind behind the others, first saying what is missing and then why it is refused', async () => {
+    const user = userEvent.setup()
+    let taken = true
+    const backend = install({
+      extra: [{
+        method: 'POST',
+        match: at(PATH),
+        handler: (req) => {
+          if (!taken) return { ...(req.body as object), id: 'c-9', isSample: false, inUse: false, version: 1 }
+          taken = false
+          return refused('worktime_category_name_taken')()
+        },
+      }],
+    })
+    open('?list=categories')
+    await user.click(await screen.findByRole('button', { name: 'Absenzart hinzufügen' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(save(dialog))
+    expect(within(dialog).getByText('Geben Sie einen Namen ein.')).toBeInTheDocument()
+    expect(backend.callsTo(at(PATH), 'POST')).toHaveLength(0)
+
+    await user.type(within(dialog).getAllByRole('textbox', { name: /^Name/ })[0], ' Umzug ')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name auf Französisch' }), 'Déménagement')
+    await user.click(within(dialog).getByRole('radio', { name: 'Türkis' }))
+    await user.click(within(dialog).getByRole('switch', { name: /^Für alle sichtbar/ }))
+    await user.click(save(dialog))
+    expect(await within(dialog).findByText('Es gibt bereits eine Absenzart mit diesem Namen.')).toBeInTheDocument()
+    await user.click(save(dialog))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(backend.callsTo(at(PATH), 'POST').at(-1)!.body).toEqual({
+      name: 'Umzug', nameTranslations: { fr: 'Déménagement' }, colour: 'cyan', countsAsWorkingTime: true, takesHolidayDays: false,
+      needsApproval: true, visibleToAll: true, isActive: true, sortOrder: 12,
+    })
+  })
+
+  it('changes a kind as a whole and keeps a deactivated one deactivated', async () => {
+    const user = userEvent.setup()
+    const backend = install({ extra: [{ method: 'PUT', match: at(`${PATH}/c-3`), handler: answered('c-3') }] })
+    open('?list=categories')
+    await choose(user, 'Pikett', 'Bearbeiten')
+    const dialog = await screen.findByRole('dialog')
+    const place = within(dialog).getByRole('textbox', { name: /^Reihenfolge/ })
+    expect(place).toHaveValue('11')
+    await user.clear(place)
+    await user.type(place, '3')
+    await user.click(save(dialog))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const [put] = backend.callsTo(at(`${PATH}/c-3`), 'PUT')
+    expect(put.body).toEqual({ ...sent('c-3'), sortOrder: 3 })
+    expect(put.headers.get('If-Match')).toBe('2')
+  })
+
+  it('offers nothing to change to whoever may not write', async () => {
+    install({ canWrite: false })
+    open('?list=categories')
+    const list = await table()
+    expect(within(kind(list, 'Krankheit')).getByText('Nein, andere sehen «Abwesend»')).toBeInTheDocument()
+    expect(within(list).queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Absenzart hinzufügen' })).not.toBeInTheDocument()
   })
 })

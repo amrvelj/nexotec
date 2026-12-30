@@ -1,0 +1,203 @@
+{
+  "request": "Richiedi un'assenza",
+  "enterForSomebody": "Registra un'assenza per qualcuno",
+  "saveError": "Non è stato possibile salvare.",
+  "loadError": "Non è stato possibile caricare le assenze.",
+  "notForStaff": "Tempo e assenze esistono solo per le persone di un'azienda.",
+  "away": "Assente",
+  "daysUnknown": "sconosciuto",
+  "reason": "Motivo",
+  "tabs": {
+    "mine": "Il mio tempo"
+  },
+  "mine": {
+    "title": "Le mie assenze",
+    "empty": "Nessuna assenza ancora registrata.",
+    "withdraw": "Ritira",
+    "withdrawNamed": "Ritira: {{period}}"
+  },
+  "columns": {
+    "category": "Tipo",
+    "when": "Quando",
+    "days": "Giorni",
+    "state": "Stato",
+    "actions": "Azioni"
+  },
+  "state": {
+    "requested": "Richiesta",
+    "approved": "Approvata",
+    "refused": "Rifiutata",
+    "withdrawn": "Ritirata",
+    "changeAsked": "Modifica richiesta",
+    "cancellationAsked": "Annullamento richiesto"
+  },
+  "period": {
+    "range": "da {{from}} a {{to}}",
+    "weekly": "ogni settimana {{list}}: {{range}}",
+    "morning": "mattina",
+    "afternoon": "pomeriggio",
+    "hours": "dalle {{from}} alle {{to}}",
+    "without": "senza {{list}}"
+  },
+  "dialog": {
+    "title": {
+      "request": "Richiedi un'assenza",
+      "enter": "Registra un'assenza per qualcuno",
+      "change": "Modifica l'assenza",
+      "askChange": "Richiedi una modifica"
+    },
+    "request": "Richiedi",
+    "enter": "Registra",
+    "person": "Persona",
+    "personNotFound": "Nessuno trovato",
+    "category": "Tipo",
+    "more": "Altri",
+    "day": "Giorno",
+    "firstDay": "Dal",
+    "lastDay": "Al",
+    "length": "Durata",
+    "lengths": {
+      "whole": "Giorni interi",
+      "half": "Mezza giornata",
+      "hours": "Ore"
+    },
+    "half": "Quale metà",
+    "startsAt": "Dalle (ora)",
+    "endsAt": "Alle (ora)",
+    "weekly": "Ogni settimana",
+    "weekdays": "In questi giorni della settimana",
+    "leaveOut": "Escludi un giorno",
+    "leaveOutAdd": "Escludi",
+    "leaveOutUndo": "Non escludere più: {{day}}",
+    "leftOut": "Giorni esclusi",
+    "note": "Nota, facoltativa",
+    "notePlaceholder": "p. es. ponte",
+    "noteHint": "Si prega di non indicare nulla sulla salute.",
+    "goesTo": "La richiesta va a {{names}} per l'approvazione. Vedrà la risposta qui e come notifica.",
+    "goesToNobody": "Al momento nessuno può decidere su questa richiesta. Chieda in azienda.",
+    "staysOpen": "La richiesta resta aperta finché non è approvata o rifiutata.",
+    "enteredAtOnce": "Viene registrata subito e non richiede approvazione.",
+    "enteredForSomebody": "Viene registrata subito. La persona riceve una notifica."
+  },
+  "missing": {
+    "person": "Scelga una persona.",
+    "category": "Scelga un tipo.",
+    "firstDay": "Inserisca il primo giorno.",
+    "lastDay": "Inserisca l'ultimo giorno.",
+    "lastBeforeFirst": "L'ultimo giorno precede il primo.",
+    "startsAt": "Inserisca l'inizio.",
+    "endsAt": "Inserisca la fine.",
+    "endsBeforeStart": "La fine deve essere dopo l'inizio.",
+    "weekdays": "Scelga almeno un giorno.",
+    "leaveOut": "Scelga un giorno di questa assenza.",
+    "reason": "Indichi perché rifiuta."
+  },
+  "preview": {
+    "error": "Non è stato possibile calcolare i giorni.",
+    "holiday": "{{day}}: {{name}}, non conta.",
+    "freeDay": "giorno libero",
+    "hoursUnknown": "L'orario di lavoro non è ancora registrato. Perciò il numero di giorni non è noto.",
+    "holidaysUnknown": "Senza sede principale i giorni festivi non sono considerati.",
+    "away": "Del reparto «{{department}}», già assenti in questi giorni:",
+    "overlaps": "In questo periodo c'è già un'assenza: {{period}}.",
+    "holidayDays_one": "{{count, number}} giorno di vacanza.",
+    "holidayDays_many": "{{count, number}} giorni di vacanza.",
+    "holidayDays_other": "{{count, number}} giorni di vacanza.",
+    "days_one": "{{count, number}} giorno.",
+    "days_many": "{{count, number}} giorni.",
+    "days_other": "{{count, number}} giorni.",
+    "moreHolidays_one": "Si aggiunge {{count, number}} altro giorno libero che non conta.",
+    "moreHolidays_many": "Si aggiungono {{count, number}} altri giorni liberi che non contano.",
+    "moreHolidays_other": "Si aggiungono {{count, number}} altri giorni liberi che non contano.",
+    "noWork_one": "{{count, number}} giorno senza orario di lavoro non conta.",
+    "noWork_many": "{{count, number}} giorni senza orario di lavoro non contano.",
+    "noWork_other": "{{count, number}} giorni senza orario di lavoro non contano.",
+    "otherAbsence_one": "{{count, number}} giorno ha già un'altra assenza e non conta.",
+    "otherAbsence_many": "{{count, number}} giorni hanno già un'altra assenza e non contano.",
+    "otherAbsence_other": "{{count, number}} giorni hanno già un'altra assenza e non contano."
+  },
+  "detail": {
+    "title": "Assenza",
+    "titleOf": "Assenza di {{name}}",
+    "enteredBy": "Registrata da",
+    "approvedBy": "Approvata da",
+    "refusedBy": "Rifiutata da",
+    "note": "Nota",
+    "changeTo": "Nuovo: {{period}}. Giorni: {{dayCount}}.",
+    "personIsTold": "Se modifica o annulla l'assenza, {{name}} riceve una notifica."
+  },
+  "act": {
+    "approve": "Approva",
+    "approveChange": "Approva la modifica",
+    "approveCancellation": "Approva l'annullamento",
+    "refuse": "Rifiuta",
+    "change": "Modifica",
+    "askChange": "Richiedi una modifica",
+    "askCancellation": "Richiedi l'annullamento",
+    "withdraw": "Ritira la richiesta",
+    "withdrawChange": "Ritira la richiesta di modifica",
+    "cancel": "Annulla l'assenza"
+  },
+  "refuse": {
+    "title": "Rifiuta la richiesta",
+    "changeTitle": "Rifiuta la modifica",
+    "cancellationTitle": "Rifiuta l'annullamento"
+  },
+  "confirm": {
+    "withdraw": {
+      "title": "Ritira la richiesta",
+      "body": "Ritirare la richiesta ({{period}})? Non verrà più presa una decisione."
+    },
+    "cancel": {
+      "title": "Annulla l'assenza",
+      "body": "Annullare l'assenza ({{period}})? In tal caso decade."
+    },
+    "askCancellation": {
+      "title": "Richiedi l'annullamento",
+      "body": "Richiedere l'annullamento dell'assenza ({{period}})? Fino alla decisione l'assenza resta valida."
+    },
+    "withdrawChange": {
+      "title": "Ritira la richiesta di modifica",
+      "body": "Ritirare la richiesta di modifica? L'assenza ({{period}}) resta invariata."
+    }
+  },
+  "history": {
+    "title": "Cronologia",
+    "asks": "Nuovo: {{period}}.",
+    "asksCancellation": "L'assenza deve decadere.",
+    "category": "Nuovo tipo: <name/>.",
+    "period": "Nuovo: {{period}}.",
+    "note": "Nota modificata.",
+    "reason": "Motivo: {{reason}}",
+    "occasions": {
+      "requested": "Richiesta da {{name}}.",
+      "reported": "Segnalata da {{name}}.",
+      "entered": "Registrata da {{name}}.",
+      "approved": "Approvata da {{name}}.",
+      "refused": "Rifiutata da {{name}}.",
+      "changed": "Modificata da {{name}}.",
+      "withdrawn": "Ritirata da {{name}}.",
+      "cancelled": "Annullata da {{name}}.",
+      "change_requested": "Modifica richiesta da {{name}}.",
+      "change_approved": "Modifica approvata da {{name}}.",
+      "change_refused": "Modifica rifiutata da {{name}}.",
+      "change_withdrawn": "Richiesta di modifica ritirata da {{name}}."
+    }
+  },
+  "phone": {
+    "back": "Indietro",
+    "dayCount_one": "{{count, number}} giorno",
+    "dayCount_many": "{{count, number}} giorni",
+    "dayCount_other": "{{count, number}} giorni"
+  },
+  "sick": {
+    "report": "Annuncia malattia",
+    "how": "Per quanto tempo è assente oggi?",
+    "length": {
+      "whole": "Tutto il giorno",
+      "rest": "Il resto della giornata"
+    },
+    "needsApproval": "Richiede un'approvazione. L'assenza resta richiesta fino alla decisione.",
+    "longer": "Se dura più di oggi, scelga «Richiedi un'assenza»."
+  }
+}

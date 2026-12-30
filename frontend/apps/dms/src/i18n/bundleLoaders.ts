@@ -17,6 +17,7 @@ export const onDemandTexts: TextSource = {
       admin: () => import('./locales/de.admin'),
       account: () => import('./locales/de.account'),
       parts: () => import('./locales/de.parts'),
+      worktime: () => import('./locales/de.worktime'),
     },
     fr: {
       core: () => import('./locales/fr.core'),
@@ -25,6 +26,7 @@ export const onDemandTexts: TextSource = {
       admin: () => import('./locales/fr.admin'),
       account: () => import('./locales/fr.account'),
       parts: () => import('./locales/fr.parts'),
+      worktime: () => import('./locales/fr.worktime'),
     },
     it: {
       core: () => import('./locales/it.core'),
@@ -33,6 +35,7 @@ export const onDemandTexts: TextSource = {
       admin: () => import('./locales/it.admin'),
       account: () => import('./locales/it.account'),
       parts: () => import('./locales/it.parts'),
+      worktime: () => import('./locales/it.worktime'),
     },
     en: {
       core: () => import('./locales/en.core'),
@@ -41,6 +44,7 @@ export const onDemandTexts: TextSource = {
       admin: () => import('./locales/en.admin'),
       account: () => import('./locales/en.account'),
       parts: () => import('./locales/en.parts'),
+      worktime: () => import('./locales/en.worktime'),
     },
   },
   partOf: {
@@ -136,5 +140,6 @@ export const onDemandTexts: TextSource = {
     workingTime: 'admin',
     workshop: 'workshop',
     workshopAdmin: 'core',
+    worktime: 'worktime',
   },
 }
