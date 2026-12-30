@@ -80,9 +80,12 @@ def correct_vin(
     VIN's lock, and only once Vehicle has committed: while Vehicle's own
     session waits for this car's configuration row, this transaction holds no
     advisory lock a configurator PATCH holding that row could wait for.
-    Afterwards none can: the PATCH asks for a VIN's lock only when it types a
-    VIN other than the row's (`vehicle/api/configuration.py::
-    _refuse_vin_of_a_car_in_stock`), and the row carries the new VIN by then.
+    Afterwards one could only after two PATCHes within those milliseconds: the
+    PATCH asks for a VIN's lock only when it types a VIN other than the row's
+    (`vehicle/api/configuration.py::_refuse_vin_of_a_car_in_stock`), and the
+    row carries the new VIN by then — unless a first PATCH moved it to a third
+    VIN and a second types the new one back, which then waits for this
+    transaction while holding the row a compensation would write (KAN-1913).
 
     The caller loaded `item` with its row lock and checked If-Match."""
 
