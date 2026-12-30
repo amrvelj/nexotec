@@ -158,6 +158,7 @@ UNTYPED = {
     "PartsArticleGroupRead.name_translations": "texts",
     "PartsReasonRead.name_translations": "texts",
     "PartsUnitRead.name_translations": "texts",
+    "PlannerAbsenceLabelRead.name_translations": "the category's name in the other languages, no money (KAN-1874)",
     "QualificationRead.name_translations": "texts",
     "ServicePackageRead.name_translations": "texts",
     "TechnicianTypeRead.name_translations": "texts",
