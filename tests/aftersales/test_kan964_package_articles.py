@@ -41,7 +41,6 @@ from tests.aftersales.test_kan964_article_position import (
     _unit,
 )
 from tests.platform.test_configuration_copy import _copy, _entitle, _pair
-from tests.response_text import without_ids_and_times
 
 
 @pytest.fixture()
@@ -434,7 +433,6 @@ def test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity
     assert (part["text"], part["article"], part["quantity"]) == (
         "Motorenöl 5W-30", {"number": "OEL-5W30", "name": "Motorenöl 5W-30", "unit": "l"}, "4.500")
     # Check 152: no price and no cost reaches the phone, in any form.
-    said = without_ids_and_times(response.text)  # a timestamp may hold «24.35» (KAN-1836)
     for figure in ("24.35", "11.15", "109.58", "50.18"):
-        assert figure not in said
+        assert figure not in response.text
     assert part["time"] is None

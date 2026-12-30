@@ -1,9 +1,10 @@
 """What a response says, without the random ids and clock times every response carries (KAN-1836).
 
 A test that proves a word never reaches a reader (`assert "401" not in response.text`) reads every
-character of the body, the ids and timestamps too. A UUID is hex and holds `401` about one time in
-twenty-five; a timestamp with microseconds holds `24.35` or `20.00` now and then. Such an assertion
-then fails by chance and says nothing about the code. Search `without_ids_and_times(response.text)`
+character of the body, the ids and timestamps too. One UUID holds a given three digits about one time
+in 130; a body carrying several, and microsecond timestamps beside them, holds `401` or `403` often
+enough that a test run of every scenario failed about once in twenty. Such an assertion then fails by
+chance and says nothing about the code. Search `without_ids_and_times(response.text)`
 instead: every UUID and every ISO date or date-time is replaced by a placeholder first, so what is
 left is what the response says — and a leaked sentence (`HTTP 401`), a leaked price (`24.35`) is
 still found.

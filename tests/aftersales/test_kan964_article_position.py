@@ -36,7 +36,6 @@ from tests.aftersales.service_order_support import (
     new_order,
     set_setting,
 )
-from tests.response_text import without_ids_and_times
 
 PRICES_ENTERED = "parts.prices_entered"
 
@@ -485,5 +484,4 @@ def test_check_152_the_technician_reads_neither_the_order_nor_its_article_search
     for path in (f"/v1/service-orders/{order['id']}", f"/v1/service-orders/{order['id']}/articles?q=wisch"):
         response = client.get(path, headers=technician)
         assert response.status_code == 403, (path, response.text)
-        said = without_ids_and_times(response.text)  # a timestamp may hold «20.00» (KAN-1836)
-        assert "20.00" not in said and "8.00" not in said
+        assert "20.00" not in response.text and "8.00" not in response.text
