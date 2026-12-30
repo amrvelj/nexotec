@@ -269,6 +269,54 @@ def confirm_entry(
     return entry
 
 
+@dataclass(frozen=True)
+class ConfirmationRefusal:
+    entry_id: uuid.UUID
+    reason: str  # `not_found` or `stale_version`
+    current_version: int | None
+
+
+def confirm_entries(
+    db: Session,
+    spec: ListSpec,
+    *,
+    dealership_id: uuid.UUID,
+    entries: list[tuple[uuid.UUID, int]],
+    actor_id: uuid.UUID | None,
+) -> tuple[list[Any], list[ConfirmationRefusal]]:
+    """«Alle bestätigen» (KAN-1639, ADR-535): every sample of `entries` (id and the version the screen showed)
+    confirmed as `confirm_entry` does, one audit row each, in one transaction. Each row is confirmed in a
+    savepoint of its own: a row gone meanwhile or changed since (its version) is refused alone and the
+    others are kept. An id named twice counts once."""
+
+    confirmed: list[Any] = []
+    refused: list[ConfirmationRefusal] = []
+    seen: set[uuid.UUID] = set()
+    lock_master_data(db, dealership_id)
+    for entry_id, expected_version in entries:
+        if entry_id in seen:
+            continue
+        seen.add(entry_id)
+        savepoint = db.begin_nested()
+        try:
+            entry = confirm_entry(
+                db, spec, dealership_id=dealership_id, entry_id=entry_id, expected_version=expected_version,
+                actor_id=actor_id,
+            )
+        except NotFoundError:
+            savepoint.rollback()
+            refused.append(ConfirmationRefusal(entry_id, "not_found", None))
+            continue
+        except ConflictError as refusal:
+            savepoint.rollback()
+            current = refusal.details.get("currentVersion") if refusal.details else None
+            refused.append(ConfirmationRefusal(entry_id, "stale_version", current))
+            continue
+        savepoint.commit()
+        confirmed.append(entry)
+    return confirmed, refused
+
+
 def _in_use(db: Session, spec: ListSpec, entry: Any) -> bool:
     if spec is WORKPLACE_TYPES:
         stmt = select(Resource.id).where(Resource.workplace_type_id == entry.id)

@@ -648,7 +648,50 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(patches[0].headers.get('If-Match')).toBe('5')
   })
 
+  it('confirms every open sample of a list in one change, each with its version, and says which were not (KAN-1639)', async () => {
+    const samples = [
+      WORKPLACE_TYPES[0],
+      entry('wt-3', 'Diagnoseplatz', { isSample: true, seedCode: 'diagnosis', version: 4 }),
+      entry('wt-4', 'Achsvermessung', { isSample: true, seedCode: 'alignment' }),
+    ]
+    const backend = install({
+      extra: [
+        { method: 'GET', match: new RegExp(`${PLANNING}/workplace-types$`), handler: () => ({ items: [...samples, WORKPLACE_TYPES[1]] }) },
+        {
+          method: 'POST',
+          match: new RegExp(`${PLANNING}/workplace-types/confirmations$`),
+          handler: () => ({
+            confirmed: [{ ...samples[0], isSample: false, version: 2 }, { ...samples[1], isSample: false, version: 5 }],
+            refused: [{ id: 'wt-4', reason: 'stale_version', currentVersion: 2 }],
+          }),
+        },
+      ],
+    })
+    render()
+    const title = i18n.t('plannerResources.workplaceTypes.title')
+    await listTable('workplaceTypes')
+    // A list with one sample keeps its row's «Bestätigen» only.
+    expect(screen.queryByRole('button', { name: i18n.t('plannerResources.samples.confirmAllNamed', { list: i18n.t('plannerResources.technicianTypes.title') }) })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('plannerResources.samples.confirmAllNamed', { list: title }) }))
+
+    await waitFor(() => expect(calls(backend, 'POST', /\/workplace-types\/confirmations$/)).toHaveLength(1))
+    const [sent] = calls(backend, 'POST', /\/workplace-types\/confirmations$/)
+    expect(sent.body).toEqual({ entries: [{ id: 'wt-1', version: 1 }, { id: 'wt-3', version: 4 }, { id: 'wt-4', version: 1 }] })
+    expect(calls(backend, 'POST', /\/confirmation$/)).toHaveLength(0)
+    expect(await screen.findByText(i18n.t('plannerResources.samples.notConfirmed', { count: 1 }))).toBeInTheDocument()
+    await waitFor(() => expect(calls(backend, 'GET', /\/workplace-types$/).length).toBeGreaterThan(1))
+  })
+
+  it('offers no «Alle bestätigen» without the write', async () => {
+    install({ canWrite: false })
+    render()
+    await listTable('workplaceTypes')
+    expect(screen.queryByRole('button', { name: (n) => n.startsWith(i18n.t('plannerResources.samples.confirmAll')) })).toBeNull()
+  })
+
   it('confirms a sample once on a double click', async () => {
+
     let release: () => void = () => {}
     const backend = install({
       extra: [

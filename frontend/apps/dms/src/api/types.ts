@@ -648,6 +648,8 @@ export type WorkplaceTypeRead = Schemas['WorkplaceTypeRead']
 export type WorkplaceTypeCreate = Schemas['WorkplaceTypeCreate']
 export type WorkplaceTypeUpdate = Schemas['WorkplaceTypeUpdate']
 export type TechnicianTypeList = Schemas['TechnicianTypeList']
+// KAN-1639: «Alle bestätigen»; both lists answer the same shape.
+export type SampleConfirmations = Schemas['WorkplaceTypeConfirmations'] | Schemas['TechnicianTypeConfirmations']
 export type TechnicianTypeRead = Schemas['TechnicianTypeRead']
 export type TechnicianTypeCreate = Schemas['TechnicianTypeCreate']
 export type TechnicianTypeUpdate = Schemas['TechnicianTypeUpdate']

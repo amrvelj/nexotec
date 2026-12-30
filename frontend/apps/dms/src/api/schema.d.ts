@@ -3062,6 +3062,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/planning/technician-types/confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Technician Types
+         * @description «Alle bestätigen» (KAN-1639), as for the workplace types.
+         */
+        post: operations["confirm_technician_types_v1_dealerships__dealership_id__planning_technician_types_confirmations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}": {
         parameters: {
             query?: never;
@@ -3112,6 +3132,27 @@ export interface paths {
         put?: never;
         /** Create Workplace Type */
         post: operations["create_workplace_type_v1_dealerships__dealership_id__planning_workplace_types_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/planning/workplace-types/confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Workplace Types
+         * @description «Alle bestätigen» (KAN-1639): each sample with the version the screen showed, one audit row each;
+         *     a row gone or changed meanwhile is refused alone (`refused`), the others are confirmed.
+         */
+        post: operations["confirm_workplace_types_v1_dealerships__dealership_id__planning_workplace_types_confirmations_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22401,6 +22442,39 @@ export interface components {
          * @enum {string}
          */
         Salutation: "herr" | "frau" | "firma" | "neutral";
+        /** SampleConfirmationRefusal */
+        SampleConfirmationRefusal: {
+            /** Currentversion */
+            currentVersion: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "not_found" | "stale_version";
+        };
+        /**
+         * SampleConfirmationsCreate
+         * @description «Alle bestätigen» (KAN-1639): the samples of one list the screen shows, each with its version.
+         */
+        SampleConfirmationsCreate: {
+            /** Entries */
+            entries: components["schemas"]["SampleToConfirm"][];
+        };
+        /** SampleToConfirm */
+        SampleToConfirm: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+        };
         /**
          * SecretSlot
          * @enum {string}
@@ -24725,6 +24799,13 @@ export interface components {
          * @enum {string}
          */
         TakerKind: "contact" | "driver" | "other";
+        /** TechnicianTypeConfirmations */
+        TechnicianTypeConfirmations: {
+            /** Confirmed */
+            confirmed: components["schemas"]["TechnicianTypeRead"][];
+            /** Refused */
+            refused: components["schemas"]["SampleConfirmationRefusal"][];
+        };
         /** TechnicianTypeCreate */
         TechnicianTypeCreate: {
             /** Countedtimefactor */
@@ -26852,6 +26933,13 @@ export interface components {
             sortOrder?: number;
             /** Workplacetypeid */
             workplaceTypeId?: string | null;
+        };
+        /** WorkplaceTypeConfirmations */
+        WorkplaceTypeConfirmations: {
+            /** Confirmed */
+            confirmed: components["schemas"]["WorkplaceTypeRead"][];
+            /** Refused */
+            refused: components["schemas"]["SampleConfirmationRefusal"][];
         };
         /** WorkplaceTypeCreate */
         WorkplaceTypeCreate: {
@@ -35752,6 +35840,47 @@ export interface operations {
             };
         };
     };
+    confirm_technician_types_v1_dealerships__dealership_id__planning_technician_types_confirmations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleConfirmationsCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicianTypeConfirmations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_technician_type_v1_dealerships__dealership_id__planning_technician_types__entry_id__delete: {
         parameters: {
             query?: never;
@@ -35930,6 +36059,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkplaceTypeRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_workplace_types_v1_dealerships__dealership_id__planning_workplace_types_confirmations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SampleConfirmationsCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkplaceTypeConfirmations"];
                 };
             };
             /** @description Validation Error */
