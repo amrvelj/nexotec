@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 import { useHolderOfTheCache } from './holderOfTheCache'
+import { openSessionTab, type SessionTab } from './sessionAcrossTabs'
 import { setSignedInUser } from './signedInUser'
 
 interface AuthContextValue {
@@ -75,9 +76,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const holdCacheFor = useHolderOfTheCache()
   const signIns = useRef(0)
+  // KAN-1811: who this tab shows (`<userId>/<dealershipId>`, null while nobody), and its line to the browser's other tabs.
+  const holder = useRef<string | null>(null)
+  // The session the cookie carries as far as this tab knows: its own last change, or the last one another tab announced
+  // (ahead of `holder` while the session is read again).
+  const heard = useRef<string | null>(null)
+  const tab = useRef<SessionTab | null>(null)
+  const rereads = useRef(0)
 
   const applySession = useCallback((res: LoginResponse, signedIn = false) => {
-    holdCacheFor(`${res.user.id}/${res.activeDealership.id}`, signedIn)
+    holder.current = `${res.user.id}/${res.activeDealership.id}`
+    heard.current = holder.current
+    holdCacheFor(holder.current, signedIn)
     setSignedInUser(res.user.id)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
@@ -95,10 +105,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const completeLogin = useCallback((session: LoginResponse) => {
     signIns.current += 1
+    rereads.current += 1 // a session read for another tab's change is no longer the one on
     applySession(session, true)
+    tab.current?.announce(holder.current)
   }, [applySession])
 
   const clearSession = useCallback(() => {
+    holder.current = null
+    heard.current = null
     holdCacheFor(null)
     setSignedInUser(null)
     setUser(null)
@@ -118,6 +132,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // user, ProtectedRoute routes to the login screen. See api/client.ts for
   // why this cannot loop on /login or the reset/invitation screens.
   useEffect(() => onUnauthorized(clearSession), [clearSession])
+
+  // KAN-1811: another tab of this browser changed the session the cookie carries. This tab shows nothing more of the
+  // one before — its cache and its requests end, its screen gives way to the skeleton — and reads the session that
+  // is on, which mounts the page afresh (`PerSession`). Signed out elsewhere, it is signed out here.
+  useEffect(() => {
+    const opened = openSessionTab()
+    tab.current = opened
+    const stop = opened.listen((next) => {
+      // Compared with the last session heard of, not the one shown: a second change while the first is read again
+      // (A, then B, then A again) is a change too.
+      if (next === heard.current) return
+      heard.current = next
+      rereads.current += 1
+      const reread = rereads.current
+      if (next === null) {
+        clearSession()
+        return
+      }
+      // Nobody is signed in here until the session is read: what the page writes as it unmounts (a layout still on its
+      // debounce, a record opened) asks who is, and must not go out in the next person's name (KAN-1655).
+      setSignedInUser(null)
+      holdCacheFor(next)
+      setLoading(true)
+      api
+        .get<LoginResponse>('/auth/me')
+        .then((res) => {
+          if (reread === rereads.current) applySession(res)
+        })
+        .catch(() => {
+          if (reread === rereads.current) clearSession()
+        })
+        .finally(() => {
+          if (reread === rereads.current) setLoading(false)
+        })
+    })
+    return () => {
+      stop()
+      opened.close()
+      tab.current = null
+    }
+  }, [applySession, clearSession, holdCacheFor])
 
   useEffect(() => {
     // Restores "logged in as X" from the still-valid httpOnly cookie after
@@ -153,14 +208,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (signIns.current === before) clearSession()
       throw err
     }
+    rereads.current += 1
     clearSession()
+    tab.current?.announce(null)
   }, [clearSession])
 
   const switchDealership = useCallback(
     async (dealershipId: string) => {
       try {
         const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId }, undefined, { outlivesSession: true })
+        rereads.current += 1
         applySession(res)
+        tab.current?.announce(holder.current)
       } catch (err) {
         // A 403 is a membership revoked since the switcher was filled:
         // re-read the list (GET /auth/me reads it from the database since

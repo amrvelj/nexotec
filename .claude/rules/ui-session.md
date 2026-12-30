@@ -23,6 +23,13 @@ paths:
   `architecture/requests-end-with-their-session.test.ts`. A sign-in where nobody was ends what was asked before it too
   (KAN-1844): a late answer to the opening `/auth/me` neither ends nor replaces it; reading the session from the cookie
   ends nothing. What outlives its page asks `auth/signedInUser.ts` who is signed in now, never `useAuth()`.
+- **Another tab's change of the session counts as this tab's** (KAN-1811): the cookie is the browser's, so the tab
+  that signs in, switches or signs out says so to the others (`auth/sessionAcrossTabs.ts`, a `BroadcastChannel`, else a
+  `storage` event), naming the holder (ADR-532). A tab hearing another holder than the last it heard of says nobody is
+  signed in (`signedInUser.ts`, so nothing its page writes on unmounting goes out in the next person's name), empties
+  its cache, shows the skeleton and reads `/auth/me` (signed out elsewhere: signed out); `PerSession` then mounts the
+  page anew, typed entries included — they belong to a session that is no longer on, so nothing is asked. A tab
+  ignores its own notices; a test of two tabs loads each tab's modules afresh (`vi.resetModules`), as two tabs have.
 - **The page is mounted anew at the same address** (ADR-509; `shared/sessionDuties.tsx::PerSession`, both shells),
   so no notice, chosen location, ticked row or open overlay of the Betrieb before stays. A refused switch and a session
   read again mount nothing. Router state answered once is dropped (`navigate(…, { state: null })`), or the new mount

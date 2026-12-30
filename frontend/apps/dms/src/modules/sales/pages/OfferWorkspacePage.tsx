@@ -219,6 +219,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     deal: offer,
     patch: patchOffer,
     save: saves.save,
+    // KAN-1818 (ADR-104): a role that may not write offers reads the values as text and is offered no
+    // action — `readOnly` is the offer's state (a live contract), `canWrite` the role's right.
+    canWrite: canWriteOffers,
   }
   // KAN-64 — must match services/offer.py::confirm_offer's own gate
   // (status != "complete") exactly, or the button stays enabled for a
@@ -362,6 +365,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         vehicleChangedAt={offer.vehicleChangedAt}
         vehicleChangedFields={offer.vehicleChangedFields}
         busy={pricingUnsaved || saves.pending > 0}
+        canWrite={canWriteOffers}
         {...(readOnly
           ? {}
           : {
@@ -395,7 +399,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       <Stack gap="lg">
         <LockedWhile readOnly={readOnly}>
           {/* KAN-405: the responsible seller, through the same save queue. */}
-          <DealOwnerSelect deal={offer} disabled={readOnly} onChange={(ownerUserId) => patchOffer({ ownerUserId })} />
+          <DealOwnerSelect deal={offer} disabled={readOnly} onChange={(ownerUserId) => patchOffer({ ownerUserId })} canWrite={canWriteOffers} />
         </LockedWhile>
 
         {/* ADR-380 (2), KAN-1260 (Anto, 22.12.2026): the parts at a glance, in the cards' order —
@@ -403,7 +407,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         <ProcessParts label={t('offerWorkspace.part.rowLabel')} parts={OFFER_PARTS.map(partTile)} />
 
         <div data-offer-part="contact" tabIndex={-1}>
-          <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
+          <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} canWrite={canWriteOffers} />
         </div>
         <div data-offer-part="vehicle" tabIndex={-1}>
           <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
@@ -419,7 +423,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
             <div data-offer-part="leasing" tabIndex={-1}>
-              <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} />
+              <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} canWrite={canWriteOffers} />
             </div>
           </Stack>
         </LockedWhile>
@@ -431,12 +435,17 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
             {t('offerWorkspace.continueLater')}
           </Button>
         }
-        mainAction={{
-          label: t('offerWorkspace.continue'),
-          notReady: notReady ? { words: notReady.words, pressedWords: notReady.pressedWords } : null,
-          onClick: () => setGenerateOpen(true),
-          onNotReady: () => goToPart(notReady?.part ?? null),
-        }}
+        // KAN-1818: «Offerte generieren» writes the offer; without the right it is not drawn.
+        mainAction={
+          canWriteOffers
+            ? {
+                label: t('offerWorkspace.continue'),
+                notReady: notReady ? { words: notReady.words, pressedWords: notReady.pressedWords } : null,
+                onClick: () => setGenerateOpen(true),
+                onNotReady: () => goToPart(notReady?.part ?? null),
+              }
+            : undefined
+        }
       />
 
       <OfferGenerateReviewModal
