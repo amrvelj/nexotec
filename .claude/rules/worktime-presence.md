@@ -4,7 +4,15 @@ paths:
   - "app/worktime/services/clock.py"
   - "app/worktime/services/intervals.py"
   - "app/worktime/services/stamps.py"
+  - "app/worktime/services/corrections.py"
+  - "app/worktime/services/presence_rights.py"
+  - "app/worktime/services/day_math.py"
+  - "app/worktime/services/days.py"
+  - "app/worktime/schemas/presences.py"
+  - "app/worktime/api/stamps.py"
+  - "app/worktime/api/days.py"
   - "app/worktime/reconciliation.py"
+  - "tests/worktime_presence_support.py"
   - "alembic/versions/worktime/*presence*"
   - "tests/worktime/test_kan1876*"
 ---
@@ -29,3 +37,15 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   and new times in the same transaction: the night reports times that neither a stamp nor a correction accounts for.
 - **A stamp writes no audit row** (the presence is the record, as with the order's clock). **No location of the phone** is taken or kept,
   and `source` is what the client says: shown, deciding nothing.
+- **Who writes times by hand:** the table at the head of `services/presence_rights.py`, once for the refusal and for the
+  `may` a screen reads. The person: today, and the end of a missing «Gehen» of any day; the superior and a manager: any
+  day, with a reason of five characters or more. The reason is in the correction and its read, never in the audit log.
+- **A hand-written time** is not ahead, stays on the presence's day, ends within 24 hours, meets no other presence of
+  the person, the neighbouring days' included. An end moves and never goes away; nothing is deleted: the same start and
+  end counts nothing. A presence is added only to a day whose pattern stamps.
+- **What a day comes to is worked out in `services/day_math.py` alone** (pure; its head has the rules), loaded by
+  `services/days.py` with a fixed number of queries. No other service, route or screen adds minutes up. Unknown is null,
+  never 0; a total ends with yesterday.
+- **Unpaid breaks lower the target and are not yet taken off stamped time:** KAN-1878 does it in `day_math._stamped`.
+- **The routes** (`my-stamp`, `people/{id}/days`, `people/{id}/presences`, `presences/{id}/corrections`) open to the person,
+  the superior and a manager; anybody else, staff and a support session get 404. Every write by hand answers the whole day.

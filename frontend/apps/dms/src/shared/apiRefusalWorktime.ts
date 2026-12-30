@@ -21,6 +21,8 @@ export const WORKTIME_REFUSAL_REASONS: readonly string[] = [
   'worktime_change_already_asked',
   'worktime_closure_not_found',
   'worktime_closure_not_their_location',
+  'worktime_correction_not_yours',
+  'worktime_days_range_invalid',
   'worktime_full_week_empty',
   'worktime_name_taken',
   'worktime_not_present',
@@ -30,6 +32,9 @@ export const WORKTIME_REFUSAL_REASONS: readonly string[] = [
   'worktime_pattern_starts_before_today',
   'worktime_person_does_not_stamp',
   'worktime_person_not_in_dealership',
+  'worktime_presence_overlaps',
+  'worktime_presence_period_invalid',
+  'worktime_reason_too_short',
   'worktime_refusal_reason_required',
   'worktime_template_unknown',
 ]
