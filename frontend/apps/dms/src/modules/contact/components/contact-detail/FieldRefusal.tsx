@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Checkbox, Stack } from '@mantine/core'
-import { KeyValueRow, RefusalLine } from '@nexotec/ui-kit'
+import { KeyValueRow, RefusalLine, reloadOf } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
 import { YesNo } from './ReadOnlyValue'
 import { useRefusableSave, type Refusal, type SaveField } from './useRefusableSave'
@@ -25,7 +25,7 @@ export function FieldRefusal({
 }) {
   if (!refusal) return null
   // KAN-1825: the kit's own refusal line, the one `InlineEditField` draws.
-  return <RefusalLine text={refusal.text} onReload={refusal.conflict ? onReload : undefined} reloadLabel={reloadLabel} />
+  return <RefusalLine text={refusal.text} {...reloadOf(refusal.conflict ? onReload : undefined, reloadLabel)} />
 }
 
 /** A box of the contact that saves at once; the box shows what is stored, the

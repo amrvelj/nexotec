@@ -3,7 +3,7 @@ import { Pencil } from "lucide-react";
 import { Popover, TextInput } from "@mantine/core";
 import { useInsideGridCell } from "../datagrid/cellContainment";
 import { EmptyFieldLabel } from "./EmptyFieldLabel";
-import { RefusalLine } from "./RefusalLine";
+import { RefusalLine, reloadOf } from "./RefusalLine";
 import { purple, radius, slate } from "../tokens";
 
 export interface EditorRenderProps {
@@ -205,8 +205,7 @@ export function InlineEditField({
       <RefusalLine
         text={error.text}
         textId={refusalTextId}
-        onReload={error.conflict ? onReload : undefined}
-        reloadLabel={reloadLabel}
+        {...reloadOf(error.conflict ? onReload : undefined, reloadLabel)}
         reloadRef={reloadRef}
         flush={insideGridCell}
       />

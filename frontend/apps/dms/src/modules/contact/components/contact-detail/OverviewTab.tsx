@@ -3,7 +3,7 @@ import { Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput 
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, purple, radius, slate, white } from '@nexotec/ui-kit'
+import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, purple, radius, RefusalLine, slate, white } from '@nexotec/ui-kit'
 import { BlockingFactsStrip } from './BlockingFactsStrip'
 import {
   translatedEmailTypeOptions,
@@ -576,11 +576,7 @@ function AddressField({
             allowDeselect={false}
             comboboxProps={{ withinPortal: true }}
           />
-          {error && (
-            <Text size="xs" c="red">
-              {error}
-            </Text>
-          )}
+          {error && <RefusalLine text={error} />}
           <Group gap="xs">
             <button
               type="button"

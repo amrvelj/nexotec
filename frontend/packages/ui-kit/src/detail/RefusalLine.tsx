@@ -11,6 +11,16 @@ import { purple, semantic } from "../tokens";
  * the click. `data-field-refusal` marks the line, so a field can tell focus moving into it from focus
  * leaving the field.
  */
+/** «Reload» comes with its label, so no caller can draw it without words (`ui-i18n-kit.md`). */
+export type RefusalReload =
+  | { onReload: () => void; reloadLabel: string }
+  | { onReload?: undefined; reloadLabel?: string };
+
+/** The reload props for a caller holding the two apart: both, or none. */
+export function reloadOf(onReload: (() => void) | undefined, reloadLabel: string | undefined): RefusalReload {
+  return onReload && reloadLabel ? { onReload, reloadLabel } : {};
+}
+
 export function RefusalLine({
   text,
   textId,
@@ -22,13 +32,10 @@ export function RefusalLine({
   text: string;
   /** The text's id, for a popover that is labelled by it. */
   textId?: string;
-  /** Offered beside the text; with its label, so no caller can render it without words. */
-  onReload?: () => void;
-  reloadLabel?: string;
   reloadRef?: Ref<HTMLButtonElement>;
   /** No space above: the line sits in a popover, not under the field. */
   flush?: boolean;
-}) {
+} & RefusalReload) {
   return (
     <div
       role="alert"
