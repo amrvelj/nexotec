@@ -65,6 +65,8 @@ function interpolation(t: TFunction, notification: NotificationRead): Record<str
     const days = params.weekly ? 'weekly' : params.firstDay === params.lastDay ? 'day' : 'range'
     params.period = t(`notifications.absencePeriod.${days}`, { firstDay: params.firstDay, lastDay: params.lastDay })
   }
+  // KAN-1876: working time somebody else added is worded apart (`body_added`); any other kind is a correction.
+  if (notification.eventCode === 'assignment.worktime_corrected') params.context = params.kind
   return params
 }
 

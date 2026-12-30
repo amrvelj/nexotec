@@ -10,7 +10,8 @@ the way of no other presence of the person. An end that is there may move and ne
 presence is added without an end («Kommen» forgotten).
 
 The person's row is locked first and the clock read after it, as for a stamp. The audit row holds the times,
-never the reason. The caller has checked the Betrieb, the reader and the role, and commits.
+never the reason. What somebody else writes is stated as `worktime.day.corrected`, so the person is told. The
+caller has checked the Betrieb, the reader and the role, and commits.
 """
 
 import datetime as dt
@@ -27,6 +28,7 @@ from app.worktime.models.person import WorktimePerson
 from app.worktime.models.presence import PresenceSource, WorktimePresence, WorktimePresenceCorrection
 from app.worktime.services import clock
 from app.worktime.services.absences import name_of
+from app.worktime.services.day_facts import DayCorrection, publish_day_corrected
 from app.worktime.services.day_math import is_end_missing
 from app.worktime.services.intervals import Span, intersect
 from app.worktime.services.locks import lock_person
@@ -141,6 +143,7 @@ def _keep(
     db: Session,
     presence: WorktimePresence,
     *,
+    user_id: uuid.UUID,
     before: tuple[dt.datetime, dt.datetime | None] | None,
     reason: str | None,
     actor: Viewer,
@@ -148,6 +151,7 @@ def _keep(
     now: dt.datetime,
 ) -> None:
     db.flush()
+    actor_name = name_of(db, actor.user_id)
     db.add(
         WorktimePresenceCorrection(
             tenant_id=presence.tenant_id,
@@ -159,7 +163,7 @@ def _keep(
             reason=reason,
             by_the_person=is_self,
             corrected_by=actor.user_id,
-            corrected_by_name=name_of(db, actor.user_id),
+            corrected_by_name=actor_name,
             corrected_at=now,
         )
     )
@@ -173,6 +177,15 @@ def _keep(
         before=_times(*before) if before is not None else None,
         after=_times(presence.started_at, presence.ended_at),
     )
+    if not is_self:
+        publish_day_corrected(
+            db,
+            presence,
+            DayCorrection.ADDED if before is None else DayCorrection.TIMES,
+            user_id=user_id,
+            corrected_by=actor.user_id,
+            corrected_by_name=actor_name,
+        )
     db.flush()
 
 
@@ -232,7 +245,7 @@ def correct(
         presence.end_source, presence.end_recorded_at = PresenceSource.ENTERED, now
     presence.version += 1
     presence.updated_by = actor.user_id
-    _keep(db, presence, before=before, reason=why, actor=actor, is_self=rights.is_self, now=now)
+    _keep(db, presence, user_id=user_id, before=before, reason=why, actor=actor, is_self=rights.is_self, now=now)
     return presence
 
 
@@ -280,5 +293,5 @@ def add(
         updated_by=actor.user_id,
     )
     db.add(presence)
-    _keep(db, presence, before=None, reason=why, actor=actor, is_self=rights.is_self, now=now)
+    _keep(db, presence, user_id=user_id, before=None, reason=why, actor=actor, is_self=rights.is_self, now=now)
     return presence

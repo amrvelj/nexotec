@@ -192,6 +192,11 @@
       "body": "{{actorName}} hat Ihre Absenz geändert. Sie ist jetzt {{period}} eingetragen.",
       "body_entered": "{{actorName}} hat für Sie eine Absenz {{period}} eingetragen.",
       "body_cancelled": "{{actorName}} hat Ihre Absenz {{period}} abgesagt."
+    },
+    "worktimeCorrected": {
+      "title": "Ihre Arbeitszeit wurde korrigiert",
+      "body": "{{actorName}} hat Ihre Arbeitszeit vom {{day}} korrigiert. Den Grund sehen Sie bei diesem Tag.",
+      "body_added": "{{actorName}} hat für den {{day}} Arbeitszeit für Sie nachgetragen. Den Grund sehen Sie bei diesem Tag."
     }
   },
   "recoveryActions": {

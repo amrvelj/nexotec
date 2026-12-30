@@ -6,6 +6,7 @@ paths:
   - "app/worktime/services/stamps.py"
   - "app/worktime/services/corrections.py"
   - "app/worktime/services/presence_rights.py"
+  - "app/worktime/services/day_facts.py"
   - "app/worktime/services/day_math.py"
   - "app/worktime/services/days.py"
   - "app/worktime/schemas/presences.py"
@@ -40,6 +41,10 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
 - **Who writes times by hand:** the table at the head of `services/presence_rights.py`, once for the refusal and for the
   `may` a screen reads. The person: today, and the end of a missing «Gehen» of any day; the superior and a manager: any
   day, with a reason of five characters or more. The reason is in the correction and its read, never in the audit log.
+- **`worktime.day.corrected` (`services/day_facts.py`):** stated when somebody else than the person wrote the time (`kind`
+  `added` or `times`), never for their own. Platform tells the person; neither the fact nor the notification holds the
+  times or the reason: those are read in the day. Its link is `/time`; a day in it only once `TimePage` reads one
+  (`test_backend_links_open_a_screen.py`).
 - **A hand-written time** is not ahead, stays on the presence's day, ends within 24 hours, meets no other presence of
   the person, the neighbouring days' included. An end moves and never goes away; nothing is deleted: the same start and
   end counts nothing. A presence is added only to a day whose pattern stamps.

@@ -338,6 +338,29 @@ describe('the inbox (KAN-216)', () => {
     }
   })
 
+  it.each([
+    ['de', 'Sandra Meier hat Ihre Arbeitszeit vom 04.01.2027 korrigiert.', 'Sandra Meier hat für den 04.01.2027 Arbeitszeit für Sie nachgetragen.'],
+    ['fr', 'Sandra Meier a corrigé votre temps de travail du 04.01.2027.', 'Sandra Meier a ajouté pour vous du temps de travail pour le 04.01.2027.'],
+    ['it', 'Sandra Meier ha corretto il suo tempo di lavoro del 04.01.2027.', 'Sandra Meier ha aggiunto per lei tempo di lavoro per il 04.01.2027.'],
+    ['en', 'Sandra Meier corrected your working time of 04.01.2027.', 'Sandra Meier added working time for you for 04.01.2027.'],
+  ])('KAN-1876: a corrected and an added working time are worded apart in %s', async (language, corrected, added) => {
+    await i18n.changeLanguage(language)
+    const said = (kind: string) =>
+      notificationBody(
+        i18n.getFixedT(language),
+        notification({
+          eventCode: 'assignment.worktime_corrected',
+          bodyKey: 'notifications.events.worktimeCorrected.body',
+          params: { kind, day: '04.01.2027', actorName: 'Sandra Meier' },
+        }),
+      )
+    const texts = [said('times'), said('added'), said('a_kind_from_a_newer_server')]
+    await i18n.changeLanguage('de')
+    expect(texts[0].startsWith(corrected)).toBe(true)
+    expect(texts[1].startsWith(added)).toBe(true)
+    expect(texts[2]).toBe(texts[0])
+  })
+
   it('KAN-1121: a technician told about an addition job reads «Ergänzung n: <name>», the accepted job its name', async () => {
     const stopped = (id: string, params: Record<string, string | number>) =>
       notification({
