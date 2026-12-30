@@ -17,7 +17,8 @@ function that creates the car (`VehicleMdm(…)`): there every pair is new (KAN-
 What it still cannot see (KAN-1722): a record handed in without an annotation, or loaded through a
 helper of another module that is not annotated, or through a loop over a query's rows; a write through
 a helper the writer calls (the helper is a writer of its own and asked on its own); a refresh that is
-called but not reached (a branch, an early return).
+called but not reached (a branch, an early return); a function that both creates a car and changes
+another, whose note then counts as the refresh of both.
 `tests/vehicle/test_kan1112_list_read_model.py` proves each writer's rows.
 """
 

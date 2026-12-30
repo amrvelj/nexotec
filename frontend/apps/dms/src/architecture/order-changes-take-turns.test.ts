@@ -15,8 +15,12 @@ import ts from 'typescript'
 // Each request is asked on its own (KAN-1722): an `'If-Match'` header stands inside the change handed to
 // `takeTurn` or `write`, or inside a function of the same file that such a change names or calls (`send`,
 // `choose`), however deep. A second request added beside the turn is reported, also in a file that has one.
+// A function a turn names counts as in the turn only while every use of it is in a turn too: one also
+// called directly is a request beside the turn (KAN-1722).
 // Not seen: a request whose header is built in another file, and a function of another file a turn calls
-// (its own file is asked about its own headers).
+// (its own file is asked about its own headers); a header written as a computed key (`['If-Match']`) or only
+// in double quotes (the file is not read); a name shadowed inside a turn counts the outer function as
+// reached. Reported though in a turn: a headers object built outside the turn and used inside it.
 
 const MODULE = join(dirname(fileURLToPath(import.meta.url)), '..', 'modules', 'aftersales')
 
@@ -79,8 +83,21 @@ function headersOutsideTheTurns(source: string): string[] {
     ts.forEachChild(node, mark)
   }
   turns.forEach(mark)
+  // A function a turn reaches that is also used outside every turn sends beside the turn there: its
+  // headers count as outside (KAN-1722).
+  const usedBeside = new Set<Fn>()
+  const uses = (node: ts.Node) => {
+    if (ts.isIdentifier(node) && reached.has(node.text) && !inTurn.has(node)) {
+      const fn = named.get(node.text)!
+      const declares = ts.isVariableDeclaration(node.parent) ? node.parent.name === node : fn.name === node
+      if (!declares && !(fn.pos <= node.pos && node.end <= fn.end)) usedBeside.add(fn)
+    }
+    ts.forEachChild(node, uses)
+  }
+  uses(file)
+  const insideOne = (node: ts.Node) => [...usedBeside].some((fn) => fn.pos <= node.pos && node.end <= fn.end)
   return headers
-    .filter((header) => !inTurn.has(header))
+    .filter((header) => !inTurn.has(header) || insideOne(header))
     .map((header) => `${file.getLineAndCharacterOfPosition(header.getStart()).line + 1}: ${header.getText()}`)
 }
 
@@ -110,6 +127,10 @@ describe('every change of a workshop order takes its turn (KAN-1689)', () => {
         "function put(v) { return api.put(p, b, { 'If-Match': String(v) }) }\nconst choose = (v) => put(v)\nvoid billing\n  .write('times', (version) => choose(version))",
       ),
     ).toEqual([])
+    // A function a turn names, also called beside it.
+    expect(
+      headersOutsideTheTurns("const send = async () => { await api.post(p, b, { 'If-Match': v }) }\nawait turns.takeTurn('a', send)\nconst again = () => send()"),
+    ).toHaveLength(1)
     // A function no turn reaches.
     expect(headersOutsideTheTurns("const send = async () => { await api.post(p, b, { 'If-Match': v }) }\nawait send()")).toHaveLength(1)
   })

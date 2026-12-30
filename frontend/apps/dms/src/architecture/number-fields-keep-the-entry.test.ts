@@ -25,9 +25,15 @@ import ts from 'typescript'
 // (`onChange={onChange}`, `onChange={props.onChange}`), found in every file (KAN-1722). A `.ts` file is read
 // too: an `onChange` of an object there (a hook's field props) is followed the same way.
 //
+// The setter handed to a hook that keeps the entry is followed too (`useOptionalNumberEntry(rank, (v) => …)`,
+// `useMileageCheck(km, (v) => …)`), and a destructured `{ floatValue }` is reported (KAN-1722).
+//
 // Not seen (KAN-1722): a function of another file the handler calls; a wrapper that hands `onChange` on
-// inside a spread (`{...props}`) or changed (`(v) => onChange(v)`); a wrapper that hands over a figure of its
-// own (`DraftChfInput`'s `onFigure`, `useDraftFigure`): what reaches its caller is no entry any more.
+// inside a spread (`{...props}`), renamed (`{ onChange: h }`) or changed (`(v) => onChange(v)`); a wrapper that
+// hands over a figure of its own (`DraftChfInput`'s `onFigure`, `useDraftFigure`): what reaches its caller is
+// no entry any more; an `onChange` in an object of a `.tsx` file spread onto a field (`{...f}`); a shorthand
+// `{ onChange }` in a `.ts` file (the function it names is asked only where a field names it); the text of
+// `onValueChange`'s `values.value` read as a figure.
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -35,10 +41,17 @@ const NUMBER_FIELDS = new Set(['NumberInput', 'ChfInput'])
 // A field of the app that hands over its entry as typed, though no number field forwards it (KAN-1722).
 const ENTRY_FIELDS = new Set(['MileageField'])
 const HANDLERS = new Set(['onChange', 'onValueChange'])
+// A hook that keeps the entry, and the argument its setter stands at: the setter is handed the entry (KAN-1722).
+const ENTRY_HOOKS = new Map([['useOptionalNumberEntry', 1], ['useMileageCheck', 1]])
 const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 'figureOf', 'asFigure', 'Number.parseFloat', 'Number.parseInt'])
 
 // Keyed by file; the list may only shrink.
 const KNOWN: Record<string, string> = {}
+// The rule's own helpers, which keep the entry and read the figure beside it on purpose; the hook scan
+// (KAN-1722) reaches into them. Keyed by file, with why.
+const ENTRY_HELPERS: Record<string, string> = {
+  'shared/useDraftFigure.ts': 'keeps the entry (`setEntry(next)`) and hands its caller the figure, a beginning held back',
+}
 
 function productionSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -102,6 +115,11 @@ function wrongForms(source: string, fields: ReadonlySet<string> = NUMBER_FIELDS,
     if (ts.isFunctionDeclaration(node) && node.name) named.set(node.name.text, node)
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isFn(node.initializer))
       named.set(node.name.text, node.initializer)
+    // KAN-1722: the setter handed to a hook that keeps the entry.
+    if (ts.isCallExpression(node) && ENTRY_HOOKS.has(node.expression.getText())) {
+      const setter = node.arguments[ENTRY_HOOKS.get(node.expression.getText())!]
+      if (setter) handlers.push(setter)
+    }
     // KAN-1722: in a `.ts` file, an object's `onChange` (a hook's field props).
     if (kind === ts.ScriptKind.TS && ts.isPropertyAssignment(node) && node.name.getText() === 'onChange') handlers.push(node.initializer)
     if (kind === ts.ScriptKind.TS && ts.isMethodDeclaration(node) && node.name.getText() === 'onChange' && ts.isObjectLiteralExpression(node.parent))
@@ -155,6 +173,10 @@ function wrongForms(source: string, fields: ReadonlySet<string> = NUMBER_FIELDS,
   const inspect = (fn: Fn | ts.MethodDeclaration, index: number) => {
     const key = `${fn.pos}:${index}`
     const parameter = fn.parameters[index]
+    // `({ floatValue }) => …`: the figure, read while it is typed (KAN-1722).
+    if (parameter && ts.isObjectBindingPattern(parameter.name))
+      for (const element of parameter.name.elements)
+        if ((element.propertyName ?? element.name).getText() === 'floatValue') report(element)
     if (seen.has(key) || !parameter || !ts.isIdentifier(parameter.name) || !fn.body) return
     seen.add(key)
     const value = parameter.name.text
@@ -200,7 +222,7 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
   const fields = entryFields(files.filter(({ path }) => path.endsWith('.tsx')).map(({ text }) => text))
   const offences = files
     .map(({ path, text }) => [relative(APP_ROOT, path), wrongForms(text, fields, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)] as const)
-    .filter(([, found]) => found.length > 0)
+    .filter(([file, found]) => found.length > 0 && !(file in ENTRY_HELPERS))
 
   it('reads the .ts files and knows the wrappers (KAN-1722)', () => {
     expect(files.filter(({ path }) => path.endsWith('.ts')).length).toBeGreaterThan(100)
@@ -262,5 +284,10 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
     // onValueChange hands over the figure already read.
     expect(wrongForms('export const X = () => <NumberInput label="x" onValueChange={(values) => set(values.floatValue)} />')).toHaveLength(1)
     expect(wrongForms('export const X = () => <NumberInput label="x" onValueChange={(values) => set(values.value)} />')).toEqual([])
+    expect(wrongForms('export const X = () => <NumberInput label="x" onValueChange={({ floatValue }) => set(floatValue)} />')).toHaveLength(1)
+    // The setter handed to a hook that keeps the entry.
+    expect(wrongForms('export function X() { const rankInput = useOptionalNumberEntry(rank, (v) => setRank(Number(v)), { whole: true }) }')).toHaveLength(1)
+    expect(wrongForms('export function X() { const check = useMileageCheck(km, (v) => setKm(Number(v)), last) }')).toHaveLength(1)
+    expect(wrongForms('export function X() { const rankInput = useOptionalNumberEntry(rank, setRank, { whole: true }) }')).toEqual([])
   })
 })
