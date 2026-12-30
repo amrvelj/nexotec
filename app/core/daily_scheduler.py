@@ -31,6 +31,13 @@ days stays visible once a day; the first success ends the episode with an
 INFO "daily job recovered". The episode lives in this process's memory,
 not the database: a worker restart starts a fresh episode (one more
 alarm, an immediate retry), which errs on the side of being told.
+
+KAN-1906 (ADR-533) — «today» is the Swiss day (the session time zone,
+`relative_dates.day_in_session_zone`), the calendar a dealer reads and the
+one the jobs that count a day evaluate (the integration expiry notices,
+KAN-1795). A job therefore runs once per Swiss day, in the first cycle
+after Swiss midnight; with the UTC day a run late in the UTC day evaluated
+the next Swiss day and the Swiss day before was never evaluated.
 """
 
 import datetime as dt
@@ -44,6 +51,7 @@ from sqlalchemy.orm import Session
 from app.core.base import utcnow
 from app.core.correlation import correlation_scope
 from app.core.daily_scheduler_model import DailyJobRun
+from app.core.relative_dates import day_in_session_zone
 
 logger = logging.getLogger("app.core.daily_scheduler")
 
@@ -145,7 +153,8 @@ def _has_run_today(db: Session, *, job_name: str, today: dt.date) -> bool:
 
 
 def run_due_daily_jobs(db: Session, *, today: dt.date | None = None, now: dt.datetime | None = None) -> list[str]:
-    """Runs every registered job not yet marked done today, in
+    """Runs every registered job not yet marked done today (the Swiss day,
+    KAN-1906), in
     registration order. Returns the names of jobs that ran (successfully)
     this call. A job that raises is logged and skipped — never marked
     done, so it is retried later the same day, once its backoff has passed
@@ -155,7 +164,8 @@ def run_due_daily_jobs(db: Session, *, today: dt.date | None = None, now: dt.dat
 
     clock_given = now is not None
     now = now or utcnow()
-    today = today or now.date()
+    # KAN-1906: the Swiss day, never the UTC clock's (module docstring).
+    today = today or day_in_session_zone(now)
     ran: list[str] = []
     for job_name, job in _REGISTRY.items():
         if not clock_given:
