@@ -17,7 +17,7 @@ from app.core.schemas import CamelModel
 from app.core.validators import E164Phone
 from app.platform.organisation.models.dealership import LocationType
 from app.platform.organisation.models.holiday_calendar import HolidayCondition, HolidayRule
-from app.platform.organisation.models.location_schedule import LocationDepartment
+from app.platform.organisation.models.location_schedule import ClosureDayPart, ClosureKind, LocationDepartment
 from app.platform.reference.schemas.patch import refuse_null_on_not_null_fields
 
 # "ZH-NORD": capitals, digits and hyphens, starting with a letter or digit.
@@ -259,12 +259,16 @@ class OpeningHoursRead(CamelModel):
 
 
 class ClosureCreate(CamelModel):
-    """A closure of the whole site (Betriebsferien, a one-off closed day),
-    both days inclusive."""
+    """A closure of the whole site (Betriebsferien, or an extra free day), both
+    days inclusive. Betriebsferien are whole days and never yearly; half a day
+    or one that returns every year is a single free day."""
 
     starts_on: dt.date
     ends_on: dt.date
     reason: str = Field(min_length=1, max_length=200)
+    kind: ClosureKind = ClosureKind.COMPANY_HOLIDAYS
+    day_part: ClosureDayPart = ClosureDayPart.WHOLE
+    every_year: bool = False
 
     @model_validator(mode="after")
     def _in_order(self) -> "ClosureCreate":
@@ -277,6 +281,9 @@ class ClosureUpdate(CamelModel):
     starts_on: dt.date | None = None
     ends_on: dt.date | None = None
     reason: str | None = Field(default=None, min_length=1, max_length=200)
+    kind: ClosureKind | None = None
+    day_part: ClosureDayPart | None = None
+    every_year: bool | None = None
 
     @model_validator(mode="after")
     def _not_null_fields_are_not_cleared(self) -> "ClosureUpdate":
@@ -290,6 +297,9 @@ class ClosureRead(CamelModel):
     starts_on: dt.date
     ends_on: dt.date
     reason: str
+    kind: ClosureKind
+    day_part: ClosureDayPart
+    every_year: bool
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

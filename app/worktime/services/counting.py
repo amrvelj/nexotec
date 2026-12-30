@@ -31,6 +31,7 @@ from app.platform.public import (
 )
 from app.worktime.services.breaks import unpaid_breaks_at
 from app.worktime.services.person_hours import PersonHours, intervals_of, person_hours
+from app.worktime.services.targets import free_halves_of
 from app.worktime.services.weeks import UnpaidBreak, day_minutes
 
 # How much platform is asked for at once; it answers at most 1100 days.
@@ -101,6 +102,40 @@ def counted_days(
     ]
 
 
+def counted_for_people(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    hours: Mapping[uuid.UUID, PersonHours],
+    primary_location_of: Mapping[uuid.UUID, uuid.UUID | None],
+    location_id: uuid.UUID,
+    period: Period,
+) -> dict[uuid.UUID, Counted]:
+    """What one period, no series, takes of each person in `hours`, by the rules of `counted_days`; the
+    number of queries does not grow with the people. `location_id`: whose holidays hold for a person
+    without a primary location."""
+
+    primaries = {user_id: primary_location_of.get(user_id) for user_id in hours}
+    free = {
+        place: _free_days(
+            db,
+            dealership_id=dealership_id,
+            location_id=place,
+            first_day=period.first_day,
+            last_day=period.last_day,
+        )
+        for place in {primary or location_id for primary in primaries.values()}
+    }
+    breaks = {
+        primary: unpaid_breaks_at(db, dealership_id=dealership_id, location_id=primary)
+        for primary in set(primaries.values())
+    }
+    return {
+        user_id: _count(period, hours[user_id], breaks[primary], free[primary or location_id], None, ())
+        for user_id, primary in primaries.items()
+    }
+
+
 def _free_days(
     db: Session,
     *,
@@ -148,7 +183,7 @@ def _count(
 
         free_halves: set[DayPart] = set()
         for entry in free.get(day, ()):
-            taken = {DayPart.MORNING, DayPart.AFTERNOON} if entry.part is DayPart.WHOLE else {entry.part}
+            taken = free_halves_of(entry)
             asked = {period.part} if period.part in (DayPart.MORNING, DayPart.AFTERNOON) else taken
             if (taken & asked) - free_halves:
                 skipped.append(Skipped(day, SkipReason(entry.kind.value), entry.part, entry.name, entry.names))

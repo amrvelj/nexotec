@@ -5,6 +5,8 @@ a finding is reported, never repaired.
 - a person names a user that exists. A deactivated one is no finding: the patterns are kept;
 - an absence names a user that exists, and so do who entered, asked, decided or acted on it;
 - a break for one location names a location that exists;
+- the closure an absence was entered from (`source_closure_id`) is not looked for: a closure may be deleted
+  and the holidays taken stand;
 - the actor columns of every table that has them (KAN-243).
 """
 

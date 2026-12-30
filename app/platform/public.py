@@ -114,6 +114,7 @@ from app.platform.identity.services.user_reads import (
 from app.platform.organisation.models.number_range import NumberRangeDocumentType
 from app.platform.organisation.schemas.dealership import DealerGroupRead
 from app.platform.organisation.services.ageing_alerts import get_ageing_alert_thresholds
+from app.platform.organisation.services.closure_days import CompanyHolidays, get_company_holidays
 from app.platform.organisation.services.contact_group import ContactGroupCodes, contact_group_codes
 from app.platform.organisation.services.dealer_dealerships import is_platform_dealership
 from app.platform.organisation.services.dealership import (
@@ -354,6 +355,7 @@ __all__ = [
     "ChannelOpeningHours",
     "ClosedPart",
     "ClosedReason",
+    "CompanyHolidays",
     "ConnectedAccountProvider",
     "ConnectedAccountStatus",
     "ContactGroupCodes",
@@ -447,6 +449,7 @@ __all__ = [
     "get_active_reference_value_codes",
     "get_active_user_acting_in",
     "get_ageing_alert_thresholds",
+    "get_company_holidays",
     "get_dealer_group_or_404",
     "get_dealership_cash_rounding",
     "get_dealership_default_correspondence_language",

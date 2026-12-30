@@ -3,6 +3,9 @@ week less the person's unpaid breaks, and the share of the Betrieb's full week.
 
 The full week is the template marked «Vollzeit», measured with the same person's breaks, so the
 same hours are always 100 %. Pure but for `person_measure`.
+
+`target_minutes_on` is the target of one day of the calendar, less what is free of it (FR-Z-27;
+KAN-1882).
 """
 
 import uuid
@@ -12,7 +15,8 @@ from fractions import Fraction
 
 from sqlalchemy.orm import Session
 
-from app.platform.public import get_primary_location_id
+from app.core.person_day import DayPart
+from app.platform.public import NonWorkingDay, NonWorkingKind, get_primary_location_id
 from app.worktime.services.breaks import unpaid_breaks_at
 from app.worktime.services.templates import full_week_template
 from app.worktime.services.weeks import DayHours, UnpaidBreak, day_minutes, shown_minutes, week_minutes
@@ -65,3 +69,28 @@ def target_of(days: Sequence[DayHours], *, two_weeks: bool, measure: Measure) ->
         percent=int(week / measure.full_week * 100 + Fraction(1, 2)) if measure.full_week else None,
         breaks_taken_off=list(dict.fromkeys(taking)),
     )
+
+
+def free_halves_of(entry: NonWorkingDay) -> frozenset[DayPart]:
+    """Which halves of the day nobody has to work. Betriebsferien free nobody: each person's absence
+    does, and who works through them keeps the day's target."""
+
+    if entry.kind is NonWorkingKind.COMPANY_HOLIDAYS:
+        return frozenset()
+    if entry.part is DayPart.WHOLE:
+        return frozenset({DayPart.MORNING, DayPart.AFTERNOON})
+    return frozenset({entry.part})
+
+
+def target_minutes_on(
+    day_hours: DayHours | None, breaks: Sequence[UnpaidBreak], non_working: Sequence[NonWorkingDay]
+) -> int:
+    """The minutes a person owes on one day. `day_hours`: the pattern's hours of that day, None when it
+    has none; `non_working`: the day's entries at the person's location. A public holiday and a free day
+    take the target away, a half one exactly half of it, whatever the hours before and after midday are;
+    half a minute goes down."""
+
+    if day_hours is None:
+        return 0
+    free = frozenset[DayPart]().union(*(free_halves_of(entry) for entry in non_working))
+    return day_minutes(day_hours, breaks) * (2 - len(free)) // 2

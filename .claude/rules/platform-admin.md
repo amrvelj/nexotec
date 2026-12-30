@@ -136,8 +136,8 @@ The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screen
   sales, service and parts). **Holiday calendars are platform reference data**: SECO's «Feiertage
   Schweiz» (cantonal holidays equal to Sundays, Art. 20a ArG, plus 1 August), one calendar per
   canton plus one per sub-cantonal region SECO lists; Aargau and Fribourg have region calendars
-  only, so a new location there starts with none and the dealer picks the region; a holiday is a
-  rule computed per year (`organisation/services/holidays.py`).
+  only, so a new location there starts with none and the dealer picks; a holiday is a
+  rule computed per year (`services/holidays.py`). Own closed days: `worktime.md`.
 - **A published change is a fact** (KAN-226, ADR-189, FR-A-35): a location write changing a published
   field states `platform.location.updated`, an hours/closure/calendar change
   `platform.location.schedule_changed`, in the write's transaction (`organisation/services/location_facts.py`);

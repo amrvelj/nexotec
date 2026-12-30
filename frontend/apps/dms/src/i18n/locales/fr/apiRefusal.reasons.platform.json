@@ -12,6 +12,7 @@
   "ui_translation_placeholders_changed": "Le texte doit conserver les espaces réservés du texte livré.",
   "bank_account_used_by_location": "Un site utilise ce compte comme compte bancaire dérogatoire. Retirez d'abord la dérogation sur le site.",
   "closure_period_inverted": "La fin de la fermeture précède son début.",
+  "closure_shape_invalid": "Les vacances d'entreprise sont des journées entières et ne se répètent pas chaque année. Un jour libre d'une demi-journée ou annuel est un seul jour.",
   "last_active_location": "Une entreprise a toujours au moins un site actif. Activez ou créez d'abord un autre site.",
   "location_address_incomplete": "Une adresse requiert la rue, le numéro, le NPA et la localité.",
   "location_canton_not_swiss": "Le canton ne s'applique qu'à une adresse suisse.",

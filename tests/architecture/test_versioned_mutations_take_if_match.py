@@ -111,6 +111,13 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/worktime/absence-categories": _NEW_ROW,
     # KAN-1873: a person's new absence; every later act on it takes If-Match.
     "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/absences": _NEW_ROW,
+    # KAN-1882: the holidays of a closure, many people's absences at once.
+    "/v1/dealerships/{dealership_id}/worktime/closures/{closure_id}/holidays": "a new absence per person named; one "
+    "entered from the closure before is moved to the closure's days, judged again under the Betrieb's lock and its "
+    "version bumped: a set to a target, no single version to match",
+    "/v1/dealerships/{dealership_id}/worktime/closures/{closure_id}/holidays/withdrawal": "cancels whatever absences "
+    "entered from the closure still stand, under the Betrieb's lock, each version bumped; one with a change asked "
+    "stays, so there is no single version to match",
     "/v1/dealerships/{dealership_id}/worktime/templates": "a new template row; with isFullTime the previous full week "
     "loses the mark under the Betrieb's settings lock: a row the caller did not name, audited as its own update and "
     "with a new version, so no If-Match applies to it (as the default bank account, KAN-203)",

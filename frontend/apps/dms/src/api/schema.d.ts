@@ -4406,6 +4406,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/closures/{closure_id}/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Closure Holidays
+         * @description Who has how many holiday days during these Betriebsferien, and for whom they are entered.
+         */
+        get: operations["read_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_get"];
+        put?: never;
+        /**
+         * Enter Closure Holidays
+         * @description Enters the holidays of the people named, approved, or moves them to the closure's days of now. May be
+         *     repeated. Who cannot be entered (`already_away`, `change_asked`) is left as they are; the answer shows
+         *     it.
+         */
+        post: operations["enter_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/closures/{closure_id}/holidays/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Closure Holidays
+         * @description Cancels the holidays entered from this closure, before it is deleted or after.
+         */
+        post: operations["withdraw_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_withdrawal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/people-i-lead": {
         parameters: {
             query?: never;
@@ -11872,15 +11918,25 @@ export interface components {
         };
         /**
          * ClosureCreate
-         * @description A closure of the whole site (Betriebsferien, a one-off closed day),
-         *     both days inclusive.
+         * @description A closure of the whole site (Betriebsferien, or an extra free day), both
+         *     days inclusive. Betriebsferien are whole days and never yearly; half a day
+         *     or one that returns every year is a single free day.
          */
         ClosureCreate: {
+            /** @default whole */
+            dayPart?: components["schemas"]["ClosureDayPart"];
             /**
              * Endson
              * Format: date
              */
             endsOn: string;
+            /**
+             * Everyyear
+             * @default false
+             */
+            everyYear?: boolean;
+            /** @default company_holidays */
+            kind?: components["schemas"]["ClosureKind"];
             /** Reason */
             reason: string;
             /**
@@ -11889,6 +11945,21 @@ export interface components {
              */
             startsOn: string;
         };
+        /**
+         * ClosureDayPart
+         * @enum {string}
+         */
+        ClosureDayPart: "whole" | "morning" | "afternoon";
+        /**
+         * ClosureHolidayState
+         * @enum {string}
+         */
+        ClosureHolidayState: "not_entered" | "entered" | "differs" | "already_away" | "change_asked" | "no_pattern";
+        /**
+         * ClosureKind
+         * @enum {string}
+         */
+        ClosureKind: "extra_free_day" | "company_holidays";
         /** ClosureList */
         ClosureList: {
             /** Items */
@@ -11903,16 +11974,20 @@ export interface components {
             createdAt: string;
             /** Createdby */
             createdBy: string | null;
+            dayPart: components["schemas"]["ClosureDayPart"];
             /**
              * Endson
              * Format: date
              */
             endsOn: string;
+            /** Everyyear */
+            everyYear: boolean;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            kind: components["schemas"]["ClosureKind"];
             /**
              * Locationid
              * Format: uuid
@@ -11937,8 +12012,12 @@ export interface components {
         };
         /** ClosureUpdate */
         ClosureUpdate: {
+            dayPart?: components["schemas"]["ClosureDayPart"] | null;
             /** Endson */
             endsOn?: string | null;
+            /** Everyyear */
+            everyYear?: boolean | null;
+            kind?: components["schemas"]["ClosureKind"] | null;
             /** Reason */
             reason?: string | null;
             /** Startson */
@@ -27570,6 +27649,76 @@ export interface components {
             /** Weekdays */
             weekdays: number[];
         };
+        /** WorktimeClosureHolidays */
+        WorktimeClosureHolidays: {
+            /** Categories */
+            categories: components["schemas"]["WorktimeAbsenceChoice"][];
+            /** Categoryid */
+            categoryId: string | null;
+            /**
+             * Closureid
+             * Format: uuid
+             */
+            closureId: string;
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+            /** Locationlabel */
+            locationLabel: string;
+            /** Name */
+            name: string;
+            /** People */
+            people: components["schemas"]["WorktimeClosurePerson"][];
+        };
+        /** WorktimeClosureHolidaysWithdrawn */
+        WorktimeClosureHolidaysWithdrawn: {
+            /** Left */
+            left: components["schemas"]["WorktimeClosurePersonLeft"][];
+            /** Withdrawn */
+            withdrawn: number;
+        };
+        /** WorktimeClosureHolidaysWrite */
+        WorktimeClosureHolidaysWrite: {
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Userids */
+            userIds: string[];
+        };
+        /** WorktimeClosurePerson */
+        WorktimeClosurePerson: {
+            /** Absenceid */
+            absenceId: string | null;
+            /** Days */
+            days: string | null;
+            state: components["schemas"]["ClosureHolidayState"];
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
+        /** WorktimeClosurePersonLeft */
+        WorktimeClosurePersonLeft: {
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
         /**
          * WorktimeDay
          * @description One working weekday (ISO: 1 = Monday … 7 = Sunday) of week 1, or of week 2 of a two-week
@@ -39369,6 +39518,122 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                closure_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeClosureHolidays"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                closure_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeClosureHolidaysWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeClosureHolidays"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_withdrawal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                closure_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeClosureHolidaysWithdrawn"];
+                };
             };
             /** @description Validation Error */
             422: {

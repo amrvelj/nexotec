@@ -409,6 +409,7 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-204 — Locations and the holiday calendars.
       'bank_account_used_by_location',
       'closure_period_inverted',
+      'closure_shape_invalid',
       'last_active_location',
       'location_address_incomplete',
       'location_canton_not_swiss',

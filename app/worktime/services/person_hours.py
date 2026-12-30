@@ -4,7 +4,7 @@ that day and, in a two-week rhythm, the week the day lies in."""
 import datetime as dt
 import uuid
 from bisect import bisect_right
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,8 +51,23 @@ def intervals_of(hours: DayHours | None) -> list[Interval]:
     return found
 
 
+def people_hours(
+    db: Session, *, dealership_id: uuid.UUID, user_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, PersonHours]:
+    """One entry per user asked for; three queries, however many they are."""
+
+    user_of = {
+        person_id: user_id
+        for person_id, user_id in db.execute(
+            select(WorktimePerson.id, WorktimePerson.user_id).where(
+                WorktimePerson.tenant_id == dealership_id, WorktimePerson.user_id.in_(user_ids)
+            )
+        )
+    }
+    stored = stored_patterns(db, list(user_of)) if user_of else {}
+    patterns = {user_of[person_id]: rows for person_id, rows in stored.items()}
+    return {user_id: PersonHours(patterns.get(user_id, [])) for user_id in user_ids}
+
+
 def person_hours(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> PersonHours:
-    person_id = db.scalar(
-        select(WorktimePerson.id).where(WorktimePerson.tenant_id == dealership_id, WorktimePerson.user_id == user_id)
-    )
-    return PersonHours(stored_patterns(db, [person_id])[person_id] if person_id is not None else [])
+    return people_hours(db, dealership_id=dealership_id, user_ids=[user_id])[user_id]
