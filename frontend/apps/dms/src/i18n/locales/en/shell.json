@@ -157,6 +157,14 @@
       "serviceOrder": "Workshop order"
     }
   },
+  "stamp": {
+    "come": "Clock in",
+    "goSince": "Clock out · in since {{time}}",
+    "goShort": "Clock out {{time}}",
+    "came": "Clocked in at {{time}}.",
+    "went": "Clocked out at {{time}}.",
+    "failed": "Your stamp was not saved. Please try again."
+  },
   "commissioning": {
     "banner": "You are working in the business {{name}}",
     "end": "End",

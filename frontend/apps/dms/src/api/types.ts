@@ -702,6 +702,10 @@ export type WorktimeClosureHolidaysWrite = Schemas['WorktimeClosureHolidaysWrite
 export type WorktimeClosurePerson = Schemas['WorktimeClosurePerson']
 export type WorktimeLedPeople = Schemas['WorktimeLedPeople']
 export type WorktimeLedPerson = Schemas['WorktimeLedPerson']
+// KAN-1876 — «Kommen» and «Gehen»
+export type WorktimeStampState = Schemas['WorktimeStampState']
+export type WorktimeStampWrite = Schemas['WorktimeStampWrite']
+export type WorktimeStamped = Schemas['WorktimeStamped']
 // KAN-809 — the planner page (PL1, PL2, PL4)
 export type PersonDayRead = Schemas['PersonDayRead']
 export type PlannerDayRead = Schemas['PlannerDayRead']

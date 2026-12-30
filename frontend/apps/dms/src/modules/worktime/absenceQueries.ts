@@ -9,7 +9,7 @@ import type {
 } from '../../api/types'
 import { api } from '../../api/client'
 
-const worktimePath = (dealershipId: string) => `/dealerships/${dealershipId}/worktime`
+export const worktimePath = (dealershipId: string) => `/dealerships/${dealershipId}/worktime`
 /** The prefix of Verwaltung › Arbeitszeit too: a pattern, a break or a category changed there changes
  * what is read here, and an absence whether a category is in use. */
 export const worktimeKey = (dealershipId: string) => ['working-time', dealershipId]

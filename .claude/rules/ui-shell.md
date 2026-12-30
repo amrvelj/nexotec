@@ -39,7 +39,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. With a customer's Betrieb open there is no root (`platform-commissioning.md`). Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
-  and nothing else (ADR-380 (1), ADR-393, KAN-1259).
+  and, left of it, «Kommen» / «Gehen» for whoever stamps (PRD Time & Absence, KAN-1876; `worktime-presence.md`); nothing else (ADR-380 (1), ADR-393).
 - What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
@@ -64,7 +64,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
-  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search and «+ Neu».
+  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search, stamp and «+ Neu».
 - **Global shortcuts** (KAN-946; UI/UX Spec § Keyboard): the kit's `shell/shortcuts.ts` answers `[` (sidebar), `/` (the
   screen's search), `N` (the screen's «Neu …»), `E` (the focused row's row-menu action marked `shortcut: "edit"`, else
   the record header's overflow's) and `?` (`ShortcutSheet`, texts `shell.shortcuts.*`); none while typing or with a

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import { Topbar } from "./Topbar";
@@ -110,10 +110,12 @@ describe("Topbar breadcrumb — the dashboard is the root, screens are links (KA
 // trail fits. Measured in a real browser by the layout lane
 // (`apps/dms/e2e-layout/topbarBreadcrumb.layout.ts`); here the tracks are pinned.
 describe("Topbar — the breadcrumb may take the space right of the search (KAN-946)", () => {
-  it("sizes the left track from half the free space up to the trail's own width; the right one gives way, never below its actions, and in a narrow window the search (KAN-910)", () => {
+  it("sizes the left track from half the free space up to the trail's own width; the right one gives way, never below its actions, and in a narrow window the search (KAN-910), by what the actions measure (KAN-1876)", () => {
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 210 } as DOMRect);
     const { container } = render(<Topbar breadcrumb={["Données de base", "Contacts", "Nouveau contact"]} />);
     const columns = (container.querySelector("header") as HTMLElement).style.gridTemplateColumns;
-    expect(columns).toMatch(/^minmax\(calc\(.*\), auto\) min\(560px, 100% - 270px\) minmax\(max-content, 1fr\)$/);
+    measured.mockRestore();
+    expect(columns).toMatch(/^minmax\(min\(.*- 210px\), auto\) min\(560px, 100% - .*- 380px\) minmax\(max-content, 1fr\)$/);
   });
 });
 

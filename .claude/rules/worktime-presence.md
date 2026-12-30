@@ -16,6 +16,8 @@ paths:
   - "tests/worktime_presence_support.py"
   - "alembic/versions/worktime/*presence*"
   - "tests/worktime/test_kan1876*"
+  - "frontend/apps/dms/src/modules/worktime/myStamp.ts"
+  - "frontend/apps/dms/src/modules/worktime/components/Stamp*"
 ---
 <!-- Maintainer note. «PRD - Time & Absence» https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding),
 ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
@@ -56,3 +58,8 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   `day_math._stamped` alone, with the breaks as they stand now. KAN-1878 adds there the break not taken and the dated break.
 - **The routes** (`my-stamp`, `people/{id}/days`, `people/{id}/presences`, `presences/{id}/corrections`) open to the person,
   the superior and a manager; anybody else, staff and a support session get 404. Every write by hand answers the whole day.
+- **The button (`StampControl`; the desktop's top bar, left of «+ Neu»):** drawn from `my-stamp`, asked live on focus and after a stamp,
+  as a background request and by no timer; never for staff or without `own_time`. An open presence of an earlier day is
+  no «Gehen». A button that has just turned takes no press for two seconds, so no double tap stamps the other way. A stamp carries no
+  Idempotency-Key: a second «Kommen» finds the first, a «Gehen» names its presence. The bar measures its actions
+  (`Topbar`) and the search gives way; no width of a word is written down.

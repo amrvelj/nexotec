@@ -157,6 +157,14 @@
       "serviceOrder": "Werkstattauftrag"
     }
   },
+  "stamp": {
+    "come": "Kommen",
+    "goSince": "Gehen · da seit {{time}}",
+    "goShort": "Gehen {{time}}",
+    "came": "Kommen um {{time}} gestempelt.",
+    "went": "Gehen um {{time}} gestempelt.",
+    "failed": "Ihr Stempel wurde nicht gespeichert. Bitte versuchen Sie es erneut."
+  },
   "commissioning": {
     "banner": "Sie arbeiten im Betrieb {{name}}",
     "end": "Beenden",

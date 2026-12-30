@@ -158,6 +158,14 @@
       "serviceOrder": "Ordine d'officina"
     }
   },
+  "stamp": {
+    "come": "Entrata",
+    "goSince": "Uscita · presente dalle {{time}}",
+    "goShort": "Uscita {{time}}",
+    "came": "Entrata timbrata alle {{time}}.",
+    "went": "Uscita timbrata alle {{time}}.",
+    "failed": "La sua timbratura non è stata salvata. Riprovi."
+  },
   "commissioning": {
     "banner": "Sta lavorando nell'azienda {{name}}",
     "end": "Termina",

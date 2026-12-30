@@ -20,17 +20,26 @@ async function openIn(page: Page, language: string, path: string) {
   await expect(page.locator('[data-breadcrumb-segment]')).toHaveCount(4)
 }
 
-/** What the bar shows: the button beside the search, and each segment after the root icon. */
+/** What the bar shows: the first button beside the search, and each segment after the root icon. */
 const topbar = (page: Page) =>
   page.locator('header').first().evaluate((bar) => {
     const box = (el: Element) => el.getBoundingClientRect()
     const cut = (el: Element) => el.scrollWidth > el.clientWidth + 1
-    const button = bar.querySelector('[data-topbar-actions] button')!
+    const label = (el: Element) => el.querySelector('.mantine-Button-label')!
+    // «+ Neu» is the one that opens a menu, «Kommen» / «Gehen» stands left of it for who stamps.
+    const button = bar.querySelector('[data-topbar-actions] button[aria-haspopup="menu"]')!
+    const stamp = bar.querySelector('[data-stamp] button')
+    const first = stamp ?? button
     const search = box(bar.children[1])
     return {
-      wordCut: cut(button.querySelector('.mantine-Button-label')!),
+      wordCut: cut(label(button)) || (stamp !== null && cut(label(stamp))),
+      stamp: stamp && {
+        text: label(stamp).textContent,
+        toNew: box(button).left - box(stamp).right,
+        height: box(stamp).height,
+      },
       gap: parseFloat(getComputedStyle(bar).columnGap),
-      searchToButton: box(button).left - search.right,
+      searchToButton: box(first).left - search.right,
       buttonToEnd: box(bar).right - parseFloat(getComputedStyle(bar).paddingRight) - box(button).right,
       searchWidth: search.width,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -87,3 +96,60 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
     }
   })
 }
+
+// KAN-1876: «Kommen» or «Gehen» stands left of «+ Neu» for who stamps. Both keep their words at every width; the search,
+// then the breadcrumb, gives way.
+const STAMPING = ['contacts', 'service_orders', 'own_time']
+const PRESENT = () => ({ stamps: true, open: { id: 'presence-1', startedAt: new Date().toISOString() } })
+const WORDS = {
+  de: { come: 'Kommen', short: /^Gehen \d\d:\d\d$/, whole: /^Gehen · da seit \d\d:\d\d$/ },
+  fr: { come: 'Arrivée', short: /^Départ \d\d:\d\d$/, whole: /^Départ · présent depuis \d\d:\d\d$/ },
+  it: { come: 'Entrata', short: /^Uscita \d\d:\d\d$/, whole: /^Uscita · presente dalle \d\d:\d\d$/ },
+  en: { come: 'Clock in', short: /^Clock out \d\d:\d\d$/, whole: /^Clock out · in since \d\d:\d\d$/ },
+} as const
+
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  for (const present of [true, false]) {
+    test(`${present ? '«Gehen»' : '«Kommen»'} beside «+ Neu» is whole at every width in ${language}`, async ({ page }) => {
+      await serveStaffSession(page, { writableCapabilities: STAMPING, stamp: present ? PRESENT() : { stamps: true } })
+      await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+      await page.route(`**/v1/service-orders/${ORDER_ID}`, (route) => route.fulfill({ json: order({ orderNumber: 'SA-2026-00008' }) }))
+      await page.route(`**/v1/service-orders/${ORDER_ID}/billing`, (route) => route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'x' } } }))
+      await openIn(page, language, `/aftersales/orders/${ORDER_ID}/closing`)
+      await expect(page.locator('[data-stamp] button')).toBeVisible()
+      for (const width of [640, 700, 768, 820, 880, 912, 960, 1024, 1280, 1366, 1439, 1440]) {
+        await page.setViewportSize({ width, height: 768 })
+        await page.waitForTimeout(400) // the sidebar folds in a transition
+        const bar = await topbar(page)
+        const words = WORDS[language]
+        if (present) expect(bar.stamp?.text, `${width} px: the words`).toMatch(width >= 1440 ? words.whole : words.short)
+        else expect(bar.stamp?.text, `${width} px: the word`).toBe(words.come)
+        expect(bar.sideways, `${width} px: px the page scrolls sideways`).toBe(0)
+        expect(bar.wordCut, `${width} px: the buttons' words`).toBe(false)
+        expect(bar.stamp?.height, `${width} px: one line high`).toBeLessThanOrEqual(40)
+        expect(bar.stamp?.toNew, `${width} px: the gap between the two`).toBeGreaterThanOrEqual(8)
+        expect(Math.abs(bar.buttonToEnd), `${width} px: «+ Neu» ends with the bar`).toBeLessThanOrEqual(1)
+        expect(bar.searchToButton, `${width} px: the search ends before the first button`).toBeGreaterThanOrEqual(bar.gap - 1)
+        expect(bar.trailToSearch, `${width} px: the breadcrumb ends before the search`).toBeGreaterThanOrEqual(bar.gap - 1)
+        if (width >= 1024) expect(bar.searchWidth, `${width} px: the search`).toBeGreaterThanOrEqual(width >= 1280 ? 500 : 440)
+        if (width >= 1280) expect(bar.segments[2].cut, `${width} px: the last segment`).toBe(false)
+      }
+    })
+  }
+}
+
+// The words are measured, never assumed: a text published on the platform may be longer than any of ours.
+test('a longer word for «Kommen» moves the search, never the edge of the window', async ({ page }) => {
+  await serveStaffSession(page, { writableCapabilities: STAMPING, stamp: { stamps: true } })
+  await page.route('**/v1/i18n/de', (route) =>
+    route.fulfill({ json: { language: 'de', version: 1, values: { 'shell.stamp.come': 'Kommen und mit der Arbeit beginnen' } } }),
+  )
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto('/')
+  await expect(page.locator('[data-stamp] button')).toHaveText('Kommen und mit der Arbeit beginnen')
+  const bar = await topbar(page)
+  expect(bar.sideways).toBe(0)
+  expect(bar.wordCut).toBe(false)
+  expect(Math.abs(bar.buttonToEnd)).toBeLessThanOrEqual(1)
+  expect(bar.searchToButton).toBeGreaterThanOrEqual(bar.gap - 1)
+})

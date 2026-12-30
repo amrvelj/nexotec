@@ -158,6 +158,14 @@
       "serviceOrder": "Ordre d'atelier"
     }
   },
+  "stamp": {
+    "come": "Arrivée",
+    "goSince": "Départ · présent depuis {{time}}",
+    "goShort": "Départ {{time}}",
+    "came": "Arrivée timbrée à {{time}}.",
+    "went": "Départ timbré à {{time}}.",
+    "failed": "Votre timbrage n'a pas été enregistré. Veuillez réessayer."
+  },
   "commissioning": {
     "banner": "Vous travaillez dans l'entreprise {{name}}",
     "end": "Terminer",
