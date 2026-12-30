@@ -387,7 +387,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       )}
 
       {/* KAN-1695: the drafts begun lately, while nothing is entered in this new offer. */}
-      {canWriteOffers && <RecentDraftsCard offerId={id} untouched={isUntouchedOffer(offer) && !readOnly && !editPending && !tradeInUnsaved} />}
+      <RecentDraftsCard offerId={id} untouched={isUntouchedOffer(offer) && !readOnly && !editPending && !tradeInUnsaved} />
 
       {/* KAN-426: disabled fieldsets (`LockedWhile`) make every input and
           button of the containers below read-only while a live contract exists; the

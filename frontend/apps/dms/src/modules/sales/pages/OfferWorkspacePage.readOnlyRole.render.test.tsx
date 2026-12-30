@@ -69,7 +69,6 @@ function renderDraft(writable: string[]) {
     { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1', firstName: 'Ursula', lastName: 'Vogt' }) },
     { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'u-7', label: 'Sara Seller' }] }) },
     { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: true }) },
-    { match: /^\/sales\/offers\/drafts/, handler: () => ({ items: [] }) },
   ])
   renderWithProviders(
     <Routes>
