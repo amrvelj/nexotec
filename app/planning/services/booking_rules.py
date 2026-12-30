@@ -22,6 +22,9 @@ Warned and bookable (Anto, 2026-11-25):
   hours (both intervals, a lunch break between them), by the working pattern
   in force on that day. A day with no pattern in force gives no warning; a day
   the pattern in force does not work is outside.
+- `person_absent`, per person: an approved absence takes part of the time
+  (ADR-522 (5)), beside `outside_working_hours` where that holds too. A
+  requested one warns of nothing.
 - `before_drop_off`: work of reference R starting before R's drop-off slot
   ends; `after_pick_up`: work of R ending after R's pick-up slot starts.
 - `resource_blocked`: a resource held by an active block at an overlapping
@@ -51,6 +54,7 @@ from sqlalchemy.orm import Session
 from app.core.relative_dates import session_zone
 from app.planning.models.booking import Booking, BookingKind, BookingResource, BookingStatus, WarningCode
 from app.planning.models.resource import Resource, ResourceKind
+from app.planning.services.person_absences import AbsenceCopy, absences_of, absent_during
 from app.planning.services.person_hours import HoursPattern, intervals_on, patterns_of
 
 CAR_AT_ANOTHER_WORKPLACE = "planning_car_at_another_workplace"
@@ -236,23 +240,57 @@ def outside_working_hours(
     return False
 
 
+def _users_of(db: Session, dealership_id: uuid.UUID, person_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
+    if not person_ids:
+        return {}
+    rows = db.execute(
+        select(Resource.id, Resource.user_id).where(
+            Resource.tenant_id == dealership_id, Resource.id.in_(set(person_ids)), Resource.user_id.is_not(None)
+        )
+    )
+    return {resource_id: user_id for resource_id, user_id in rows if user_id is not None}
+
+
 def _working_hours_of(
     db: Session, dealership_id: uuid.UUID, person_ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, list[HoursPattern]]:
     """Each person resource's working patterns, held by the user it is."""
 
-    if not person_ids:
-        return {}
-    users = {
-        resource_id: user_id
-        for resource_id, user_id in db.execute(
-            select(Resource.id, Resource.user_id).where(
-                Resource.tenant_id == dealership_id, Resource.id.in_(set(person_ids)), Resource.user_id.is_not(None)
-            )
-        )
-    }
+    users = _users_of(db, dealership_id, person_ids)
     patterns = patterns_of(db, dealership_id=dealership_id, user_ids=set(users.values()))
     return {resource_id: patterns[user_id] for resource_id, user_id in users.items()}
+
+
+def absences_during(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    person_ids: Collection[uuid.UUID],
+    starts_at: dt.datetime,
+    ends_at: dt.datetime,
+) -> dict[uuid.UUID, list[AbsenceCopy]]:
+    """The approved absences that take part of `[starts_at, ends_at)`, per person resource; only who is absent then
+    has an entry."""
+
+    users = _users_of(db, dealership_id, person_ids)
+    zone = session_zone()
+    absences = absences_of(
+        db,
+        dealership_id=dealership_id,
+        user_ids=set(users.values()),
+        first_day=starts_at.astimezone(zone).date(),
+        last_day=ends_at.astimezone(zone).date(),
+    )
+    patterns = patterns_of(db, dealership_id=dealership_id, user_ids=[user for user in absences if absences[user]])
+    found = {
+        resource_id: [
+            absence
+            for absence in absences[user_id]
+            if absent_during(absence, patterns[user_id], starts_at, ends_at)
+        ]
+        for resource_id, user_id in users.items()
+    }
+    return {resource_id: taking for resource_id, taking in found.items() if taking}
 
 
 def slots_of(
@@ -291,9 +329,18 @@ def _warnings(db: Session, candidate: Candidate) -> list[BookingWarning]:
     warnings: list[BookingWarning] = []
     people = [resource.id for resource in candidate.resources if resource.kind is ResourceKind.PERSON]
     patterns = _working_hours_of(db, candidate.dealership_id, people)
+    absent = absences_during(
+        db,
+        dealership_id=candidate.dealership_id,
+        person_ids=people,
+        starts_at=candidate.starts_at,
+        ends_at=candidate.ends_at,
+    )
     for person in people:
         if outside_working_hours(patterns[person], candidate.starts_at, candidate.ends_at):
             warnings.append(BookingWarning(code=WarningCode.OUTSIDE_WORKING_HOURS, resource_id=person))
+        if person in absent:
+            warnings.append(BookingWarning(code=WarningCode.PERSON_ABSENT, resource_id=person))
 
     if candidate.kind is BookingKind.WORK and candidate.reference_id is not None:
         slots = slots_of(db, dealership_id=candidate.dealership_id, reference_id=candidate.reference_id)

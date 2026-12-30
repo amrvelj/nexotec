@@ -274,7 +274,9 @@ def _still_true(
 ) -> tuple[ReplanCause, uuid.UUID | None, uuid.UUID | None] | None:
     """A mark the booking had before the move that the move does not undo: a block that still
     hits it (`blocked`), a slot it still lies outside (`outside_drop_off_pick_up`). A desk's
-    «neu einplanen» is never cleared by a clock start while its cause stands."""
+    «neu einplanen» is never cleared by a clock start while its cause stands. `person_absent` does not
+    stand: the one person of a booking that moves whole is the one who has just started, and his
+    absence is kept as a warning overruled by the clock start."""
 
     cause, by_booking, _by_resource, _since = previous
     if cause is ReplanCause.BLOCKED and by_booking is not None:
@@ -527,8 +529,17 @@ def follow_work_start(
         remaining = [r for r in resources if r.id != person.id]
         _b._write_resources(db, his, remaining)
         if his.replan_caused_by_resource_id == person.id:
-            # Its «neu einplanen» named him (moved elsewhere, deactivated): he is gone from it.
-            marks.clear_mark(his)
+            # Its «neu einplanen» named him (moved elsewhere, deactivated, absent): he is gone from it.
+            absent = (
+                marks.next_absent_person(db, his, [r.id for r in others])
+                if his.replan_cause is ReplanCause.PERSON_ABSENT
+                else None
+            )
+            if absent is None:
+                marks.clear_mark(his)
+            else:
+                # A colleague who stays is absent too: the same mark, naming him.
+                his.replan_caused_by_resource_id = absent
         his.version += 1
         his.updated_by = actor_id
         db.flush()

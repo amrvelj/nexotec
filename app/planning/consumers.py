@@ -38,8 +38,9 @@
   KAN-1874, ADR-522 (4)): the planner's copy of the Betrieb's fixed breaks (`services/fixed_breaks.py`), a
   removed one kept as removed; and `worktime.absence.requested`, `.approved`, `.changed`, `.cancelled` ->
   `planning.absences_on_absence_{requested,approved,changed,cancelled}` (`handle_absence_message`): its copy of
-  the people's absences (`services/person_absences.py`), a refused or withdrawn one kept. Idempotent by
-  `eventId` and by the owner's version, as above.
+  the people's absences (`services/person_absences.py`), a refused or withdrawn one kept. An approved absence
+  marks the person's bookings it newly takes time of «neu einplanen» in the same transaction
+  (`booking_marks.mark_bookings_of_absence`). Idempotent by `eventId` and by the owner's version, as above.
 
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
@@ -54,6 +55,7 @@ from sqlalchemy.orm import Session
 
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.planning.services.booking_marks import mark_bookings_of_absence
 from app.planning.services.bookings import move_order_bookings_to_vehicle
 from app.planning.services.fixed_breaks import apply_break
 from app.planning.services.locks import lock_bookings
@@ -165,4 +167,6 @@ def handle_break_changed_message(db: Session, message: OutboxMessage) -> None:
 def handle_absence_message(db: Session, message: OutboxMessage) -> None:
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
-    apply_absence(db, dealership_id=message.tenant_id, payload=message.payload)
+    before, after = apply_absence(db, dealership_id=message.tenant_id, payload=message.payload)
+    if after is not None:
+        mark_bookings_of_absence(db, dealership_id=message.tenant_id, before=before, after=after)

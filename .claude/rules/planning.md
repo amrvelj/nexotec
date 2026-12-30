@@ -61,7 +61,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   allowed); the car is checked per Betrieb. Warned — `outside_working_hours` (check 18, split per
   local day, by the pattern in force that day; none in force: no warning), `before_drop_off` (work starting before R's drop-off
   slot ends), `after_pick_up` (ending after R's pick-up slot starts), `resource_blocked` (Anto,
-  2026-11-25: warned, never refused) — 422 `planning_warnings_unconfirmed` until `confirmed_warnings`
+  2026-11-25: warned, never refused), `person_absent` (`planning-hours.md`) — 422 `planning_warnings_unconfirmed` until `confirmed_warnings`
   holds every warning shown (`ConfirmedWarning`: code, resource, booking against — per warning, never
   per code, so one appearing between the two calls refuses again); an overruled warning is a
   `planning_overruled_warning` row (code, resource, the booking against, time booked, who with the name

@@ -445,6 +445,28 @@ describe('PlannerDayPage (KAN-809)', () => {
     expect(await screen.findByRole('option', { name: i18n.t('planner.booking.notBookable', { name: 'Max Alt' }) })).toBeInTheDocument()
   })
 
+  it('a booking on an absent person says so as cause and as overruled warning, never why he is away (KAN-1874)', async () => {
+    const user = userEvent.setup()
+    install({
+      bookings: [
+        booking('b-9', {
+          replan: { cause: 'person_absent', since: '2027-02-28T10:00:00Z', causedByBookingId: null, causedByResourceId: 'r-lea' },
+          overruledWarnings: [{
+            code: 'person_absent', resourceId: 'r-lea', againstBookingId: null, change: 'booked',
+            bookedStartsAt: '2027-03-01T08:00:00Z', bookedEndsAt: '2027-03-01T09:30:00Z', overruledBy: 'u-9',
+            overruledByName: 'Anna Chef', overruledAt: '2027-02-27T09:05:00Z', basis: 'confirmed',
+          }],
+        }),
+      ],
+    })
+    render()
+
+    await user.click(await screen.findByRole('button', { name: /^Lea Meier – .*neu einplanen/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent(/Neu einplanen seit .*: eine ihrer Personen ist zu dieser Zeit abwesend\./)
+    expect(dialog).toHaveTextContent('Trotz Warnung gebucht: Lea Meier ist zu dieser Zeit abwesend.')
+  })
+
   it('a location without a person says so and where to set it up', async () => {
     install({ resources: [LIFT], bookings: [] })
     render()

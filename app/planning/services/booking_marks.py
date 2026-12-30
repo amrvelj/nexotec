@@ -8,6 +8,9 @@ change left in the wrong place, and what stood there before a write.
 - Deactivating a resource, or moving it to another location, marks its
   bookings not yet ended (`resource_deactivated`, `resource_moved`; Anto,
   2026-11-25), the resource named.
+- An approved absence marks the bookings to come of that person it newly takes
+  time of (`person_absent`, the person's resource named; ADR-522 (5)). It moves
+  nothing, and one that is withdrawn leaves its marks.
 
 What was already in the wrong place before the write — booked knowingly
 against a warning — is not marked again (`wrong_place` before, compared
@@ -29,11 +32,22 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.planning.models.booking import Booking, BookingKind, BookingResource, BookingStatus, ReplanCause
+from app.planning.models.booking import (
+    Booking,
+    BookingKind,
+    BookingResource,
+    BookingStatus,
+    OverruledWarning,
+    ReplanCause,
+    WarningCode,
+)
+from app.planning.models.resource import Resource
 from app.planning.services import booking_rules as rules
 from app.planning.services.booking_facts import BOOKING_MARKED_FOR_REPLANNING_EVENT, publish_booking_fact
 from app.planning.services.booking_records import BookingRecord, bookings_by_id, records_of, resource_ids_of
 from app.planning.services.locks import lock_bookings
+from app.planning.services.person_absences import AbsenceCopy, absent_during
+from app.planning.services.person_hours import patterns_of
 
 ENTITY_TYPE = "planning_booking"
 SLOTS = (BookingKind.DROP_OFF, BookingKind.PICK_UP)
@@ -150,6 +164,29 @@ def publish_marked(db: Session, marked: Sequence[Booking]) -> tuple[BookingRecor
     return records
 
 
+def _unmarked_to_come(
+    db: Session, *, dealership_id: uuid.UUID, resource_id: uuid.UUID, now: dt.datetime
+) -> list[Booking]:
+    """The booked, not yet ended bookings that hold the resource: no block, and none already marked."""
+
+    return list(
+        db.scalars(
+            select(Booking)
+            .join(BookingResource, BookingResource.booking_id == Booking.id)
+            .where(
+                Booking.tenant_id == dealership_id,
+                BookingResource.resource_id == resource_id,
+                Booking.status == BookingStatus.BOOKED,
+                Booking.kind != BookingKind.BLOCK,
+                Booking.ends_at > now,
+                Booking.replan_cause.is_(None),
+            )
+            .order_by(Booking.starts_at, Booking.id)
+            .execution_options(populate_existing=True)
+        )
+    )
+
+
 RESOURCE_CAUSES = (ReplanCause.RESOURCE_DEACTIVATED, ReplanCause.RESOURCE_MOVED)
 
 
@@ -171,21 +208,7 @@ def mark_bookings_of_resource(
         raise ValueError(f"{cause!r} is no cause a resource's change gives")
     lock_bookings(db, dealership_id)
     now = utcnow()
-    holding = db.scalars(
-        select(Booking)
-        .join(BookingResource, BookingResource.booking_id == Booking.id)
-        .where(
-            Booking.tenant_id == dealership_id,
-            BookingResource.resource_id == resource_id,
-            Booking.status == BookingStatus.BOOKED,
-            Booking.kind != BookingKind.BLOCK,
-            Booking.ends_at > now,
-            Booking.replan_cause.is_(None),
-        )
-        .order_by(Booking.starts_at, Booking.id)
-        .execution_options(populate_existing=True)
-    )
-    marked = list(holding)
+    marked = _unmarked_to_come(db, dealership_id=dealership_id, resource_id=resource_id, now=now)
     for booking in marked:
         mark(
             db,
@@ -198,3 +221,85 @@ def mark_bookings_of_resource(
     db.flush()
     publish_marked(db, marked)
     return marked
+
+
+def _absence_overruled(db: Session, booking: Booking, resource_id: uuid.UUID) -> bool:
+    """Booked at the time it has now although the person was shown as absent then."""
+
+    return (
+        db.scalar(
+            select(OverruledWarning.id)
+            .where(
+                OverruledWarning.tenant_id == booking.tenant_id,
+                OverruledWarning.booking_id == booking.id,
+                OverruledWarning.code == WarningCode.PERSON_ABSENT,
+                OverruledWarning.resource_id == resource_id,
+                OverruledWarning.booked_starts_at == booking.starts_at,
+                OverruledWarning.booked_ends_at == booking.ends_at,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def mark_bookings_of_absence(
+    db: Session, *, dealership_id: uuid.UUID, before: AbsenceCopy | None, after: AbsenceCopy
+) -> list[Booking]:
+    """Marks the bookings to come of an absent person that the approved absence `after` takes time of and `before`,
+    the same absence as it stood, did not. Not one that was booked knowing of the absence; a second absence is news
+    all the same. Nobody is the actor: the owner's fact arrives here, not a click in the planner. Takes the booking
+    lock; the caller commits."""
+
+    if not after.approved:
+        return []
+    lock_bookings(db, dealership_id)
+    resource_id = db.scalar(
+        select(Resource.id).where(Resource.tenant_id == dealership_id, Resource.user_id == after.user_id)
+    )
+    if resource_id is None:
+        return []
+    patterns = patterns_of(db, dealership_id=dealership_id, user_ids=[after.user_id])[after.user_id]
+
+    def known(booking: Booking) -> bool:
+        if before is not None and absent_during(before, patterns, booking.starts_at, booking.ends_at):
+            return True
+        if not _absence_overruled(db, booking, resource_id):
+            return False
+        absences = rules.absences_during(
+            db,
+            dealership_id=dealership_id,
+            person_ids=[resource_id],
+            starts_at=booking.starts_at,
+            ends_at=booking.ends_at,
+        )
+        return all(absence.absence_id == after.absence_id for absence in absences.get(resource_id, []))
+
+    now = utcnow()
+    marked = [
+        booking
+        for booking in _unmarked_to_come(db, dealership_id=dealership_id, resource_id=resource_id, now=now)
+        if absent_during(after, patterns, booking.starts_at, booking.ends_at) and not known(booking)
+    ]
+    for booking in marked:
+        mark(
+            db, booking, cause=ReplanCause.PERSON_ABSENT, actor_id=None, now=now, caused_by_resource_id=resource_id
+        )
+    db.flush()
+    publish_marked(db, marked)
+    return marked
+
+
+def next_absent_person(db: Session, booking: Booking, person_ids: Collection[uuid.UUID]) -> uuid.UUID | None:
+    """Of these people of the booking the first who is absent then, unless the booking was made knowing it."""
+
+    absent = rules.absences_during(
+        db,
+        dealership_id=booking.tenant_id,
+        person_ids=person_ids,
+        starts_at=booking.starts_at,
+        ends_at=booking.ends_at,
+    )
+    return next(
+        (person for person in person_ids if person in absent and not _absence_overruled(db, booking, person)), None
+    )

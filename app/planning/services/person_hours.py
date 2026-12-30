@@ -20,7 +20,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.relative_dates import session_zone
+from app.core.person_day import Interval, instants
 from app.core.uuid7 import uuid7
 from app.planning.models.person_hours import PersonHours
 
@@ -94,10 +94,8 @@ def hours_on(pattern: HoursPattern, day: dt.date) -> HoursDay | None:
     return next((hours for hours in pattern.days if (hours.week, hours.weekday) == (week, weekday)), None)
 
 
-def intervals_on(patterns: Sequence[HoursPattern], day: dt.date) -> list[tuple[dt.datetime, dt.datetime]] | None:
-    """The working hours of `day` as UTC instants; [] when the person is off, None when the hours are
-    unknown. The warning and the planner's hatching both read this, so they cannot disagree. Hours
-    the clock change swallows whole are no interval."""
+def local_intervals_on(patterns: Sequence[HoursPattern], day: dt.date) -> list[Interval] | None:
+    """The working hours of `day` by the wall clock; [] when the person is off, None when the hours are unknown."""
 
     pattern = pattern_in_force(patterns, day)
     if pattern is None:
@@ -105,15 +103,18 @@ def intervals_on(patterns: Sequence[HoursPattern], day: dt.date) -> list[tuple[d
     hours = hours_on(pattern, day)
     if hours is None:
         return []
-    zone = session_zone()
-
-    def instant(at: dt.time) -> dt.datetime:
-        return dt.datetime.combine(day, at, tzinfo=zone).astimezone(dt.UTC)
-
-    found = [(instant(hours.starts_at), instant(hours.ends_at))]
+    found = [(hours.starts_at, hours.ends_at)]
     if hours.second_starts_at is not None and hours.second_ends_at is not None:
-        found.append((instant(hours.second_starts_at), instant(hours.second_ends_at)))
-    return [(start, end) for start, end in found if start < end]
+        found.append((hours.second_starts_at, hours.second_ends_at))
+    return found
+
+
+def intervals_on(patterns: Sequence[HoursPattern], day: dt.date) -> list[tuple[dt.datetime, dt.datetime]] | None:
+    """`local_intervals_on` as UTC instants. The warning and the planner's hatching both read this, so they
+    cannot disagree. Hours the clock change swallows whole are no interval."""
+
+    hours = local_intervals_on(patterns, day)
+    return None if hours is None else instants(day, hours)
 
 
 def patterns_of(

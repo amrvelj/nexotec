@@ -4,13 +4,16 @@ paths:
   - "app/planning/services/person_hours.py"
   - "app/planning/*/fixed_break*.py"
   - "app/planning/*/person_absence*.py"
+  - "app/planning/services/person_days.py"
   - "app/planning/services/booking_rules.py"
+  - "app/planning/services/booking_marks.py"
   - "app/planning/services/planner_day.py"
   - "app/planning/consumers.py"
   - "app/planning/reconciliation.py"
   - "app/planning/api/resources.py"
   - "tests/cross_context/test_kan1872_*"
   - "tests/cross_context/test_kan1874_*"
+  - "tests/planning/test_kan1874_*"
 ---
 <!-- Maintainer note. ADR-522 (3), (4). Split from planning.md for its budget by KAN-1872 (2026-12-28). The owner's
 side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
@@ -42,4 +45,13 @@ side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
   An absence is applied under the booking lock.
 - **First fill and repair:** `scripts/restate_worktime_facts.py` (dry run by default) has worktime state patterns,
   breaks and absences again at the version they have; no migration reads worktime's tables for the last two.
-- **`person_absent`** is a warning code and a cause of «Neu einplanen» (the person's resource named).
+- **`person_absent` (ADR-522 (5))** is a warning code and a cause of «Neu einplanen», the person's resource named, never
+  why he is away. Only an approved absence warns and marks; a requested one is listed and takes nothing. It stands beside
+  `outside_working_hours`; half days follow the person's hours of the day. An approved absence arriving marks
+  (`booking_marks.mark_bookings_of_absence`) the bookings to come it newly takes time of against its own earlier state;
+  not one booked knowing of it (overruled at the time it has now), unless a second absence hits it. It moves nothing,
+  a withdrawal clears no mark, and a block stays a block. Who starts work although absent loses the mark and keeps the
+  warning overruled by the clock start; a shared booking he leaves then names the next colleague who is absent.
+- **`services/person_days.py`** is the one place that works out a person's day: hours, breaks, absences and the plannable
+  minutes = pattern less unpaid breaks less approved absences, each minute once; None when the hours are unknown. Public
+  holidays, free days and opening times are not taken off (KAN-1769).

@@ -1,10 +1,12 @@
 """Planning's own copy of the fixed breaks (`models/fixed_break.py`; ADR-522 (4)): what the consumer keeps of
-`worktime.break.changed`. No request of the planner calls worktime."""
+`worktime.break.changed`, and which breaks hold on a day. No request of the planner calls worktime."""
 
 import datetime as dt
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -44,3 +46,23 @@ def apply_break(db: Session, *, dealership_id: uuid.UUID, payload: dict[str, Any
         ).returning(FixedBreak.id)
     )
     return applied is not None
+
+
+def breaks_of(db: Session, *, dealership_id: uuid.UUID) -> list[FixedBreak]:
+    """Those the garage still has, by their start."""
+
+    return list(
+        db.scalars(
+            select(FixedBreak)
+            .where(FixedBreak.tenant_id == dealership_id, FixedBreak.removed.is_(False))
+            .order_by(FixedBreak.starts_at, FixedBreak.break_id)
+        )
+    )
+
+
+def breaks_on(breaks: Iterable[FixedBreak], *, location_id: uuid.UUID, day: dt.date) -> list[FixedBreak]:
+    """Those that hold at the location on that weekday: its own and the ones of every location."""
+
+    return [
+        row for row in breaks if row.location_id in (None, location_id) and row.weekdays & 1 << day.weekday()
+    ]

@@ -8,12 +8,12 @@ itself.
   The partial unique indexes back the two uniqueness rules for any writer
   that bypasses this.
 - `lock_bookings` (ADR-221 (1)): every booking write — book, move, release,
-  block — and deactivating a resource takes it before it reads a booking, so
-  the overlap rules judge every committed booking (READ COMMITTED: each
-  statement after the lock sees what the previous holder committed). There
-  is no exclusion constraint: the rules are conditional across rows and the
-  warnings need application code anyway. A writer taking both takes the
-  master-data lock first.
+  block —, deactivating a resource and an absence arriving from worktime take
+  it before they read a booking, so the overlap rules judge every committed
+  booking (READ COMMITTED: each statement after the lock sees what the
+  previous holder committed). There is no exclusion constraint: the rules are
+  conditional across rows and the warnings need application code anyway. A
+  writer taking both takes the master-data lock first.
 """
 
 import hashlib

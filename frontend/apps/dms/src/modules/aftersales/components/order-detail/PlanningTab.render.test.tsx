@@ -139,6 +139,15 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     expect(screen.getByText(t('serviceOrder.planning.pickUpAtRisk'))).toBeInTheDocument()
   })
 
+  it('names an absent person as the cause of «neu einplanen» (KAN-1874)', async () => {
+    const marked = plannedOnTwoPeople()
+    marked.jobs[0].bookings[0] = { ...marked.jobs[0].bookings[0], replanCause: 'person_absent', replanSince: '2026-11-30T10:00:00Z' }
+    install(order({ planning: { ...marked, replanCount: 1 } }))
+    renderPage()
+
+    expect(await screen.findByText(/eine ihrer Personen ist zu dieser Zeit abwesend/)).toBeInTheDocument()
+  })
+
   it('«Einplanen» books the job with the people and the workplace, and overrules a warning per warning', async () => {
     const warning = { code: 'after_pick_up', resourceId: null, againstBookingId: 'slot-2' }
     let sent = 0

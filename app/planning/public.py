@@ -23,8 +23,8 @@ booking with the one rule service (ADR-221 (1), (2)):
   `confirmed_warnings` holding each of them as a `ConfirmedWarning` —
   confirmation is per warning, never per code, so a warning that appears
   between the two calls refuses again, whatever its code:
-  `outside_working_hours` (check 18), `before_drop_off`, `after_pick_up`,
-  `resource_blocked`. A booking made against a warning keeps it, with the
+  `outside_working_hours` (check 18), `person_absent`, `before_drop_off`,
+  `after_pick_up`, `resource_blocked`. A booking made against a warning keeps it, with the
   name and the time (`BookingRecord.overruled_warnings`) and an audit row.
 
 Every change raises an outbox event: `planning.booking.booked`, `.moved`,

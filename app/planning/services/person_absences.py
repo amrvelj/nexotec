@@ -1,9 +1,13 @@
 """Planning's own copy of the people's absences (`models/person_absence.py`; ADR-522 (4)): what the consumers keep
 of `worktime.absence.requested`, `.approved`, `.changed` and `.cancelled`. All four state the whole absence, so one
-function takes them and reads the state, never which fact it was. No request of the planner calls worktime."""
+function takes them and reads the state, never which fact it was. No request of the planner calls worktime.
+
+Only an approved absence takes the person's time (`AbsenceCopy.approved`); a requested one is a hint, a refused or
+withdrawn one is nothing."""
 
 import datetime as dt
 import uuid
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,9 +15,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.person_day import DayPart, Period, weekday_mask
+from app.core.person_day import DayPart, Period, days_of, instants, span_on, weekday_mask
+from app.core.relative_dates import session_zone
 from app.planning.models.person_absence import CopiedAbsenceState, PersonAbsence
 from app.planning.services.locks import lock_bookings
+from app.planning.services.person_hours import HoursPattern, local_intervals_on
 
 
 @dataclass(frozen=True)
@@ -25,6 +31,10 @@ class AbsenceCopy:
     category_label: dict[str, Any]
     # None: whoever may not see the category is told «Abwesend» and no more.
     everyone_label: dict[str, Any] | None
+
+    @property
+    def approved(self) -> bool:
+        return self.state is CopiedAbsenceState.APPROVED
 
 
 def _time(value: str | None) -> dt.time | None:
@@ -62,6 +72,47 @@ def copy_of(row: PersonAbsence) -> AbsenceCopy:
         category_label=row.category_label,
         everyone_label=row.everyone_label,
     )
+
+
+def absences_of(
+    db: Session, *, dealership_id: uuid.UUID, user_ids: Collection[uuid.UUID], first_day: dt.date, last_day: dt.date
+) -> dict[uuid.UUID, list[AbsenceCopy]]:
+    """Each user's approved and requested absences that reach into these days, by their first day. A series may
+    still leave every one of them out: `span_on` decides."""
+
+    found: dict[uuid.UUID, list[AbsenceCopy]] = {user_id: [] for user_id in user_ids}
+    if found:
+        rows = db.scalars(
+            select(PersonAbsence)
+            .where(
+                PersonAbsence.tenant_id == dealership_id,
+                PersonAbsence.user_id.in_(found),
+                PersonAbsence.state.in_([CopiedAbsenceState.APPROVED, CopiedAbsenceState.REQUESTED]),
+                PersonAbsence.first_day <= last_day,
+                PersonAbsence.last_day >= first_day,
+            )
+            .order_by(PersonAbsence.first_day, PersonAbsence.absence_id)
+            .execution_options(populate_existing=True)
+        )
+        for row in rows:
+            found[row.user_id].append(copy_of(row))
+    return found
+
+
+def absent_during(
+    absence: AbsenceCopy, patterns: Sequence[HoursPattern], starts_at: dt.datetime, ends_at: dt.datetime
+) -> bool:
+    """Whether an approved absence takes any of `[starts_at, ends_at)`. Its half days follow the person's working
+    hours of the day."""
+
+    if not absence.approved:
+        return False
+    zone = session_zone()
+    for day in days_of(absence.period, starts_at.astimezone(zone).date(), ends_at.astimezone(zone).date()):
+        taken = instants(day, span_on(absence.period, day, local_intervals_on(patterns, day) or []))
+        if any(start < ends_at and starts_at < end for start, end in taken):
+            return True
+    return False
 
 
 def apply_absence(
