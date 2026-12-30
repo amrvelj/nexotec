@@ -233,8 +233,11 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
     .filter(([, forms]) => forms.length > 0)
 
   it('each helper still holds the one form it is listed for (KAN-1722)', () => {
-    const held = Object.keys(ENTRY_HELPERS).filter((file) => found.some(([f, forms]) => f === file && forms.some((form) => allowedInHelper(file, form))))
-    expect(held).toEqual(Object.keys(ENTRY_HELPERS))
+    // Exactly once: a second place with the same code would pass the filter unseen.
+    const times = Object.keys(ENTRY_HELPERS).map(
+      (file) => found.filter(([f]) => f === file).flatMap(([, forms]) => forms).filter((form) => allowedInHelper(file, form)).length,
+    )
+    expect(times).toEqual(Object.keys(ENTRY_HELPERS).map(() => 1))
   })
 
   it('reads the .ts files and knows the wrappers (KAN-1722)', () => {
