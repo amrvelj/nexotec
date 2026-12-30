@@ -51,9 +51,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   typed VIN) are 409 `vin_already_in_stock` when another held item carries it on itself, its record or only its
   configuration. Locks: (tenant, configuration) **first**, then (tenant, VIN); the VIN is read under the first. Not asked:
   a confirmation's cars and a booking under the VIN a trade-in's contract or configuration brought (one valuation,
-  several contracts: Anto), an item out of stock, a chassis number. «VIN korrigieren» asks it too (KAN-1802): unlocked before Vehicle's step, then
-  again under the (tenant, VIN) lock alone once Vehicle has committed — so it never holds Stock's advisory locks while
-  Vehicle waits for the configuration row; a refusal or failure there is compensated under the item's lock.
+  several contracts: Anto), an item out of stock, a chassis number. «VIN korrigieren» asks it before Vehicle's step and,
+  under the VIN lock alone, after Vehicle's commit (KAN-1802); a refusal there is compensated.
   Nightly, reconciliation reports two held cars carrying one ISO VIN in any pairing of item, record and configuration
   (KAN-1805; both rows, never repaired), two confirmations' trade-ins excepted.
 - A car that left stock comes back as a new item, its sold row kept as history; a stornoed car is
@@ -93,7 +92,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the same key completes it.
 - Refused, nothing written: left stock (409 `vin_correction_left_stock`) · no vehicle-mdm record (409
   `vin_correction_needs_vehicle` — a pipeline car corrects its configuration, which wins at booking,
-  KAN-575) · the same VIN (422 `vin_unchanged`) · another held car carries it, on itself, its record or its configuration (409 `vin_already_in_stock`, KAN-1802; one taken in meanwhile is found after Vehicle's step: written, then compensated) · a third
+  KAN-575) · the same VIN (422 `vin_unchanged`) · another held car carries it (409 `vin_already_in_stock`; found under the lock: written, then compensated) · a third
   configuration VIN (422 `configuration_vin_differs`) · another record carries it (409
   `vin_belongs_to_other_vehicle`, `vehicleNumber`: one car, merged with «Zusammenführen mit…», FR-V-12) · only another
   car's merged duplicate carries it (409 `vin_names_merged_vehicle`, the survivor and its VIN, KAN-729) — the car's own
