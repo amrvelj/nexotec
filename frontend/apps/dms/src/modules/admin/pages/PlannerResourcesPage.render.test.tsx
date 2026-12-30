@@ -691,7 +691,6 @@ describe('PlannerResourcesPage (KAN-808)', () => {
   })
 
   it('confirms a sample once on a double click', async () => {
-
     let release: () => void = () => {}
     const backend = install({
       extra: [

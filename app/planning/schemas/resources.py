@@ -77,6 +77,8 @@ class QualificationList(CamelModel):
 
 
 class SampleToConfirm(CamelModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: uuid.UUID
     # The version the screen showed: each row's own If-Match (KAN-1639).
     version: int

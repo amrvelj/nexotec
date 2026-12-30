@@ -11,7 +11,7 @@ matrix row `planner_resources`: role aftersales and the manager read, the
 manager writes (Anto, 2026-11-25). The session guard counts this router as
 Dealer Administration, so a manager sets S7 up before activation.
 
-Mutations of an entry or a resource take If-Match on its version; every
+Mutations of an entry or a resource take If-Match on its version («Alle bestätigen», KAN-1639, carries one version per row in the body instead: ADR-535); every
 POST honours an Idempotency-Key (the route class), claimed only after the
 role check has passed.
 """

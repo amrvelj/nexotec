@@ -107,8 +107,16 @@ def test_another_betriebs_entry_is_not_found_and_a_reader_may_not_confirm(client
     assert db_session.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.entity_id == ours)) == 0
 
 
-def test_an_empty_list_or_an_unknown_field_is_refused(client, betrieb):
+def test_an_empty_or_too_long_list_or_an_unknown_field_is_refused(client, db_session, betrieb):
     dealership_id, boss = betrieb
     path = f"{_base(dealership_id)}/workplace-types/confirmations"
+    entry_id = _sample(db_session, WorkplaceType, dealership_id, name="Hebebühne", seed_code="lift")
+    one = {"id": str(entry_id), "version": 1}
     assert client.post(path, json={"entries": []}, headers=boss).status_code == 422
-    assert client.post(path, json={"entries": [], "all": True}, headers=boss).status_code == 422
+    assert client.post(path, json={"entries": [one] * 201}, headers=boss).status_code == 422
+    # An unknown field is a schema 422, never silently dropped (KAN-808 review): beside the list and in an entry.
+    assert client.post(path, json={"entries": [one], "all": True}, headers=boss).status_code == 422
+    assert client.post(path, json={"entries": [{**one, "isSample": False}]}, headers=boss).status_code == 422
+    db_session.expire_all()
+    assert db_session.get(WorkplaceType, entry_id).is_sample is True
+    assert client.post(path, json={"entries": [one] * 200}, headers=boss).status_code == 200
