@@ -34,6 +34,13 @@
   Idempotent by `eventId` and by the version, so facts out of order end in the newest state. A
   booking already made is not judged again.
 
+- worktime's `worktime.break.changed` -> `planning.breaks_on_break_changed` (`handle_break_changed_message`,
+  KAN-1874, ADR-522 (4)): the planner's copy of the Betrieb's fixed breaks (`services/fixed_breaks.py`), a
+  removed one kept as removed; and `worktime.absence.requested`, `.approved`, `.changed`, `.cancelled` ->
+  `planning.absences_on_absence_{requested,approved,changed,cancelled}` (`handle_absence_message`): its copy of
+  the people's absences (`services/person_absences.py`), a refused or withdrawn one kept. Idempotent by
+  `eventId` and by the owner's version, as above.
+
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
 without the module (delivery is unordered; the sets are copied once whatever
@@ -48,11 +55,20 @@ from sqlalchemy.orm import Session
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
 from app.planning.services.bookings import move_order_bookings_to_vehicle
+from app.planning.services.fixed_breaks import apply_break
 from app.planning.services.locks import lock_bookings
+from app.planning.services.person_absences import apply_absence
 from app.planning.services.person_hours import apply_person_hours
 from app.planning.services.starting_sets import copy_starting_sets, rename_samples
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
-from app.worktime.public import PATTERN_CHANGED_EVENT
+from app.worktime.public import (
+    ABSENCE_APPROVED_EVENT,
+    ABSENCE_CANCELLED_EVENT,
+    ABSENCE_CHANGED_EVENT,
+    ABSENCE_REQUESTED_EVENT,
+    BREAK_CHANGED_EVENT,
+    PATTERN_CHANGED_EVENT,
+)
 
 STARTING_SETS_CONSUMER_NAME = "planning.starting_sets_on_module_granted"
 STARTING_SETS_EVENT_TYPE = MODULE_ENTITLEMENT_GRANTED_EVENT
@@ -62,6 +78,15 @@ _LANGUAGE_FIELD = "defaultCorrespondenceLanguage"
 ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME = "planning.order_bookings_on_vehicle_identified"
 PERSON_HOURS_CONSUMER_NAME = "planning.person_hours_on_pattern_changed"
 PERSON_HOURS_EVENT_TYPE = PATTERN_CHANGED_EVENT
+BREAKS_CONSUMER_NAME = "planning.breaks_on_break_changed"
+BREAKS_EVENT_TYPE = BREAK_CHANGED_EVENT
+# Each fact of an absence with its consumer's name; one handler for all of them.
+ABSENCE_CONSUMERS = (
+    (ABSENCE_REQUESTED_EVENT, "planning.absences_on_absence_requested"),
+    (ABSENCE_APPROVED_EVENT, "planning.absences_on_absence_approved"),
+    (ABSENCE_CHANGED_EVENT, "planning.absences_on_absence_changed"),
+    (ABSENCE_CANCELLED_EVENT, "planning.absences_on_absence_cancelled"),
+)
 
 
 def handle_module_entitlement_granted_message(db: Session, message: OutboxMessage) -> None:
@@ -129,3 +154,15 @@ def handle_pattern_changed_message(db: Session, message: OutboxMessage) -> None:
         version=message.payload["version"],
         patterns=message.payload["patterns"],
     )
+
+
+def handle_break_changed_message(db: Session, message: OutboxMessage) -> None:
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    apply_break(db, dealership_id=message.tenant_id, payload=message.payload)
+
+
+def handle_absence_message(db: Session, message: OutboxMessage) -> None:
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    apply_absence(db, dealership_id=message.tenant_id, payload=message.payload)

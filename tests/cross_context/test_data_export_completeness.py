@@ -107,11 +107,13 @@ def _seed(client, engine, dealership_id, headers, manager):
     """A Betrieb with data in each built context: users and a membership, a
     contact with contact channels, a stock item, an offer with a document,
     a valuation, a vehicle configuration, an integration connection, a
-    planner workplace with its type, an article group of Parts, and a working
-    pattern, a template, a break and the ten absence categories of Worktime."""
+    planner workplace with its type, an article group of Parts, a working
+    pattern, a template, a break, an absence and the ten absence categories of
+    Worktime, and Planning's copies of the pattern, the break and the absence."""
 
     from sqlalchemy import select
 
+    from app.core.outbox_model import OutboxMessage
     from app.integration.models.connection import ConnectionEnvironment
     from app.integration.models.provider import IntegrationProvider
     from app.integration.schemas.connection import ConnectionCreate
@@ -122,6 +124,8 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.parts.services import master_data as parts_lists
     from app.planning.services import lists as planning_lists
     from app.planning.services import resources as planning_resources
+    from app.planning.services.fixed_breaks import apply_break
+    from app.planning.services.person_absences import apply_absence
     from app.planning.services.person_hours import apply_person_hours
     from app.platform.organisation.models.dealership import Location
     from app.sales.models.document import DocumentOwnerType, SalesDocument
@@ -133,6 +137,7 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.vehicle.services import configuration as configuration_service
     from app.worktime.services import absences
     from app.worktime.services.absence_periods import PeriodEntry
+    from app.worktime.services.break_facts import publish_break_changed
     from app.worktime.services.categories import list_categories
     from app.worktime.services.starting_set import ensure_starting_set
     from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
@@ -233,13 +238,18 @@ def _seed(client, engine, dealership_id, headers, manager):
             session, dealership_id=tenant, user_id=person.user_id, version=1, patterns=[]
         )
         add_template(session, tenant)
-        add_break(session, tenant)
+        publish_break_changed(session, add_break(session, tenant))
         ensure_starting_set(session, dealership_id=tenant)
         kind = list_categories(session, dealership_id=tenant, include_inactive=False)[0]
         absences.enter(
             session, dealership_id=tenant, actor=absences.Actor(person.user_id, is_manager=False), user_id=person.user_id,
             entry=absences.AbsenceEntry(kind.id, PeriodEntry(absences.today(), absences.today())),
         )
+        for event_type, keep in (("worktime.break.%", apply_break), ("worktime.absence.%", apply_absence)):
+            [fact] = session.scalars(
+                select(OutboxMessage).where(OutboxMessage.tenant_id == tenant, OutboxMessage.event_type.like(event_type))
+            )
+            keep(session, dealership_id=tenant, payload=fact.payload)
         session.commit()
     finally:
         session.close()
@@ -295,6 +305,8 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("planning", "planning_workplace_type"): 1,
         ("planning", "planning_resource"): 1,
         ("planning", "planning_person_hours"): 1,
+        ("planning", "planning_break"): 1,
+        ("planning", "planning_absence"): 1,
         ("parts", "parts_article_group"): 1,
         ("worktime", "worktime_person"): 1,
         ("worktime", "worktime_pattern"): 1,

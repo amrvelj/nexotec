@@ -22303,7 +22303,7 @@ export interface components {
          * ReplanCause
          * @enum {string}
          */
-        ReplanCause: "blocked" | "outside_drop_off_pick_up" | "resource_deactivated" | "resource_moved" | "workplace_taken" | "car_at_another_workplace" | "person_twice_on_job";
+        ReplanCause: "blocked" | "outside_drop_off_pick_up" | "resource_deactivated" | "resource_moved" | "person_absent" | "workplace_taken" | "car_at_another_workplace" | "person_twice_on_job";
         /**
          * ReplanMarkRead
          * @description «Neu einplanen»: why, since when, and what caused it.
@@ -26769,7 +26769,7 @@ export interface components {
          * @description What warns and stays bookable (check 18; Anto, 2026-11-25).
          * @enum {string}
          */
-        WarningCode: "outside_working_hours" | "before_drop_off" | "after_pick_up" | "resource_blocked";
+        WarningCode: "outside_working_hours" | "before_drop_off" | "after_pick_up" | "resource_blocked" | "person_absent";
         /** WebsiteListingRead */
         WebsiteListingRead: {
             /** Blockingconditions */

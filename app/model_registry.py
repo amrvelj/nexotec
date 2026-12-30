@@ -101,7 +101,9 @@ from app.parts.models.stock import Stock as PartsStock
 from app.parts.models.stock import StockMovement as PartsStockMovement
 from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
+from app.planning.models.fixed_break import FixedBreak
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
+from app.planning.models.person_absence import PersonAbsence
 from app.planning.models.person_hours import PersonHours
 from app.planning.models.resource import Resource, ResourceDepartment, ResourceQualification
 from app.planning.models.starting_set import StartingSet
@@ -241,6 +243,7 @@ __all__ = [
     "DocumentTemplate",
     "DueWork",
     "ExportJob",
+    "FixedBreak",
     "GbpDriftCheck",
     "GbpLinkState",
     "GbpLocationBinding",
@@ -308,6 +311,7 @@ __all__ = [
     "PartsStock",
     "PartsStockMovement",
     "PartsSupplier",
+    "PersonAbsence",
     "PersonHours",
     "PlateLookupCacheEntry",
     "PlatformStatusIncident",

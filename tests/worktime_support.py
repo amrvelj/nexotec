@@ -141,6 +141,36 @@ def absence(
     )
 
 
+# --- the facts, as planning takes them -------------------------------------------------------------
+
+
+def break_payload(break_id: uuid.UUID | None = None, version: int = 1, **fields) -> dict:
+    """`worktime.break.changed` of a Znüni, 09:00-09:20, Monday to Friday, everywhere."""
+
+    return {
+        "breakId": str(break_id or uuid.uuid4()), "version": version, "removed": False, "name": "Znüni",
+        "startsAt": "09:00:00", "endsAt": "09:20:00", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+        "countsAsWorkingTime": False, **fields,
+    }
+
+
+def absence_payload(
+    user_id: uuid.UUID, absence_id: uuid.UUID | None = None, version: int = 1, state: str = "approved", *,
+    everyone: bool = True, **period,
+) -> dict:
+    """What planning reads of a fact `worktime.absence.*`: «Ferien» on 6 and 7 May 2027."""
+
+    label = {"name": "Ferien", "nameTranslations": {"fr": "Vacances"}, "colour": "green"}
+    return {
+        "absenceId": str(absence_id or uuid.uuid4()), "userId": str(user_id), "version": version, "state": state,
+        "categoryLabel": label, "everyoneLabel": label if everyone else None,
+        "period": {
+            "firstDay": "2027-05-06", "lastDay": "2027-05-07", "weekdays": None, "excludedDays": [], "part": "whole",
+            "startsAt": None, "endsAt": None, **period,
+        },
+    }
+
+
 # --- the API ------------------------------------------------------------------------------------
 
 ZNUENI = {

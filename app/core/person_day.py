@@ -27,6 +27,15 @@ _DAY_MINUTES = 24 * 60
 _EVERY_DAY = 0b1111111
 
 
+def weekday_mask(weekdays: Iterable[int]) -> int:
+    """The bit mask, Monday 1 … Sunday 64, of ISO weekdays, each named once. ValueError for anything else."""
+
+    chosen = list(weekdays)
+    if not chosen or len(set(chosen)) != len(chosen) or not set(chosen) <= set(range(1, 8)):
+        raise ValueError("Weekdays are 1 (Monday) to 7 (Sunday), at least one, each once.")
+    return sum(1 << (weekday - 1) for weekday in chosen)
+
+
 class DayPart(StrEnum):
     WHOLE = "whole"
     MORNING = "morning"

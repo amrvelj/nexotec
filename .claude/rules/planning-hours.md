@@ -2,17 +2,20 @@
 paths:
   - "app/planning/models/person_hours.py"
   - "app/planning/services/person_hours.py"
+  - "app/planning/*/fixed_break*.py"
+  - "app/planning/*/person_absence*.py"
   - "app/planning/services/booking_rules.py"
   - "app/planning/services/planner_day.py"
   - "app/planning/consumers.py"
   - "app/planning/reconciliation.py"
   - "app/planning/api/resources.py"
   - "tests/cross_context/test_kan1872_*"
+  - "tests/cross_context/test_kan1874_*"
 ---
 <!-- Maintainer note. ADR-522 (3), (4). Split from planning.md for its budget by KAN-1872 (2026-12-28). The owner's
-side: worktime.md. -->
+side: worktime.md. Breaks and absences by KAN-1874 (2026-12-30). -->
 
-# Planning — its copy of the people's working hours
+# Planning — its copies of the people's working hours, breaks and absences
 
 - **Working hours are worktime's (ADR-522 (3); KAN-1872).** Planning keeps a copy, `planning_person_hours`: one row
   per user and Betrieb, planner person or not, holding the `patterns` of `worktime.pattern.changed` as stated and the
@@ -31,3 +34,12 @@ side: worktime.md. -->
   copy at all (against the resource). Both wait until the owner's last write of the person is an hour old; a copy whose
   person worktime does not know is reported at once. Hours missing for somebody who is no planner person show
   only once they become one.
+- **The copies of breaks and absences (KAN-1874; `planning_break`, `planning_absence`):** one row per record of the
+  owner, by its version like the hours. `planning.breaks_on_break_changed` and
+  `planning.absences_on_absence_{requested,approved,changed,cancelled}` are their only writers. A removed break
+  (`removed`) and a refused or withdrawn absence stay as rows, or an older fact arriving late would bring them back:
+  every reader filters. `category_label` only for who may see the category; `everyone_label` null reads «Abwesend».
+  An absence is applied under the booking lock.
+- **First fill and repair:** `scripts/restate_worktime_facts.py` (dry run by default) has worktime state patterns,
+  breaks and absences again at the version they have; no migration reads worktime's tables for the last two.
+- **`person_absent`** is a warning code and a cause of «Neu einplanen» (the person's resource named).

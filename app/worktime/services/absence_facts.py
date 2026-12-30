@@ -10,7 +10,7 @@ one is told by `version`:
   same or null: null when only «Abwesend» may be shown to everybody else (Z-D-11);
 - `enteredBy`, `enteredByName`, `decidedBy`, `decidedByName`: ids and names, the last two may be null;
 - `occasion`: what happened, with `actorId` and `actorName`, who did it, both null when only the category
-  changed, and `changeCancels`: whether the change that is asked for or decided is that the absence falls
+  changed or the fact is stated again, and `changeCancels`: whether the change that is asked for or decided is that the absence falls
   away, null when the fact is about no such change. A consumer of the state reads none of them; they say
   whom to tell, and what.
 
@@ -39,6 +39,8 @@ ABSENCE_CANCELLED_EVENT = "worktime.absence.cancelled"
 # The occasion of a fact that states a category's new name, colour or visibility. Nothing happened to
 # the absence, so its history does not have it.
 LABEL_CHANGED = "label_changed"
+# The occasion of a fact stated again at the version it has (`services/restating.py`).
+RESTATED = "restated"
 
 LIVE_STATES = (AbsenceState.REQUESTED, AbsenceState.APPROVED)
 # How long after its last day an absence still follows its category.
@@ -56,7 +58,8 @@ _EVENT_OF = {
 
 @dataclass(frozen=True)
 class Act:
-    """Who did what to the absence. Without a person: its category changed, nobody touched the absence."""
+    """Who did what to the absence. Without a person nobody touched it: its category changed, or its fact is
+    stated again."""
 
     occasion: str
     actor_id: uuid.UUID | None = None
@@ -150,4 +153,24 @@ def restate_absences_of(db: Session, category: WorktimeAbsenceCategory) -> int:
     db.flush()
     for row in rows:
         _publish(db, ABSENCE_CHANGED_EVENT, row, category, Act(LABEL_CHANGED))
+    return len(rows)
+
+
+def restate_recent_absences(db: Session, *, dealership_id: uuid.UUID) -> int:
+    """States the Betrieb's absences that have not ended over a month ago once more, each at the version it has.
+    A refused or withdrawn one as well: a copy may still hold it as approved. How many. The caller holds the
+    Betrieb's lock."""
+
+    rows = db.execute(
+        select(WorktimeAbsence, WorktimeAbsenceCategory)
+        .join(WorktimeAbsenceCategory, WorktimeAbsenceCategory.id == WorktimeAbsence.category_id)
+        .where(
+            WorktimeAbsence.tenant_id == dealership_id,
+            WorktimeAbsence.last_day >= today_in_session_zone()[0] - _FOLLOWS_FOR,
+        )
+        .order_by(WorktimeAbsence.id)
+        .execution_options(populate_existing=True)
+    ).all()
+    for absence, category in rows:
+        _publish(db, ABSENCE_CHANGED_EVENT, absence, category, Act(RESTATED))
     return len(rows)

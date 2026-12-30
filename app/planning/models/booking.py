@@ -18,8 +18,8 @@ for a time.
   marked with a cause: a block over it (`blocked`, the block named), work left
   outside its drop-off or pick-up slot when a slot was booked or moved
   (`outside_drop_off_pick_up`, the slot named), or one of its resources
-  deactivated (`resource_deactivated`) or moved to another location
-  (`resource_moved`), the resource named. A move clears the mark; a block is
+  deactivated (`resource_deactivated`), moved to another location
+  (`resource_moved`) or absent (`person_absent`), the resource named. A move clears the mark; a block is
   never marked.
 - **Released**, never deleted: a released booking holds nothing and is kept.
 
@@ -83,6 +83,8 @@ class ReplanCause(enum.StrEnum):
     OUTSIDE_DROP_OFF_PICK_UP = "outside_drop_off_pick_up"
     RESOURCE_DEACTIVATED = "resource_deactivated"
     RESOURCE_MOVED = "resource_moved"
+    # An absence approved over booked work (ADR-522 (5)); the person's resource is named.
+    PERSON_ABSENT = "person_absent"
     # KAN-814 part 2b (decision 43): a technician's start put him into the plan where a booking
     # would otherwise have been refused — the start is never refused, the entry is marked instead,
     # naming the booking in the way (the three refusals of check 16 and 17).
@@ -107,6 +109,8 @@ class WarningCode(enum.StrEnum):
     BEFORE_DROP_OFF = "before_drop_off"
     AFTER_PICK_UP = "after_pick_up"
     RESOURCE_BLOCKED = "resource_blocked"
+    # The person has an approved absence then (ADR-522 (5)).
+    PERSON_ABSENT = "person_absent"
 
 
 class BookingChange(enum.StrEnum):
@@ -158,8 +162,8 @@ class Booking(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMix
             "(replan_cause IN ('blocked', 'outside_drop_off_pick_up', 'workplace_taken', 'car_at_another_workplace', "
             "'person_twice_on_job') AND replan_caused_by_booking_id IS NOT NULL "
             "AND replan_caused_by_resource_id IS NULL) OR "
-            "(replan_cause IN ('resource_deactivated', 'resource_moved') AND replan_caused_by_resource_id IS NOT NULL "
-            "AND replan_caused_by_booking_id IS NULL)))",
+            "(replan_cause IN ('resource_deactivated', 'resource_moved', 'person_absent') "
+            "AND replan_caused_by_resource_id IS NOT NULL AND replan_caused_by_booking_id IS NULL)))",
             name="ck_planning_booking_replan",
         ),
         CheckConstraint("(status = 'released') = (released_at IS NOT NULL)", name="ck_planning_booking_released"),

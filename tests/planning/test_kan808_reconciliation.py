@@ -12,15 +12,20 @@ from sqlalchemy import select, update
 
 from app.core.reconciliation import ReconciliationAlarm
 from app.planning import reconciliation
+from app.planning.models.fixed_break import FixedBreak
+from app.planning.models.person_absence import PersonAbsence
 from app.planning.models.person_hours import PersonHours
 from app.planning.models.resource import Resource
 from app.planning.services import lists, resources
+from app.planning.services.fixed_breaks import apply_break
+from app.planning.services.person_absences import apply_absence
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import Location
 from app.worktime.models.person import WorktimePerson
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.planning_support import LONG_AGO, give_hours
+from tests.worktime_support import absence_payload, break_payload
 
 
 @pytest.fixture()
@@ -150,3 +155,30 @@ def test_a_planner_person_whose_hours_never_arrived_is_reported(db_session, with
     assert reconciliation.run(db_session).orphans_found == 0
     _changed(db_session, hours_ago=1.5)
     assert _findings(db_session) == {(_MISSING, person_id)}
+
+
+# --- the copies of the breaks and the absences (KAN-1874) -------------------------------------------
+
+
+def test_a_copied_break_or_absence_naming_nothing_is_reported(db_session, planned):
+    dealership_id, _, _, colleague = planned
+    apply_break(db_session, dealership_id=dealership_id, payload=break_payload())
+    apply_absence(db_session, dealership_id=dealership_id, payload=absence_payload(colleague))
+    db_session.commit()
+    assert reconciliation.run(db_session).orphans_found == 0
+
+    copied_break, copied_absence = db_session.scalar(select(FixedBreak)), db_session.scalar(select(PersonAbsence))
+    copied_break.location_id = copied_absence.user_id = uuid.uuid4()
+    db_session.commit()
+    assert _findings(db_session) == {
+        ("planning_break.location_id -> location.id", copied_break.id),
+        ("planning_absence.user_id -> user.id", copied_absence.id),
+    }
+
+    copied_break.location_id, copied_absence.user_id = None, colleague
+    copied_break.tenant_id = copied_absence.tenant_id = uuid.uuid4()
+    db_session.commit()
+    assert _findings(db_session) == {
+        ("planning_break.tenant_id -> dealership.id", copied_break.id),
+        ("planning_absence.tenant_id -> dealership.id", copied_absence.id),
+    }
