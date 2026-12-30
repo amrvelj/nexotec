@@ -24,11 +24,13 @@ def _absent(w, kind, first, last=None, **fields):
 
 @pytest.fixture()
 def week(workshop):  # noqa: F811
-    """It is Wednesday, 10:00. Monday stamped 8:41, on Tuesday he was ill; a paid and an unpaid break."""
+    """It is Wednesday, 10:00. Monday stamped 8:41, on Tuesday he was ill; the Znüni is unpaid, a break
+    at 15:00 is paid."""
 
     w = workshop
     add_break(w.db, w.id)
-    add_break(w.db, w.id).counts_as_working_time = True
+    paid = add_break(w.db, w.id)
+    paid.counts_as_working_time, paid.starts_at, paid.ends_at = True, dt.time(15), dt.time(15, 15)
     marco = w.persons[w.marco]
     w.db.add_all([presence(marco, at("07:28"), at("12:02")), presence(marco, at("12:58"), at("17:05"))])
     w.db.commit()
@@ -43,11 +45,11 @@ def test_the_week_against_the_pattern(week):
     answer = week.days(week.marco, MONDAY, FRIDAY)
     assert answer["userLabel"] == "Marco Rossi"
     assert [(day["targetMinutes"], day["actualMinutes"], day["differenceMinutes"]) for day in answer["items"]] == [
-        (490, 521, 31), (490, 490, 0), (490, 150, -340), (490, None, None), (0, None, None),
+        (490, 501, 11), (490, 490, 0), (490, 130, -360), (490, None, None), (0, None, None),
     ]
     # Today is still running.
     assert answer["total"] == {
-        "targetMinutes": 980, "actualMinutes": 1011, "differenceMinutes": 31, "throughDay": "2027-01-05",
+        "targetMinutes": 980, "actualMinutes": 991, "differenceMinutes": 11, "throughDay": "2027-01-05",
     }
     ill = answer["items"][1]
     assert ill["absences"][0]["label"]["name"] == "Krankheit" and ill["absences"][0]["part"] == "whole"

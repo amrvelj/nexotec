@@ -3,7 +3,11 @@ no database, no clock. The one place that adds minutes up; `days.py` loads what 
 
 - **Owed** is `targets.target_minutes_on`: the pattern's hours without the unpaid breaks, nothing on a
   public holiday or free day, half on a half one.
-- **Worked**, of somebody who stamps, is what they stamped plus what an absence that counts as working time
+- **Stamped** time is what the presences cover less the day's unpaid breaks, as far as the person was present
+  during them (`_stamped`): coming at 09:10 takes ten minutes of a break to 09:20 off, stamping out for it
+  nothing more, and two breaks at once count once. A paid break takes nothing. They are the breaks as they
+  stand now.
+- **Worked**, of somebody who stamps, is that stamped time plus what an absence that counts as working time
   gives: of the working hours without the breaks, the share that lies in such an absence and in no
   presence, measured on what is owed. So a minute counts once, and a whole day of «Krankheit» is exactly the
   day's target. An absence that does not count («Kompensation») gives nothing, and the difference falls.
@@ -13,8 +17,6 @@ no database, no clock. The one place that adds minutes up; `days.py` loads what 
 - A presence belongs to the day it started on, the minutes after midnight included.
 - A day ahead has nothing worked yet, and one without a pattern in force owes nothing anybody knows of:
   None, never 0.
-
-The unpaid breaks are NOT taken off stamped time yet: `_stamped` is the one place where KAN-1878 does it.
 """
 
 import datetime as dt
@@ -81,15 +83,24 @@ def is_end_missing(day: dt.date, ended_at: dt.datetime | None, *, today: dt.date
     return ended_at is None and day < today
 
 
+def _rests(facts: DayFacts) -> list[Span]:
+    """The unpaid breaks of the day."""
+
+    weekday = facts.day.isoweekday()
+    return instants(facts.day, [(rest.starts_at, rest.ends_at) for rest in facts.breaks if weekday in rest.weekdays])
+
+
 def _stamped(facts: DayFacts, *, now: dt.datetime) -> list[Span]:
-    """What the presences cover. KAN-1878: less the unpaid breaks the person took."""
+    """What the presences cover without the unpaid breaks. The one place that takes breaks off stamped time:
+    one the person did not take (KAN-1878) is left out here and stays in `owed`."""
 
     today = day_in_session_zone(now)
-    return [
+    present = [
         (start, end if end is not None else max(now, start))
         for start, end in facts.presences
         if not is_end_missing(facts.day, end, today=today)
     ]
+    return subtract(present, _rests(facts))
 
 
 def _working(facts: DayFacts) -> tuple[list[Interval], list[Interval]]:
@@ -115,8 +126,7 @@ def work_out(facts: DayFacts, *, now: dt.datetime) -> DayResult:
         return DayResult(facts.day, target, None, None)
 
     hours, left = _working(facts)
-    rests = [(rest.starts_at, rest.ends_at) for rest in facts.breaks if facts.day.isoweekday() in rest.weekdays]
-    owed = subtract(instants(facts.day, left), instants(facts.day, rests))
+    owed = subtract(instants(facts.day, left), _rests(facts))
 
     def away(*, counting: bool) -> list[Span]:
         return [

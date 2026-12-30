@@ -44,14 +44,43 @@ def free(part=DayPart.WHOLE, kind=NonWorkingKind.PUBLIC_HOLIDAY) -> NonWorkingDa
     return NonWorkingDay(day=MONDAY, kind=kind, part=part, name="x", names={}, closure_id=None)
 
 
-def test_what_is_stamped_counts_to_the_minute():
-    """4:34 and 4:07. The Znüni is not taken off stamped time before KAN-1878."""
+def test_what_is_stamped_counts_to_the_minute_less_the_unpaid_break():
+    """4:34 and 4:07, less 0:20: 8:21, the PRD's own example. A paid break is not among `breaks`."""
 
-    assert day_of("07:28-12:02", "12:58-17:05") == DayResult(MONDAY, OWED, 8 * 60 + 41, 31)
+    assert day_of("07:28-12:02", "12:58-17:05") == DayResult(MONDAY, OWED, 8 * 60 + 21, 11)
+    assert day_of("07:28-12:02", "12:58-17:05", breaks=[]).actual_minutes == 8 * 60 + 41
+
+
+@pytest.mark.parametrize(
+    ("spans", "taken_off"),
+    [
+        (("09:10-12:00",), 10),
+        (("07:30-09:05",), 5),
+        (("09:05-09:15",), 10),
+        # Stamped out for it, or for a part of it: what is no presence is not taken off again.
+        (("07:30-09:00", "09:20-12:00"), 0),
+        (("07:30-09:05", "09:15-12:00"), 10),
+        (("09:20-12:00",), 0),
+    ],
+)
+def test_a_break_takes_off_what_the_person_was_present_for(spans, taken_off):
+    assert day_of(*spans).actual_minutes == day_of(*spans, breaks=[]).actual_minutes - taken_off
+
+
+def test_breaks_at_once_count_once_and_only_on_their_weekdays():
+    later = UnpaidBreak("Zweite", frozenset({1}), dt.time(9, 10), dt.time(9, 30))
+    assert day_of("07:30-12:00", breaks=[ZNUENI, later]).actual_minutes == 270 - 30
+    assert day_of("07:30-12:00", breaks=[later], day=TUESDAY).actual_minutes == 270
+
+
+def test_an_open_presence_loses_the_break_as_it_passes():
+    assert [day_of("07:30-", now=at(text)).actual_minutes for text in ("09:00", "09:12", "09:20", "09:21")] == [
+        90, 90, 90, 91,
+    ]
 
 
 def test_minutes_covered_twice_and_presences_without_length_count_once_or_not():
-    assert day_of("08:00-10:00", "09:30-11:00", "15:00-15:00").actual_minutes == 180
+    assert day_of("08:00-10:00", "09:30-11:00", "15:00-15:00", breaks=[]).actual_minutes == 180
 
 
 @pytest.mark.parametrize("spans", [("04:10-05:10",), ("12:00-13:00",), ("23:00-23:59", "18:00-18:01")])
@@ -61,15 +90,15 @@ def test_outside_the_pattern_counts_like_any_other_time(spans):
 
 def test_a_day_off_and_a_holiday_owe_nothing_and_all_of_it_is_plus():
     for facts in ({"hours": None}, {"non_working": [free()]}):
-        assert day_of("08:00-10:00", **facts) == DayResult(MONDAY, 0, 120, 120)
+        assert day_of("08:00-10:00", **facts) == DayResult(MONDAY, 0, 100, 100)  # less the Znüni
         assert day_of(**facts) == DayResult(MONDAY, 0, 0, 0)
 
 
 def test_an_open_presence_counts_up_to_now_and_after_midnight_nothing():
     spans = ("07:30-12:00", "13:00-")
-    assert day_of(*spans, now=at("14:15")).actual_minutes == 270 + 75
-    assert day_of(*spans, now=at("23:59")).actual_minutes == 270 + 659
-    assert day_of(*spans, now=at("00:00", TUESDAY)).actual_minutes == 270
+    assert day_of(*spans, now=at("14:15")).actual_minutes == 250 + 75
+    assert day_of(*spans, now=at("23:59")).actual_minutes == 250 + 659
+    assert day_of(*spans, now=at("00:00", TUESDAY)).actual_minutes == 250
 
 
 def test_minutes_after_midnight_belong_to_the_day_it_started():
