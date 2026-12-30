@@ -105,7 +105,7 @@ function routes(extra: FakeRoute[] = []): FakeRoute[] {
       match: /\/locations\/loc-1\/closures$/,
       handler: () => ({
         items: [
-          { id: 'cl-1', locationId: 'loc-1', startsOn: '2026-07-20', endsOn: '2026-08-07', reason: 'Betriebsferien', version: 1, createdAt: '', updatedAt: '', createdBy: null, updatedBy: null },
+          { id: 'cl-1', locationId: 'loc-1', startsOn: '2026-07-20', endsOn: '2026-08-07', reason: 'Sommerpause', kind: 'company_holidays', dayPart: 'whole', everyYear: false, version: 1, createdAt: '', updatedAt: '', createdBy: null, updatedBy: null },
         ],
       }),
     },
@@ -305,10 +305,10 @@ describe('LocationDetailPage (KAN-204)', () => {
     expect(within(pin).getByText('47.414100, 8.546900')).toBeInTheDocument()
     expect(within(pin).getByRole('link', { name: 'In OpenStreetMap öffnen' })).toHaveAttribute('href', expect.stringContaining('mlat=47.4141&mlon=8.5469'))
     // The holidays of the picked calendar, Solothurn-style afternoons marked.
-    const holidays = await screen.findByRole('table', { name: /^Feiertage \d{4}$/ })
+    const [holidays] = await screen.findAllByRole('table', { name: /^Feiertage \d{4}$/ })
     expect(within(holidays).getByText('Neujahrstag')).toBeInTheDocument()
     expect(within(holidays).getByText('(ab Mittag)')).toBeInTheDocument()
-    expect(await screen.findByText('Betriebsferien')).toBeInTheDocument()
+    expect(await screen.findByText('Sommerpause')).toBeInTheDocument()
     // The overrides are collapsed; the bank account is absent where banking is a 404 (ADR-100).
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith('Adressblock im Briefkopf') })).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Briefkopf und Bankverbindung dieses Standorts' }))
@@ -420,15 +420,15 @@ describe('LocationDetailPage (KAN-204)', () => {
     )
     const user = userEvent.setup()
     renderDetail()
-    await user.click(await screen.findByRole('button', { name: 'Schliessung hinzufügen' }))
+    await user.click(await screen.findByRole('button', { name: 'Freie Tage hinzufügen' }))
     const dialog = within(await screen.findByRole('dialog'))
+    await user.click(dialog.getByRole('radio', { name: 'Zusätzlicher freier Tag' }))
+    await user.type(dialog.getByRole('textbox', { name: (n) => n.startsWith('Bezeichnung') }), 'Heiligabend')
     await user.type(dialog.getByLabelText(/^Von/), '24.12.2026')
-    await user.type(dialog.getByLabelText(/^Bis/), '24.12.2026')
-    await user.type(dialog.getByRole('textbox', { name: (n) => n.startsWith('Grund') }), 'Heiligabend')
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(backend.callsTo(/\/closures$/, 'POST')).toHaveLength(1))
     const call = backend.callsTo(/\/closures$/, 'POST')[0]
-    expect(call.body).toEqual({ startsOn: '2026-12-24', endsOn: '2026-12-24', reason: 'Heiligabend' })
+    expect(call.body).toEqual({ kind: 'extra_free_day', startsOn: '2026-12-24', endsOn: '2026-12-24', reason: 'Heiligabend', dayPart: 'whole', everyYear: false })
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
   })
 
@@ -436,12 +436,13 @@ describe('LocationDetailPage (KAN-204)', () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
     renderDetail()
-    await user.click(await screen.findByRole('button', { name: 'Schliessung hinzufügen' }))
+    await user.click(await screen.findByRole('button', { name: 'Freie Tage hinzufügen' }))
     const dialog = within(await screen.findByRole('dialog'))
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
     expect(await dialog.findByText('Geben Sie das Datum «Von» ein.')).toBeInTheDocument()
     expect(dialog.getByText('Geben Sie das Datum «Bis» ein.')).toBeInTheDocument()
-    expect(dialog.getByText('Geben Sie einen Grund ein.')).toBeInTheDocument()
+    expect(dialog.getByText('Wählen Sie die Art.')).toBeInTheDocument()
+    expect(dialog.getByText('Geben Sie eine Bezeichnung ein.')).toBeInTheDocument()
     expect(backend.callsTo(/\/closures$/, 'POST')).toHaveLength(0)
   })
 
@@ -492,6 +493,6 @@ describe('LocationDetailPage (KAN-204)', () => {
     expect(screen.getByText('Nur ein Betriebs-Admin dieses Betriebs ändert dessen Standorte.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Deaktivieren' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Schliessung hinzufügen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Freie Tage hinzufügen' })).toBeNull()
   })
 })

@@ -1,13 +1,11 @@
 """The days on which nobody has to work at a location (KAN-1873, PRD Time & Absence FR-Z-27): the
-public holidays of its canton and what the Betrieb closed itself. Worktime asks through
+public holidays of its canton, the Betrieb's extra free days and its Betriebsferien. Worktime asks through
 `platform.public`, to count the days of an absence.
 
 A day may be listed twice, a public holiday inside Betriebsferien: the caller weighs them, for
 Betriebsferien are taken from somebody's holidays and a public holiday is not. Whether the location is
 open is another question (`location_open_time`: opening hours, validity), and so is whether it is
 still in use: the days of a deactivated location are answered, for an absence in the past.
-
-Every closure is Betriebsferien, a whole day, until KAN-1882 gives closures a kind and a part.
 
 Plain values only (ADR-162). SELECTs only, the same number for any number of locations.
 """
@@ -23,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.person_day import DayPart
 from app.platform.organisation.models.dealership import Location
-from app.platform.organisation.models.location_schedule import LocationClosure
+from app.platform.organisation.services.closure_days import closure_days
 from app.platform.organisation.services.holidays import MAX_YEAR, MIN_YEAR, dates_between, holidays_by_calendar
 
 # The longest absence is 731 days (ADR-522); a read may look a year around it.
@@ -105,28 +103,16 @@ def location_non_working_days(
         if calendar is not None:
             found[location_id].extend(holidays_of[calendar])
 
-    closures = db.scalars(
-        select(LocationClosure)
-        .where(
-            LocationClosure.location_id.in_(calendar_of),
-            LocationClosure.starts_on <= last_day,
-            LocationClosure.ends_on >= first_day,
-        )
-        .order_by(LocationClosure.starts_on, LocationClosure.id)
-    )
-    for closure in closures:
-        day, until = max(closure.starts_on, first_day), min(closure.ends_on, last_day)
-        while day <= until:
-            found[closure.location_id].append(
-                NonWorkingDay(
-                    day=day,
-                    kind=NonWorkingKind.COMPANY_HOLIDAYS,
-                    part=DayPart.WHOLE,
-                    name=closure.reason,
-                    names={},
-                    closure_id=closure.id,
-                )
+    for closed in closure_days(db, location_ids=list(calendar_of), first_day=first_day, last_day=last_day):
+        found[closed.closure.location_id].append(
+            NonWorkingDay(
+                day=closed.day,
+                kind=NonWorkingKind(closed.kind.value),
+                part=DayPart(closed.part.value),
+                name=closed.closure.reason,
+                names={},
+                closure_id=closed.closure.id,
             )
-            day += dt.timedelta(days=1)
+        )
     # The sort is stable, so a day keeps its public holiday before its closures.
     return {location_id: tuple(sorted(days, key=lambda day: day.day)) for location_id, days in found.items()}

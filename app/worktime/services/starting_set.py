@@ -33,6 +33,7 @@ ENTITY_TYPE = "worktime_starting_set"
 EDITION = "2026-12"
 # What «Krank melden» reports with, whatever the Betrieb calls it since: a sample keeps its code.
 SICKNESS = "sickness"
+HOLIDAYS = "holidays"
 
 
 @dataclass(frozen=True)

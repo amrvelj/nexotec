@@ -464,6 +464,8 @@ _READS = {
     "app.platform.public.list_superiors_of",
     "app.platform.public.get_only_active_location_id",
     "app.platform.public.location_non_working_days",
+    # KAN-1882: the days of one Betriebsferien, from which the people's holidays are entered; a SELECT only.
+    "app.platform.public.get_company_holidays",
     # KAN-1872: every person's working patterns, for planning's nightly comparison; SELECTs only.
     "app.worktime.public.pattern_states",
     # KAN-722: the offboarded Betriebe of a group and their sole authors, which the

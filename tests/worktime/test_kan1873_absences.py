@@ -481,4 +481,6 @@ def test_nothing_asks_why_somebody_is_ill(garage):
         "user_label_refreshed_at", "category_id", "first_day", "last_day", "weekdays", "excluded_days", "part",
         "starts_at", "ends_at", "state", "note", "entered_by", "entered_by_name", "entered_at", "decided_by",
         "decided_by_name", "decided_at", "refusal_reason",
+        # KAN-1882: the Betriebsferien it was entered from, which says nothing about an illness.
+        "source_closure_id",
     }

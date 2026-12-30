@@ -19,6 +19,8 @@ Who may do what, judged here for every write:
 Two live absences never take the same time, except a single one over a weekly series, which it takes the
 place of on that day.
 
+The holidays of a closure are a manager's one act for many people: `closure_holidays.py`.
+
 Every write takes the Betrieb's lock, is made against the absence's version, and leaves its history, an
 audit row and its fact in the same transaction. The audit row does not name the category, the note or the
 reason: the log is read by more people than an absence is. The caller checks that the actor works in the
@@ -251,14 +253,14 @@ def _refuse_beside_an_open_change(db: Session, row: WorktimeAbsence) -> None:
 # --- writing -------------------------------------------------------------------------------
 
 
-def _name_of(db: Session, user_id: uuid.UUID) -> str:
+def name_of(db: Session, user_id: uuid.UUID) -> str:
     found = get_user_display_labels(db, {user_id}).get(user_id)
     if found is None:
         raise RuntimeError(f"User {user_id} acts and does not exist.")
     return found.label[:LABEL_LENGTH]
 
 
-def _audited(row: WorktimeAbsence) -> dict[str, Any]:
+def audited(row: WorktimeAbsence) -> dict[str, Any]:
     return {"userId": str(row.user_id), "state": row.state.value, "period": stated_period(period_of(row))}
 
 
@@ -271,7 +273,7 @@ def _asked(change: WorktimeAbsenceChange) -> dict[str, Any]:
     }
 
 
-def _written(
+def written(
     db: Session,
     row: WorktimeAbsence,
     category: WorktimeAbsenceCategory,
@@ -315,7 +317,7 @@ def _written(
             details=details,
         )
     )
-    after = _audited(row)
+    after = audited(row)
     if category_changed:
         after["categoryChanged"] = True
     if note_changed:
@@ -374,7 +376,7 @@ def enter(
         occasion = AbsenceOccasion.REQUESTED
     else:
         occasion = AbsenceOccasion.REPORTED
-    now, name = utcnow(), _name_of(db, actor.user_id)
+    now, name = utcnow(), name_of(db, actor.user_id)
     row = WorktimeAbsence(
         tenant_id=dealership_id,
         user_id=user_id,
@@ -394,7 +396,7 @@ def enter(
     if occasion is AbsenceOccasion.ENTERED and (not standing.is_self or category.needs_approval):
         row.decided_by, row.decided_by_name, row.decided_at = actor.user_id, name, now
     db.add(row)
-    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now)
+    written(db, row, category, occasion, actor=actor, actor_name=name, at=now)
     return row
 
 
@@ -421,7 +423,7 @@ def change(
     check_version(row.version, expected_version, entity_name="Absence")
     _refuse_unless_theirs_to_move(row, category, standing)
     _refuse_beside_an_open_change(db, row)
-    old_period, before = period_of(row), _audited(row)
+    old_period, before = period_of(row), audited(row)
     category_changed, note_changed = entry.category_id != row.category_id, _note(entry) != row.note
     if (period, category_changed, note_changed) == (old_period, False, False):
         return row
@@ -444,16 +446,19 @@ def change(
         other_than=row.id,
     )
     row.category_id = category.id
+    if not category.takes_holiday_days:
+        # Ill during the Betriebsferien: no longer the holidays that were entered from them.
+        row.source_closure_id = None
     row.note = _note(entry)
     store_period(row, period)
     row.version += 1
-    _written(
+    written(
         db,
         row,
         category,
         AbsenceOccasion.CHANGED,
         actor=actor,
-        actor_name=_name_of(db, actor.user_id),
+        actor_name=name_of(db, actor.user_id),
         at=utcnow(),
         before=before,
         category_changed=category_changed,
@@ -479,11 +484,11 @@ def withdraw(
         occasion = AbsenceOccasion.CANCELLED
         if standing.bound:
             _refuse_ending_the_past(period_of(row))
-    before = _audited(row)
+    before = audited(row)
     row.state = AbsenceState.WITHDRAWN
     row.version += 1
-    _written(
-        db, row, category, occasion, actor=actor, actor_name=_name_of(db, actor.user_id), at=utcnow(), before=before
+    written(
+        db, row, category, occasion, actor=actor, actor_name=name_of(db, actor.user_id), at=utcnow(), before=before
     )
     return row
 
@@ -534,13 +539,13 @@ def _decide(
     check_version(row.version, expected_version, entity_name="Absence")
     if row.state is not AbsenceState.REQUESTED:
         raise _not_open()
-    before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
+    before, now, name = audited(row), utcnow(), name_of(db, actor.user_id)
     row.state = AbsenceState.APPROVED if refusal is None else AbsenceState.REFUSED
     row.refusal_reason = refusal
     row.decided_by, row.decided_by_name, row.decided_at = actor.user_id, name, now
     row.version += 1
     occasion = AbsenceOccasion.APPROVED if refusal is None else AbsenceOccasion.REFUSED
-    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before)
+    written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before)
     return row
 
 
@@ -583,7 +588,7 @@ def ask_change(
             standing=standing,
             other_than=row.id,
         )
-    before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
+    before, now, name = audited(row), utcnow(), name_of(db, actor.user_id)
     asked = WorktimeAbsenceChange(
         tenant_id=row.tenant_id,
         absence_id=row.id,
@@ -599,7 +604,7 @@ def ask_change(
     db.add(asked)
     row.version += 1
     occasion = AbsenceOccasion.CHANGE_REQUESTED
-    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
+    written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
     return row
 
 
@@ -623,7 +628,7 @@ def decide_change(
     asked = open_changes_of(db, dealership_id=row.tenant_id, absence_ids=[row.id]).get(row.id)
     if asked is None:
         raise _not_open()
-    before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
+    before, now, name = audited(row), utcnow(), name_of(db, actor.user_id)
     period = asked_period_of(asked)
     if approve and period is None:
         row.state = AbsenceState.WITHDRAWN
@@ -645,7 +650,7 @@ def decide_change(
     asked.updated_by = actor.user_id
     row.version += 1
     occasion = AbsenceOccasion.CHANGE_APPROVED if approve else AbsenceOccasion.CHANGE_REFUSED
-    _written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
+    written(db, row, category, occasion, actor=actor, actor_name=name, at=now, before=before, asked=asked)
     return row
 
 
@@ -661,10 +666,10 @@ def withdraw_change(
     asked = open_changes_of(db, dealership_id=row.tenant_id, absence_ids=[row.id]).get(row.id)
     if asked is None:
         raise _not_open()
-    before = _audited(row)
+    before = audited(row)
     asked.state = AbsenceState.WITHDRAWN
     asked.updated_by = actor.user_id
     row.version += 1
-    occasion, name = AbsenceOccasion.CHANGE_WITHDRAWN, _name_of(db, actor.user_id)
-    _written(db, row, category, occasion, actor=actor, actor_name=name, at=utcnow(), before=before, asked=asked)
+    occasion, name = AbsenceOccasion.CHANGE_WITHDRAWN, name_of(db, actor.user_id)
+    written(db, row, category, occasion, actor=actor, actor_name=name, at=utcnow(), before=before, asked=asked)
     return row

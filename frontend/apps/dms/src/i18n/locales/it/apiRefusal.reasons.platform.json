@@ -12,6 +12,7 @@
   "ui_translation_placeholders_changed": "Il testo deve mantenere i segnaposto del testo fornito.",
   "bank_account_used_by_location": "Una sede usa questo conto come conto bancario derogatorio. Rimuova prima la deroga sulla sede.",
   "closure_period_inverted": "La fine della chiusura precede il suo inizio.",
+  "closure_shape_invalid": "Le ferie aziendali sono giorni interi e non si ripetono ogni anno. Un giorno libero di mezza giornata o annuale è un solo giorno.",
   "last_active_location": "Un'azienda ha sempre almeno una sede attiva. Attivi o crei prima un'altra sede.",
   "location_address_incomplete": "Un indirizzo richiede via, numero, NPA e località.",
   "location_canton_not_swiss": "Il cantone vale solo per un indirizzo svizzero.",

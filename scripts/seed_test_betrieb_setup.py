@@ -78,6 +78,11 @@ FIXED_BREAK = {
     "countsAsWorkingTime": False,
 }
 FULL_TIME = {"name": "Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True, "days": WORKING_HOURS}
+# The Betrieb's own free day (KAN-1882), from this year on. Berchtoldstag is a public holiday of its canton.
+FREE_DAY = {
+    "kind": "extra_free_day", "reason": "Heiligabend", "dayPart": "afternoon", "everyYear": True,
+}
+FREE_DAY_ON = (12, 24)
 # Where the two people with a sample absence work.
 WORKSHOP = "Werkstatt"
 # How far ahead the sample absences lie at least: still to come while a session tries things out.
@@ -344,6 +349,18 @@ def _business(api: _Api, business: Business, missing: set[str]) -> None:
             headers={"If-Match": str(location["version"])},
         )
         print("Set the opening hours.")
+
+
+def _free_day(api: _Api, location_id: str) -> None:
+    """The location's own yearly free day, while it has no closed day of its own."""
+    path = f"/locations/{location_id}/closures"
+    if api.get("Reading the free days", path)["items"]:
+        return
+    day = dt.date(today_in_session_zone()[0].year, *FREE_DAY_ON).isoformat()
+    api.call(
+        "Adding the free day", "POST", api.betrieb + path, ok=201, json={**FREE_DAY, "startsOn": day, "endsOn": day}
+    )
+    print(f"Added the free day «{FREE_DAY['reason']}», every year.")
 
 
 def _settings(api: _Api, missing: set[str]) -> None:
@@ -631,6 +648,7 @@ def set_up(
             _business(api, business, missing)
             _settings(api, missing)
             location_id = api.get("Reading the locations", "/locations")["items"][0]["id"]
+            _free_day(api, location_id)
             _service_packages(api, _labour_rates(api, location_id))
             _planner(api, location_id, technicians)
             _own_article_group(api, missing)

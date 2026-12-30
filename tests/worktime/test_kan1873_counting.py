@@ -2,7 +2,6 @@
 rhythm, half holidays, Betriebsferien, unknown hours, whose holidays hold."""
 
 import datetime as dt
-import uuid
 from decimal import Decimal
 
 import pytest
@@ -10,10 +9,8 @@ import pytest
 from app.core.person_day import DayPart, Period
 from app.platform.identity.models.user_location import UserLocation
 from app.platform.organisation.models.dealership import Location
-from app.platform.organisation.models.location_schedule import LocationClosure
-from app.platform.organisation.services.non_working_days import NonWorkingDay, NonWorkingKind
+from app.platform.organisation.models.location_schedule import ClosureDayPart, ClosureKind, LocationClosure
 from app.worktime.models.pattern import WorktimePatternDay
-from app.worktime.services import counting
 from app.worktime.services.counting import CountHint, SkipReason, counted_days
 from tests.platform.test_kan204_locations import seed_holiday_calendars
 from tests.worktime_support import HOURS, Betrieb, add_break, add_pattern, add_person
@@ -53,22 +50,14 @@ def garage(client, db_session):
     return Garage(client, db_session)
 
 
-@pytest.fixture()
-def free(monkeypatch):
-    """Extra free days, which no closure can say yet (KAN-1882)."""
-
-    days: list[NonWorkingDay] = []
-    monkeypatch.setattr(
-        counting, "location_non_working_days",
-        lambda db, *, location_ids, first_day, last_day, **_: {
-            location_ids[0]: tuple(entry for entry in days if first_day <= entry.day <= last_day)
-        },
+def _free_day(garage, day, part, name="Sechseläuten", **fields):
+    garage.db.add(
+        LocationClosure(
+            location_id=garage.seat, starts_on=day, ends_on=day, reason=name, kind=ClosureKind.EXTRA_FREE_DAY,
+            day_part=part, **fields,
+        )
     )
-    return days
-
-
-def _free_day(day, part, name="Sechseläuten"):
-    return NonWorkingDay(day, NonWorkingKind.EXTRA_FREE_DAY, part, name, {}, uuid.uuid4())
+    garage.db.flush()
 
 
 def test_ascension_day_is_not_counted(garage):
@@ -128,8 +117,8 @@ def test_betriebsferien_are_holidays_taken(garage):
     assert garage.days(MON, FRI) == 4
 
 
-def test_a_day_half_free_takes_its_half_away(garage, free):
-    free.append(_free_day(MON, DayPart.AFTERNOON))
+def test_a_day_half_free_takes_its_half_away(garage):
+    _free_day(garage, MON, ClosureDayPart.AFTERNOON)
     found = garage.count(MON)
     assert (found.days, found.skipped[0].part, found.skipped[0].name) == (Decimal("0.5"), "afternoon", "Sechseläuten")
     morning = garage.count(MON, part=DayPart.MORNING)
@@ -137,8 +126,16 @@ def test_a_day_half_free_takes_its_half_away(garage, free):
     assert garage.days(MON, part=DayPart.AFTERNOON) == 0
     # 11:00 to 15:00: the hour before midday of eight and a half.
     assert garage.days(MON, part=DayPart.HOURS, starts_at=dt.time(11), ends_at=dt.time(15)) == Decimal("0.12")
-    free.append(_free_day(MON, DayPart.WHOLE, "Betrieb zu"))
+    _free_day(garage, MON, ClosureDayPart.WHOLE, "Betrieb zu")
     assert garage.days(MON) == 0
+
+
+def test_a_yearly_free_day_counts_nothing_in_the_years_after(garage):
+    monday = dt.date(2028, 1, 3)
+    assert garage.days(monday) == 1
+    _free_day(garage, dt.date(2027, 1, 3), ClosureDayPart.WHOLE, "Betriebsfeier", every_year=True)
+    [skipped] = garage.count(monday).skipped
+    assert (garage.days(monday), skipped.cause, skipped.name) == (0, SkipReason.EXTRA_FREE_DAY, "Betriebsfeier")
 
 
 def test_the_holidays_are_those_of_the_primary_location(garage):

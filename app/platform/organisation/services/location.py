@@ -57,6 +57,7 @@ from app.platform.organisation.schemas.location import (
 )
 from app.platform.organisation.services import holidays as holiday_service
 from app.platform.organisation.services import location_facts
+from app.platform.organisation.services.closure_days import shape_error
 from app.platform.organisation.services.dealership import get_dealership_for_update_or_404, get_dealership_or_404
 from app.platform.organisation.services.staff_reason import stated_reason
 
@@ -555,7 +556,19 @@ def _closure_snapshot(closure: LocationClosure) -> dict[str, Any]:
         "starts_on": closure.starts_on.isoformat(),
         "ends_on": closure.ends_on.isoformat(),
         "reason": closure.reason,
+        "kind": closure.kind.value,
+        "day_part": closure.day_part.value,
+        "every_year": closure.every_year,
     }
+
+
+def _refuse_unsound_shape(**shape: Any) -> None:
+    field = shape_error(**shape)
+    if field is not None:
+        raise UnprocessableEntityError(
+            f"{field} does not fit the closure's kind and period.",
+            details={"reason": "closure_shape_invalid", "field": field},
+        )
 
 
 def list_closures(db: Session, *, location_id: uuid.UUID) -> list[LocationClosure]:
@@ -581,11 +594,15 @@ def get_closure_or_404(
 
 
 def create_closure(db: Session, *, location: Location, data: ClosureCreate, actor_id: uuid.UUID) -> LocationClosure:
+    _refuse_unsound_shape(**data.model_dump(exclude={"reason"}))
     closure = LocationClosure(
         location_id=location.id,
         starts_on=data.starts_on,
         ends_on=data.ends_on,
         reason=data.reason.strip(),
+        kind=data.kind,
+        day_part=data.day_part,
+        every_year=data.every_year,
         created_by=actor_id,
         updated_by=actor_id,
     )
@@ -616,6 +633,11 @@ def update_closure(
         raise UnprocessableEntityError(
             "endsOn must not lie before startsOn.", details={"reason": "closure_period_inverted"}
         )
+    _refuse_unsound_shape(
+        starts_on=starts_on,
+        ends_on=ends_on,
+        **{name: changes.get(name, getattr(closure, name)) for name in ("kind", "day_part", "every_year")},
+    )
     before = _closure_snapshot(closure)
     for field, value in changes.items():
         setattr(closure, field, value.strip() if field == "reason" else value)

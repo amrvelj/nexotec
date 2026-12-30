@@ -12,6 +12,7 @@
   "ui_translation_placeholders_changed": "Der Text muss die Platzhalter des ausgelieferten Textes behalten.",
   "bank_account_used_by_location": "Ein Standort verwendet dieses Konto als abweichende Bankverbindung. Entfernen Sie die Abweichung zuerst beim Standort.",
   "closure_period_inverted": "Das Ende der Schliessung liegt vor ihrem Beginn.",
+  "closure_shape_invalid": "Betriebsferien sind ganze Tage und nicht jährlich. Ein halber oder jährlicher freier Tag ist ein einzelner Tag.",
   "last_active_location": "Ein Betrieb hat immer mindestens einen aktiven Standort. Aktivieren oder erfassen Sie zuerst einen anderen.",
   "location_address_incomplete": "Eine Adresse braucht Strasse, Nummer, PLZ und Ort.",
   "location_canton_not_swiss": "Der Kanton gilt nur für eine Schweizer Adresse.",

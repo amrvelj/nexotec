@@ -113,6 +113,16 @@ class WorktimeAbsence(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, Time
         Index("ix_worktime_absence_tenant_user_last_day", "tenant_id", "user_id", "last_day"),
         Index("ix_worktime_absence_tenant_state", "tenant_id", "state"),
         Index("ix_worktime_absence_category_id", "category_id"),
+        # Entering the holidays of a closure again enters nobody twice.
+        Index(
+            "uq_worktime_absence_closure_user",
+            "tenant_id",
+            "source_closure_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("source_closure_id IS NOT NULL AND state = 'approved'"),
+            sqlite_where=text("source_closure_id IS NOT NULL AND state = 'approved'"),
+        ),
         *_period_checks("worktime_absence"),
     )
 
@@ -126,6 +136,11 @@ class WorktimeAbsence(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, Time
     weekdays: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     # ISO dates in order, each a day the period would cover.
     excluded_days: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    # The Betriebsferien it was entered from (`services/closure_holidays.py`). The closure may have been
+    # deleted since, and the holidays stand, so the reconciliation does not look for it.
+    source_closure_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (LocationClosure.id). No DB-level FK."
+    )
     part: Mapped[DayPart] = mapped_column(StoredEnum(DayPart, length=16), nullable=False)
     starts_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True)
     ends_at: Mapped[dt.time | None] = mapped_column(Time, nullable=True)
