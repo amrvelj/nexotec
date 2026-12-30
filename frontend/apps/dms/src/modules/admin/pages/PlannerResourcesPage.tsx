@@ -9,6 +9,7 @@ import type {
   QualificationList,
   ResourceList,
   ResourceRead,
+  SampleConfirmations,
   TechnicianTypeList,
   WorkplaceTypeList,
 } from '../../../api/types'
@@ -101,6 +102,8 @@ export function PlannerResourcesPage() {
   )
   const [hoursFor, setHoursFor] = useState<ResourceRead | null>(null)
   const [deactivating, setDeactivating] = useState<ResourceRead | null>(null)
+  // KAN-1639: how many samples «Alle bestätigen» could not confirm (changed or gone meanwhile).
+  const [notConfirmed, setNotConfirmed] = useState(0)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: plannerKey(dealershipId) })
   // A stale version: every dialog closes and the screen reads what is there now.
@@ -121,6 +124,7 @@ export function PlannerResourcesPage() {
     if (inFlight.current) return
     inFlight.current = true
     clear()
+    setNotConfirmed(0)
     try {
       await call()
       await refresh()
@@ -163,6 +167,11 @@ export function PlannerResourcesPage() {
         </Alert>
       )}
       <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={reload} onClose={clear} />
+      {notConfirmed > 0 && (
+        <Alert color="yellow" role="status" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setNotConfirmed(0)}>
+          {t('plannerResources.samples.notConfirmed', { count: notConfirmed })}
+        </Alert>
+      )}
       {loading && <Skeleton height={240} radius="md" />}
       {/* KAN-842: not beside a load error — a role that may not even read sees no entries. */}
       {!loading && !canWrite && !loadError && (
@@ -188,6 +197,13 @@ export function PlannerResourcesPage() {
             onEdit={(entry) => setEntryDialog({ list, entry })}
             onConfirm={(entry) =>
               void run(() => api.post(`${path}/${entry.id}/confirmation`, undefined, { 'If-Match': String(entry.version) }))
+            }
+            onConfirmAll={(samples) =>
+              void run(async () => {
+                const entries = samples.map((entry) => ({ id: entry.id, version: entry.version }))
+                const answer = await api.post<SampleConfirmations>(`${path}/confirmations`, { entries })
+                setNotConfirmed(answer.refused.length)
+              })
             }
             onDelete={(entry) => setDeleting({ list, entry })}
           />

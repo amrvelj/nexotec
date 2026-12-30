@@ -105,6 +105,10 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/planning/technician-types": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/planning/qualifications": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/planning/resources": _NEW_ROW,
+    # KAN-1639 (ADR-535): «Alle bestätigen» confirms many samples at once; each row carries the version the
+    # screen showed in the body and is checked with check_version, a stale one refused alone.
+    "/v1/dealerships/{dealership_id}/planning/workplace-types/confirmations": "one If-Match per row, in the body",
+    "/v1/dealerships/{dealership_id}/planning/technician-types/confirmations": "one If-Match per row, in the body",
     # KAN-1872: the fixed breaks and the pattern templates (Verwaltung → Betrieb → Arbeitszeit).
     "/v1/dealerships/{dealership_id}/worktime/breaks": _NEW_ROW,
     # KAN-1873: an absence category; its confirmation takes If-Match like a change.

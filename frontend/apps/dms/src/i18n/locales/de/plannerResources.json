@@ -7,7 +7,11 @@
     "badge": "Muster",
     "confirm": "Bestätigen",
     "confirmNamed": "Bestätigen: {{name}}",
-    "note": "Einträge mit «Muster» stammen aus der Startvorlage von Nexotec. Bestätigen Sie sie oder passen Sie sie an."
+    "note": "Einträge mit «Muster» stammen aus der Startvorlage von Nexotec. Bestätigen Sie sie oder passen Sie sie an.",
+    "confirmAll": "Alle bestätigen",
+    "confirmAllNamed": "Alle Muster bestätigen: {{list}}",
+    "notConfirmed_one": "{{count, number}} Muster wurde nicht bestätigt: Es wurde inzwischen geändert oder entfernt. Die Liste zeigt es jetzt, wie es ist.",
+    "notConfirmed_other": "{{count, number}} Muster wurden nicht bestätigt: Sie wurden inzwischen geändert oder entfernt. Die Liste zeigt sie jetzt, wie sie sind."
   },
   "workplaceTypes": {
     "title": "Arbeitsplatztypen",

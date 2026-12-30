@@ -8,7 +8,7 @@ import {
   InlineEditField,
   offeredPredicates,
   purple,
-  semantic,
+  RefusalLine,
   sortRowsInBrowser,
   white,
   type FilterPredicate,
@@ -239,9 +239,7 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
             {t('contactDetail.externalIds.add')}
           </button>
         ))}
-      {addError && (
-        <span style={{ fontSize: 12, color: semantic.destructive.text }}>{addError}</span>
-      )}
+      {addError && <RefusalLine text={addError} />}
     </div>
   )
 }

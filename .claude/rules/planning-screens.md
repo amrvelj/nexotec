@@ -16,7 +16,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `modules/admin/components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
   without the write). It shows O6 and O7 in one read-only line — they are set on Erweitert › Grundwerte (D-A-48,
   `platform-settings.md`) —, then
-  the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;
+  the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen», and «Alle bestätigen» on a list with two or more (KAN-1639, ADR-535: `POST …/confirmations`, one version per row in the body, a stale or gone row refused alone);
   delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
   from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate
   (a confirm that says its bookings are marked) and reactivate; `personActsHere: false` marked «Arbeitet nicht mehr

@@ -26,6 +26,7 @@ import type {
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
 import { formatDateOnly } from '../../../../shared/format'
 import { useFieldHint } from '../../../../shared/useFieldHint'
+import { asFigure, figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { userWorkingTimePath } from '../users/userPaths'
@@ -53,10 +54,9 @@ const isTechnicianType = (entry: ListEntry | null): entry is TechnicianTypeRead 
 const isQualification = (entry: ListEntry | null): entry is QualificationRead => entry !== null && 'isMandatory' in entry
 
 /** A JS number from NumberInput as the decimal string the API takes (ADR-217); null when empty. */
-function factorString(value: number | string): string | null {
-  if (value === '') return null
-  const number = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(number) ? number.toFixed(2) : null
+function factorString(value: NumberEntry): string | null {
+  const figure = figureOf(value)
+  return figure === '' ? null : figure.toFixed(2)
 }
 
 const sameTranslations = (a: Record<string, string>, b: Record<string, string>) =>
@@ -99,7 +99,9 @@ export function ListEntryDialog({
   const [mandatory, setMandatory] = useState(isQualification(entry) ? entry.isMandatory : false)
   const { refusal, reloadLabel, submitting, submit } = useSave('plannerResources.saveError')
 
-  const rankValue = rank === '' ? null : Number(rank)
+  // A lone «-» reads as NaN here, so the check below says it is no whole number (KAN-1722: through numberEntry).
+  const rankFigure = asFigure(rank)
+  const rankValue = rankFigure === '' ? null : rankFigure
   const factorValue = factorString(factor)
   // KAN-847: the submit says what is missing or wrong and sends nothing; a rank or a factor out of its
   // bounds its field refuses itself (KAN-1714).
@@ -271,7 +273,8 @@ export function ResourceDialog({
     locationOptions.push({ value: resource.locationId, label: resource.locationLabel })
   }
   const types = person ? technicianTypes : workplaceTypes
-  const sortValue = sortOrder === '' ? 0 : Number(sortOrder)
+  const sortFigure = asFigure(sortOrder)
+  const sortValue = sortFigure === '' ? 0 : sortFigure
   // KAN-847: the submit says what is missing or wrong and sends nothing.
   const missing = useMissingFields({
     person: person && user === null ? t('plannerResources.missing.person') : undefined,

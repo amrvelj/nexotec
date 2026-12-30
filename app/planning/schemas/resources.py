@@ -76,6 +76,39 @@ class QualificationList(CamelModel):
     items: list[QualificationRead]
 
 
+class SampleToConfirm(CamelModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    # The version the screen showed: each row's own If-Match (KAN-1639).
+    version: int
+
+
+class SampleConfirmationsCreate(CamelModel):
+    """«Alle bestätigen» (KAN-1639): the samples of one list the screen shows, each with its version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entries: list[SampleToConfirm] = Field(min_length=1, max_length=200)
+
+
+class SampleConfirmationRefusal(CamelModel):
+    id: uuid.UUID
+    # `not_found`: gone meanwhile; `stale_version`: somebody changed it since the screen read it.
+    reason: Literal["not_found", "stale_version"]
+    current_version: int | None
+
+
+class WorkplaceTypeConfirmations(CamelModel):
+    confirmed: list[WorkplaceTypeRead]
+    refused: list[SampleConfirmationRefusal]
+
+
+class TechnicianTypeConfirmations(CamelModel):
+    confirmed: list[TechnicianTypeRead]
+    refused: list[SampleConfirmationRefusal]
+
+
 class _EntryCreate(CamelModel):
     # An unknown field is a schema 422, never silently dropped (KAN-808 review).
     model_config = ConfigDict(extra="forbid")
