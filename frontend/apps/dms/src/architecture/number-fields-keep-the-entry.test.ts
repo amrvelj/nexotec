@@ -48,10 +48,15 @@ const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 
 // Keyed by file; the list may only shrink.
 const KNOWN: Record<string, string> = {}
 // The rule's own helpers, which keep the entry and read the figure beside it on purpose; the hook scan
-// (KAN-1722) reaches into them. Keyed by file, with why.
-const ENTRY_HELPERS: Record<string, string> = {
-  'shared/useDraftFigure.ts': 'keeps the entry (`setEntry(next)`) and hands its caller the figure, a beginning held back',
+// (KAN-1722) reaches into them. Keyed by file: the one form each may hold (its code as reported), with why.
+// Any other form in the file is reported; a form no longer found fails below. The list may only shrink.
+const ENTRY_HELPERS: Record<string, { form: string; why: string }> = {
+  'shared/useDraftFigure.ts': {
+    form: 'figureOf(next)',
+    why: 'keeps the entry (`setEntry(next)`) and hands its caller the figure, a beginning held back',
+  },
 }
+const allowedInHelper = (file: string, found: string) => found.endsWith(`: ${ENTRY_HELPERS[file]?.form}`)
 
 function productionSources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -220,9 +225,17 @@ function wrongForms(source: string, fields: ReadonlySet<string> = NUMBER_FIELDS,
 describe('a number field keeps what is typed (KAN-1652)', () => {
   const files = productionSources(APP_ROOT).map((path) => ({ path, text: readFileSync(path, 'utf8') }))
   const fields = entryFields(files.filter(({ path }) => path.endsWith('.tsx')).map(({ text }) => text))
-  const offences = files
-    .map(({ path, text }) => [relative(APP_ROOT, path), wrongForms(text, fields, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)] as const)
-    .filter(([file, found]) => found.length > 0 && !(file in ENTRY_HELPERS))
+  const found = files.map(
+    ({ path, text }) => [relative(APP_ROOT, path), wrongForms(text, fields, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)] as const,
+  )
+  const offences = found
+    .map(([file, forms]) => [file, forms.filter((form) => !allowedInHelper(file, form))] as const)
+    .filter(([, forms]) => forms.length > 0)
+
+  it('each helper still holds the one form it is listed for (KAN-1722)', () => {
+    const held = Object.keys(ENTRY_HELPERS).filter((file) => found.some(([f, forms]) => f === file && forms.some((form) => allowedInHelper(file, form))))
+    expect(held).toEqual(Object.keys(ENTRY_HELPERS))
+  })
 
   it('reads the .ts files and knows the wrappers (KAN-1722)', () => {
     expect(files.filter(({ path }) => path.endsWith('.ts')).length).toBeGreaterThan(100)

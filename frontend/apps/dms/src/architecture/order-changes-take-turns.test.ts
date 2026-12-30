@@ -95,6 +95,21 @@ function headersOutsideTheTurns(source: string): string[] {
     ts.forEachChild(node, uses)
   }
   uses(file)
+  // And every function of the file such a function names or calls, however deep: its headers go beside the turn too.
+  const spread = (fn: Fn) => {
+    const visit = (node: ts.Node) => {
+      if (ts.isIdentifier(node) && named.has(node.text)) {
+        const next = named.get(node.text)!
+        if (!usedBeside.has(next)) {
+          usedBeside.add(next)
+          spread(next)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    if (fn.body) visit(fn.body)
+  }
+  ;[...usedBeside].forEach(spread)
   const insideOne = (node: ts.Node) => [...usedBeside].some((fn) => fn.pos <= node.pos && node.end <= fn.end)
   return headers
     .filter((header) => !inTurn.has(header) || insideOne(header))
@@ -130,6 +145,12 @@ describe('every change of a workshop order takes its turn (KAN-1689)', () => {
     // A function a turn names, also called beside it.
     expect(
       headersOutsideTheTurns("const send = async () => { await api.post(p, b, { 'If-Match': v }) }\nawait turns.takeTurn('a', send)\nconst again = () => send()"),
+    ).toHaveLength(1)
+    // …also when its header is one or two calls deeper.
+    expect(
+      headersOutsideTheTurns(
+        "function put(v) { return api.put(p, b, { 'If-Match': String(v) }) }\nconst mid = (v) => put(v)\nconst choose = (v) => mid(v)\nvoid billing.write('times', (version) => choose(version))\nconst again = () => mid(1)",
+      ),
     ).toHaveLength(1)
     // A function no turn reaches.
     expect(headersOutsideTheTurns("const send = async () => { await api.post(p, b, { 'If-Match': v }) }\nawait send()")).toHaveLength(1)
