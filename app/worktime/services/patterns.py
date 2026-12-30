@@ -28,6 +28,7 @@ from app.core.relative_dates import today_in_session_zone
 from app.core.uuid7 import uuid7
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
+from app.worktime.services.locks import lock_person
 from app.worktime.services.pattern_facts import publish_pattern_changed
 from app.worktime.services.platform_refs import name_of_member, person_label_for
 from app.worktime.services.rows import StoredPattern, audited_days, stored_patterns
@@ -120,15 +121,6 @@ def person_patterns(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID
 # --- writing -------------------------------------------------------------------------------
 
 
-def _lock_person(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> WorktimePerson | None:
-    return db.scalar(
-        select(WorktimePerson)
-        .where(WorktimePerson.tenant_id == dealership_id, WorktimePerson.user_id == user_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-
-
 def _person_to_write(
     db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID, label: str, actor_id: uuid.UUID | None
 ) -> WorktimePerson:
@@ -153,7 +145,7 @@ def _person_to_write(
         )
         .on_conflict_do_nothing(index_elements=["tenant_id", "user_id"])
     )
-    person = _lock_person(db, dealership_id=dealership_id, user_id=user_id)
+    person = lock_person(db, dealership_id=dealership_id, user_id=user_id)
     if person is None:  # pragma: no cover - inserted or found above, and never deleted
         raise RuntimeError("The person's row is gone.")
     return person
@@ -170,7 +162,7 @@ def _pattern_or_404(
     """The locked person at the version the caller saw, the pattern, still changeable, and the
     person's others."""
 
-    person = _lock_person(db, dealership_id=dealership_id, user_id=user_id)
+    person = lock_person(db, dealership_id=dealership_id, user_id=user_id)
     stored = stored_patterns(db, [person.id])[person.id] if person is not None else []
     pattern = next((pattern for pattern in stored if pattern.row.id == pattern_id), None)
     if person is None or pattern is None:

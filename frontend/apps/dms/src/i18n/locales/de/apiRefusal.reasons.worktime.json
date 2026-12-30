@@ -18,10 +18,12 @@
   "worktime_closure_not_their_location": "Diese Betriebsferien gelten nicht für alle gewählten Personen. Laden Sie die Seite neu.",
   "worktime_full_week_empty": "Ein Modell, das als Vollzeit gilt, braucht mindestens einen Arbeitstag.",
   "worktime_name_taken": "Es gibt bereits ein Arbeitszeitmodell mit diesem Namen.",
+  "worktime_not_present": "Sie sind gerade nicht als anwesend gestempelt.",
   "worktime_pattern_date_taken": "An diesem Tag beginnt bereits ein anderes Modell.",
   "worktime_pattern_frozen": "Dieses Modell gilt bereits und wird nicht mehr geändert. Erfassen Sie ein neues Modell ab heute oder später.",
   "worktime_pattern_invalid": "Die Arbeitszeiten passen nicht zusammen: Jede Zeit endet nach ihrem Beginn, die zweite beginnt nach dem Ende der ersten, und jeder Wochentag kommt pro Woche einmal vor.",
   "worktime_pattern_starts_before_today": "Ein weiteres Modell beginnt frühestens heute.",
+  "worktime_person_does_not_stamp": "Für Sie ist nicht eingestellt, dass Sie Kommen und Gehen stempeln.",
   "worktime_person_not_in_dealership": "Arbeitszeiten gibt es nur für Personen, die in diesem Betrieb arbeiten.",
   "worktime_refusal_reason_required": "Geben Sie an, weshalb Sie ablehnen.",
   "worktime_template_unknown": "Diese Vorlage gibt es nicht mehr. Wählen Sie eine andere."

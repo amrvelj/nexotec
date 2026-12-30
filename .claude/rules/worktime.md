@@ -27,7 +27,7 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), cl
   directions. Planning judges bookings from its own copy, fed by worktime's facts; no request of the planner calls
   into worktime (rule 11).
 - **It owns** a person's working pattern, the pattern templates, the fixed breaks, the absences and their categories
-  (built: tables, API, facts); presences, balances and the month's sheet come with their tickets.
+  (tables, API, facts) and the presences (`worktime-presence.md`); balances and the month's sheet: later.
 - **No money:** no wage, rate or cost of a person in any table, payload or screen (ruling 255).
 - **`worktime_person`**: one per user and Betrieb, made on the first write. Its `version` stands for all of the
   person's patterns: one If-Match and one row lock per person.

@@ -18,10 +18,12 @@
   "worktime_closure_not_their_location": "Queste ferie aziendali non riguardano tutte le persone scelte. Ricarichi la pagina.",
   "worktime_full_week_empty": "Un modello che vale come tempo pieno ha bisogno di almeno un giorno di lavoro.",
   "worktime_name_taken": "Esiste già un modello di orario con questo nome.",
+  "worktime_not_present": "Nessuna presenza timbrata è in corso.",
   "worktime_pattern_date_taken": "In questo giorno inizia già un altro modello.",
   "worktime_pattern_frozen": "Questo modello è già in vigore e non si modifica più. Registri un nuovo modello da oggi o più tardi.",
   "worktime_pattern_invalid": "Gli orari di lavoro non sono coerenti: ogni fascia termina dopo l'inizio, la seconda inizia dopo la fine della prima e ogni giorno compare una sola volta per settimana.",
   "worktime_pattern_starts_before_today": "Un ulteriore modello inizia al più presto oggi.",
+  "worktime_person_does_not_stamp": "Per lei non è attivata la timbratura di entrata e uscita.",
   "worktime_person_not_in_dealership": "Gli orari di lavoro esistono solo per le persone che lavorano in questa azienda.",
   "worktime_refusal_reason_required": "Indichi perché rifiuta.",
   "worktime_template_unknown": "Questo modello di base non esiste più. Ne scelga un altro."
