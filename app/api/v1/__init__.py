@@ -97,6 +97,7 @@ from app.worktime.api.absences import router as worktime_absences_router
 from app.worktime.api.away import router as worktime_away_router
 from app.worktime.api.breaks import router as worktime_breaks_router
 from app.worktime.api.categories import router as worktime_categories_router
+from app.worktime.api.closure_holidays import router as worktime_closure_holidays_router
 from app.worktime.api.patterns import router as worktime_patterns_router
 from app.worktime.api.templates import router as worktime_templates_router
 
@@ -132,6 +133,7 @@ api_v1_router.include_router(worktime_categories_router)
 api_v1_router.include_router(worktime_patterns_router)
 api_v1_router.include_router(worktime_absences_router)
 api_v1_router.include_router(worktime_away_router)
+api_v1_router.include_router(worktime_closure_holidays_router)
 api_v1_router.include_router(planning_bookings_router)
 # KAN-963: Parts' units, article groups and reasons — Dealer Administration behind the aftersales gate.
 api_v1_router.include_router(parts_master_data_router)

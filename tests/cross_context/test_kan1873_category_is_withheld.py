@@ -60,6 +60,9 @@ KINDS = {
     f"POST {BASE}/absence-categories",
     f"PUT {BASE}/absence-categories/{{category_id}}",
     f"POST {BASE}/absence-categories/{{category_id}}/confirmation",
+    # KAN-1882: the kinds a closure's holidays may be entered in, for a manager only.
+    f"GET {BASE}/closures/{{closure_id}}/holidays",
+    f"POST {BASE}/closures/{{closure_id}}/holidays",
 }
 _TELLS = re.compile(r"categor|^kind$|^note$|reason|label$|^colour$|translations$")
 # People's and places' names, which say nothing about an absence.

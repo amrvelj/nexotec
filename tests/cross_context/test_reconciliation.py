@@ -1133,7 +1133,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # never an FK target; the delete is audited with the row's values.
         "/v1/dealerships/{dealership_id}/bank-accounts/{account_id}",
         # KAN-204: a closure is a location's own child row (the dealer's
-        # Betriebsferien plan), never an FK target; the delete is audited. A
+        # Betriebsferien plan), never an FK target; the delete is audited. An
+        # absence entered from it keeps its id (KAN-1882): the holidays stand
+        # without it, and worktime can still withdraw them. A
         # location itself has no DELETE — it is deactivated (A-RULE-1).
         "/v1/dealerships/{dealership_id}/locations/{location_id}/closures/{closure_id}",
         # KAN-205: a logo variant — a branding_asset row (the dealership's own
