@@ -36,6 +36,7 @@ const topbar = (page: Page) =>
       stamp: stamp && {
         text: label(stamp).textContent,
         toNew: box(button).left - box(stamp).right,
+        room: box(button).left - box(stamp).left,
         height: box(stamp).height,
       },
       gap: parseFloat(getComputedStyle(bar).columnGap),
@@ -97,8 +98,8 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
   })
 }
 
-// KAN-1876: «Kommen» or «Gehen» stands left of «+ Neu» for who stamps. Both keep their words at every width; the search,
-// then the breadcrumb, gives way.
+// KAN-1876: «Kommen» or «Gehen» stands left of «+ Neu» for who stamps. Both keep their words at every width; the search
+// gives way by the button's room, then the breadcrumb is cut.
 const STAMPING = ['contacts', 'service_orders', 'own_time']
 const PRESENT = () => ({ stamps: true, open: { id: 'presence-1', startedAt: new Date().toISOString() } })
 const WORDS = {
@@ -131,7 +132,8 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
         expect(Math.abs(bar.buttonToEnd), `${width} px: «+ Neu» ends with the bar`).toBeLessThanOrEqual(1)
         expect(bar.searchToButton, `${width} px: the search ends before the first button`).toBeGreaterThanOrEqual(bar.gap - 1)
         expect(bar.trailToSearch, `${width} px: the breadcrumb ends before the search`).toBeGreaterThanOrEqual(bar.gap - 1)
-        if (width >= 1024) expect(bar.searchWidth, `${width} px: the search`).toBeGreaterThanOrEqual(width >= 1280 ? 500 : 440)
+        // The search gives up the button's room at most (`topbarBreadcrumb.layout.ts` for why).
+        if (width >= 1280) expect(bar.searchWidth, `${width} px: the search`).toBeGreaterThanOrEqual(560 - bar.stamp!.room - 1)
         if (width >= 1280) expect(bar.segments[2].cut, `${width} px: the last segment`).toBe(false)
       }
     })

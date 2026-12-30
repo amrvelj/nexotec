@@ -42,8 +42,9 @@ describe("Topbar breadcrumb — one line, ellipsis, record name last (KAN-301)",
   it("shrinks the leading segments before the record name", () => {
     const { container } = renderTopbar(["Stammdaten", "Kontakte", "Marco Rossi"]);
     const [first, second, last] = Array.from(container.querySelectorAll<HTMLElement>("[data-breadcrumb-segment]"));
-    expect(Number(first.style.flexShrink)).toBeGreaterThan(Number(last.style.flexShrink));
-    expect(Number(second.style.flexShrink)).toBeGreaterThan(Number(last.style.flexShrink));
+    // By far: at 1000 to 1 the name lost a twentieth of a pixel, and its last letters to the «…».
+    expect(Number(first.style.flexShrink)).toBeGreaterThan(Number(last.style.flexShrink) * 100_000);
+    expect(Number(second.style.flexShrink)).toBeGreaterThan(Number(last.style.flexShrink) * 100_000);
   });
 });
 
@@ -110,12 +111,30 @@ describe("Topbar breadcrumb — the dashboard is the root, screens are links (KA
 // trail fits. Measured in a real browser by the layout lane
 // (`apps/dms/e2e-layout/topbarBreadcrumb.layout.ts`); here the tracks are pinned.
 describe("Topbar — the breadcrumb may take the space right of the search (KAN-946)", () => {
-  it("sizes the left track from half the free space up to the trail's own width; the right one gives way, never below its actions, and in a narrow window the search (KAN-910), by what the actions measure (KAN-1876)", () => {
-    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 210 } as DOMRect);
-    const { container } = render(<Topbar breadcrumb={["Données de base", "Contacts", "Nouveau contact"]} />);
-    const columns = (container.querySelector("header") as HTMLElement).style.gridTemplateColumns;
+  function widths(leadingAction?: string) {
+    const measured = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return { width: this.hasAttribute("data-topbar-actions") ? 210 : 120 } as DOMRect;
+      });
+    const { container } = render(<Topbar breadcrumb={["Données de base", "Contacts"]} actions="Neu" leadingAction={leadingAction} />);
     measured.mockRestore();
-    expect(columns).toMatch(/^minmax\(min\(.*- 210px\), auto\) min\(560px, 100% - .*- 380px\) minmax\(max-content, 1fr\)$/);
+    const [trail, search, slot] = Array.from(container.querySelector("header")!.children as HTMLCollectionOf<HTMLElement>);
+    return { trail: trail.style, search: search.style, slot: slot.style };
+  }
+
+  it("gives the trail half the free space at least, never the room of the measured actions, which keep their width", () => {
+    const { trail, slot } = widths();
+    expect(trail.minWidth).toMatch(/^min\(.*560px.* \/ 2.*210px.*560px.*\)$/);
+    expect(slot.flexShrink).toBe("0");
+  });
+
+  it("takes the leading action's room off the search, before the trail loses anything (KAN-1876)", () => {
+    const alone = widths();
+    expect(alone.search.minWidth).toMatch(/^min\(560px - 0px, .*210px.*170px.*\)$/);
+    const both = widths("Kommen");
+    expect(both.search.minWidth).toMatch(/^min\(560px - 120px - .+, .*210px.*170px.*\)$/);
+    expect(Number(both.search.flexShrink)).toBeGreaterThan(Number(both.trail.flexShrink) * 100_000);
   });
 });
 
@@ -129,7 +148,7 @@ describe("Topbar actions (KAN-1259)", () => {
     );
     const slot = container.querySelector<HTMLElement>("[data-topbar-actions]")!;
     expect(slot.lastElementChild).toBe(screen.getByRole("button", { name: "Neu" }));
-    expect(slot.style.justifyContent).toBe("flex-end");
+    expect(slot.style.marginLeft).toBe("auto");
     expect(container.querySelector("header")!.lastElementChild).toBe(slot);
 
     rerender(

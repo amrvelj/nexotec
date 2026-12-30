@@ -61,5 +61,6 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
 - **The button (`StampControl`; the desktop's top bar, left of «+ Neu»):** drawn from `my-stamp`, asked live on focus and after a stamp,
   as a background request and by no timer; never for staff or without `own_time`. An open presence of an earlier day is
   no «Gehen». A button that has just turned takes no press for two seconds, so no double tap stamps the other way. A stamp carries no
-  Idempotency-Key: a second «Kommen» finds the first, a «Gehen» names its presence. The bar measures its actions
-  (`Topbar`) and the search gives way; no width of a word is written down.
+  Idempotency-Key: a second «Kommen» finds the first, a «Gehen» names its presence. It is the kit's
+  `leadingAction` (`Topbar`), measured, no width of a word written down: its room comes off the search, never off the
+  breadcrumb, which is cut no more than without the button (KAN-946; `topbarBreadcrumb.layout.ts`).

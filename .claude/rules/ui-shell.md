@@ -38,8 +38,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   puts it first on every screen as a link — drawn as the dashboard icon alone, the label its
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. With a customer's Betrieb open there is no root (`platform-commissioning.md`). Account chrome lives only in the sidebar footer; the top bar carries
-  the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
-  and, left of it, «Kommen» / «Gehen» for whoever stamps (PRD Time & Absence, KAN-1876; `worktime-presence.md`); nothing else (ADR-380 (1), ADR-393).
+  the breadcrumb, search and, at its right end, the kit's `actions` — the DMS's «+ Neu» —
+  and, left of it (`leadingAction`), «Kommen» / «Gehen» for whoever stamps (PRD Time & Absence, KAN-1876; `worktime-presence.md`); nothing else (ADR-380 (1), ADR-393).
 - What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
