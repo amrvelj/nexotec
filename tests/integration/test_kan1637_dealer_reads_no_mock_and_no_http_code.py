@@ -30,6 +30,7 @@ from app.integration.public import IntegrationStatusProvider
 from app.integration.services import gateway, notifications, resilience
 from tests.identity_support import platform_admin_headers
 from tests.integration.test_integration_idempotency import _manager_token
+from tests.response_text import without_ids_and_times
 
 NOW = dt.datetime(2026, 12, 27, 10, 0, tzinfo=dt.UTC)
 _NOT_PRODUCTION = ("development", "test", "staging")
@@ -175,7 +176,7 @@ def test_nexotec_staff_see_the_demo_provider_on_production_too(client, db_sessio
 
 
 def test_a_licence_options_http_status_and_error_name_are_for_staff_only(client, db_session, betrieb):
-    tenant_id, mock, real = betrieb
+    tenant_id, _mock, real = betrieb
     db_session.add(
         IntegrationEntitlementProbe(
             connection_id=real.id, capability_code="vin", outcome=ProbeOutcome.DECLINED, http_status=403,
@@ -192,7 +193,9 @@ def test_a_licence_options_http_status_and_error_name_are_for_staff_only(client,
     assert probe(_manager(tenant_id)) == ("declined", None, None)
     assert probe(platform_admin_headers()) == ("declined", 403, "Request was declined")
     listed = client.get("/v1/integrations/connections", headers=_manager(tenant_id)).text
-    assert "Request was declined" not in listed and "403" not in listed.replace(str(real.id), "").replace(str(mock.id), "")
+    # Every id and time taken out, not only the two connections': the tenant's and providers' ids and the
+    # microsecond timestamps hold `403` now and then (KAN-1836).
+    assert "Request was declined" not in listed and "403" not in without_ids_and_times(listed)
 
 
 def test_a_test_that_passes_clears_the_last_failure(db_session, betrieb, monkeypatch):
@@ -270,3 +273,50 @@ def test_every_failure_of_a_connection_says_a_kind_of_its_own():
     ours = {c for c in below(ProviderGatewayError) - {ProviderGatewayError} if c.__module__.startswith("app.")}
     assert {c.__name__ for c in ours if c.failure is ConnectionFailure.OTHER} == {"UnknownProviderError"}
     assert {c.failure for c in ours} == set(ConnectionFailure)
+
+
+def test_the_list_hands_a_dealer_no_probes_http_status_or_error_name_field_by_field(client, db_session, betrieb):
+    """KAN-1834: the list and the detail are one serializer (`api/connections.py::_connection_read`), gated by
+    the caller's role alone, so the list never carries a probe's `httpStatus` or `providerError` for a dealer —
+    read field by field here, not by searching the body's text."""
+
+    tenant_id, _mock, real = betrieb
+    db_session.add(
+        IntegrationEntitlementProbe(
+            connection_id=real.id, capability_code="vin", outcome=ProbeOutcome.DECLINED, http_status=403,
+            provider_error="Request was declined", probed_at=NOW,
+        )
+    )
+    db_session.commit()
+
+    def probes(headers) -> list[tuple]:
+        listed = client.get(f"/v1/integrations/connections?tenantId={tenant_id}", headers=headers)
+        assert listed.status_code == 200, listed.text
+        return [
+            (p["outcome"], p["httpStatus"], p["providerError"])
+            for item in listed.json()["items"]
+            for p in item["entitlementProbes"]
+        ]
+
+    assert probes(_manager(tenant_id)) == [("declined", None, None)]
+    assert probes(platform_admin_headers()) == [("declined", 403, "Request was declined")]
+
+
+def test_an_id_holding_403_is_no_leak_of_the_status(client, db_session):
+    """KAN-1834's failure, made certain: the Betrieb's random id held `403`, and the test searched the raw
+    list for it. The list says no status (above); only the id did."""
+
+    tenant_id = uuid.UUID("0f3a9c2e-c788-4031-9d2e-5a1b2c3d4e5f")
+    real = _connection(db_session, _provider(db_session, "auto_i_dat", "auto-i-dat"), tenant_id)
+    db_session.add(
+        IntegrationEntitlementProbe(
+            connection_id=real.id, capability_code="vin", outcome=ProbeOutcome.DECLINED, http_status=403,
+            provider_error="Request was declined", probed_at=NOW,
+        )
+    )
+    db_session.commit()
+
+    listed = client.get("/v1/integrations/connections", headers=_manager(tenant_id)).text
+
+    assert "403" in listed  # what the search of the raw text tripped over: the tenant's id
+    assert "Request was declined" not in listed and "403" not in without_ids_and_times(listed)
