@@ -1,21 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { api } from '../api/client'
-import { ProtectedRoute } from '../shared/routes/ProtectedRoute'
-import { PerSession } from '../shared/sessionDuties'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, ALL_READABLE_MODULES, installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
-import { renderWithProviders } from '../test/renderWithProviders'
-import { useAuth } from './AuthContext'
 
 // KAN-1811: the session is one cookie for every tab of the browser. After another person signs in, the Betrieb is
 // switched or somebody signs out in one tab, the other tab showed the first person and Betrieb while its requests ran
 // as the new session — a save there went out in the wrong name. Now it notices before it shows or sends anything more,
-// and starts afresh with the session that is on. Two tabs of one browser: two app trees, one cookie (the fake API),
-// one BroadcastChannel between them.
+// and starts afresh with the session that is on. Two tabs of one browser: two app trees, each with its own instances
+// of the app's modules (`vi.resetModules`: its own signed-in user, its own requests), as two tabs have; one cookie (the
+// fake API), one BroadcastChannel between them.
 
 const NOW = '2026-12-01T09:00:00Z'
 const BETRIEBE = {
@@ -27,9 +23,12 @@ type Person = keyof typeof PEOPLE
 type Betrieb = keyof typeof BETRIEBE
 
 /** The API behind one cookie: sign-in, switch and sign-out change it; every answer follows it. */
-function installBrowser(start: { person: Person; betrieb: Betrieb }): { backend: FakeBackend; saves: { note: unknown; as: string }[] } {
+let meDelayMs = 0
+
+function installBrowser(start: { person: Person; betrieb: Betrieb }) {
   let cookie: { person: Person; betrieb: Betrieb } | null = { ...start }
   const saves: { note: unknown; as: string }[] = []
+  const layouts: { as: string }[] = []
   const me = () => {
     const { person, betrieb } = cookie!
     return {
@@ -47,7 +46,22 @@ function installBrowser(start: { person: Person; betrieb: Betrieb }): { backend:
     }
   }
   const backend = installFakeBackend([
-    { method: 'GET', match: /^\/auth\/me$/, handler: () => (cookie ? me() : status(401, { error: { code: 'unauthorized' } })) },
+    {
+      method: 'GET', match: /^\/auth\/me$/,
+      handler: () => {
+        // The answer is the cookie as it is when asked; a slow line delivers it later.
+        const answer = cookie ? me() : status(401, { error: { code: 'unauthorized' } })
+        return meDelayMs ? new Promise((resolve) => setTimeout(() => resolve(answer), meDelayMs)) : answer
+      },
+    },
+    { method: 'GET', match: /^\/me\/preferences\/grid:desk$/, handler: () => ({ payload: {} }) },
+    {
+      method: 'PUT', match: /^\/me\/preferences\/grid:desk$/,
+      handler: () => {
+        layouts.push({ as: cookie ? cookie.person : 'nobody' })
+        return { payload: {} }
+      },
+    },
     {
       method: 'POST', match: /^\/auth\/login$/,
       handler: (req) => {
@@ -72,26 +86,39 @@ function installBrowser(start: { person: Person; betrieb: Betrieb }): { backend:
       },
     },
   ])
-  return { backend, saves }
+  return { backend: backend as FakeBackend, saves, layouts, cookie: () => cookie }
 }
 
-/** A screen of the desk: who it shows, a field typed into, its save — and the three ways to change the session. */
-function Desk() {
-  const { user, activeDealership, login, logout, switchDealership } = useAuth()
-  const [note, setNote] = useState('')
-  return (
-    <div>
-      <p data-testid="shown">{`${user?.firstName}/${activeDealership?.legalName}`}</p>
-      <input aria-label="Notiz" value={note} onChange={(e) => setNote(e.target.value)} />
-      <button type="button" onClick={() => void api.post('/notes', { note })}>Speichern</button>
-      <button type="button" onClick={() => void login('bruno@example.ch', 'pw')}>Bruno meldet sich an</button>
-      <button type="button" onClick={() => void switchDealership('sued')}>Zu Süd wechseln</button>
-      <button type="button" onClick={() => void logout()}>Abmelden</button>
-    </div>
-  )
-}
+/** One tab: the app's modules loaded afresh, a screen of the desk under them — who it shows, a field typed into, its
+ * save, a column width kept as a preference — and the three ways to change the session. */
+async function openTab() {
+  vi.resetModules()
+  await import('../test/texts') // this tab's own i18n, loaded as the test setup loads the first one
+  const { api } = await import('../api/client')
+  const { ProtectedRoute } = await import('../shared/routes/ProtectedRoute')
+  const { PerSession } = await import('../shared/sessionDuties')
+  const { usePersistedPreference } = await import('../shared/usePersistedPreference')
+  const { renderWithProviders } = await import('../test/renderWithProviders')
+  const { useAuth } = await import('./AuthContext')
 
-function openTab() {
+  function Desk() {
+    const { user, activeDealership, login, logout, switchDealership } = useAuth()
+    const [note, setNote] = useState('')
+    const layout = usePersistedPreference('grid:desk', 'dms.desk', { schemaVersion: 1, width: 100 })
+    return (
+      <div>
+        <p data-testid="shown">{`${user?.firstName}/${activeDealership?.legalName}`}</p>
+        <input aria-label="Notiz" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button type="button" onClick={() => void api.post('/notes', { note })}>Speichern</button>
+        <button type="button" onClick={() => layout.update({ width: layout.value.width + 10 })}>Spalte breiter</button>
+        <button type="button" onClick={() => void login('bruno@example.ch', 'pw')}>Bruno meldet sich an</button>
+        <button type="button" onClick={() => void switchDealership('sued')}>Zu Süd wechseln</button>
+        <button type="button" onClick={() => void switchDealership('nord')}>Zu Nord wechseln</button>
+        <button type="button" onClick={() => void logout()}>Abmelden</button>
+      </div>
+    )
+  }
+
   const { container } = renderWithProviders(
     <Routes>
       {/* As both shells mount a page: anew for each person and Betrieb (ADR-509). */}
@@ -105,15 +132,18 @@ function openTab() {
 
 async function twoTabs() {
   const browser = installBrowser({ person: 'anna', betrieb: 'nord' })
-  const first = openTab()
-  const second = openTab()
+  const first = await openTab()
+  const second = await openTab()
   for (const tab of [first, second]) await waitFor(() => expect(tab.getByTestId('shown')).toHaveTextContent('Anna/Garage Nord AG'))
   // The other tab has an entry typed, not saved.
   await userEvent.type(second.getByRole('textbox', { name: 'Notiz' }), 'für Anna')
   return { ...browser, first, second }
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  meDelayMs = 0
+  cleanup()
+})
 
 describe('two tabs of one browser (KAN-1811)', () => {
   it('another person signing in in one tab: the other shows them, starts afresh, and saves as them', async () => {
@@ -161,5 +191,31 @@ describe('two tabs of one browser (KAN-1811)', () => {
     // The other tab read the session once; the tab that switched read nothing more.
     expect(reads() - before).toBe(1)
     expect(first.getByTestId('shown')).toHaveTextContent('Anna/Garage Süd AG')
+  })
+
+  it('a column width of the first person still waiting to be saved is not saved in the next one\'s name', async () => {
+    const { first, second, layouts } = await twoTabs()
+    meDelayMs = 50
+    await userEvent.click(second.getByRole('button', { name: 'Spalte breiter' })) // on its debounce
+
+    await userEvent.click(first.getByRole('button', { name: 'Bruno meldet sich an' }))
+
+    await waitFor(() => expect(second.getByTestId('shown')).toHaveTextContent('Bruno/Garage Nord AG'))
+    await new Promise((resolve) => setTimeout(resolve, 800)) // past the debounce
+    expect(layouts.filter(({ as }) => as !== 'anna')).toEqual([])
+  })
+
+  it('two changes while the other tab still reads the first: it shows the session that is on', async () => {
+    const { first, second, cookie } = await twoTabs()
+    meDelayMs = 300
+
+    await userEvent.click(first.getByRole('button', { name: 'Zu Süd wechseln' }))
+    await waitFor(() => expect(first.getByTestId('shown')).toHaveTextContent('Anna/Garage Süd AG'))
+    await userEvent.click(first.getByRole('button', { name: 'Zu Nord wechseln' }))
+    await waitFor(() => expect(first.getByTestId('shown')).toHaveTextContent('Anna/Garage Nord AG'))
+
+    expect(cookie()).toEqual({ person: 'anna', betrieb: 'nord' })
+    await new Promise((resolve) => setTimeout(resolve, 900)) // both reads answered
+    expect(second.getByTestId('shown')).toHaveTextContent('Anna/Garage Nord AG')
   })
 })
