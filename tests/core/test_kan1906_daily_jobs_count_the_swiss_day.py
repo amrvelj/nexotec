@@ -81,3 +81,24 @@ def test_the_day_marked_done_is_the_swiss_day_the_job_evaluated(db_session, expi
     assert _run_at(db_session, clock, _utc(12, 31, 22, 59)) == [], "22:59 UTC is still the Swiss 31st"
     assert _run_at(db_session, clock, _utc(12, 31, 23, 0)) == ["integration_expiry_warnings"]
     assert evaluated == [dt.date(2026, 12, 31), dt.date(2027, 1, 1)]
+
+
+def test_a_cycle_that_crosses_swiss_midnight_marks_a_later_job_for_the_day_it_runs_in(db_session, monkeypatch):
+    """A slow job early in a cycle that started at 22:59:30 UTC (23:59:30 Swiss): the next job runs after
+    Swiss midnight, evaluates the new Swiss day and must be marked for it, not for the day before."""
+
+    clock = {"now": _utc(12, 30, 22, 59)}
+    evaluated: list[dt.date] = []
+    monkeypatch.setattr(daily_scheduler, "utcnow", lambda: clock["now"])
+
+    def slow(db):
+        clock["now"] = _utc(12, 30, 23, 1)  # its work took two minutes, past Swiss midnight
+
+    register_daily_job("slow", slow)
+    register_daily_job("counts_a_day", lambda db: evaluated.append(daily_scheduler.day_in_session_zone(clock["now"])))
+
+    assert run_due_daily_jobs(db_session) == ["slow", "counts_a_day"]
+    assert evaluated == [dt.date(2026, 12, 31)]
+    # The next cycle, still on the Swiss 31st: «counts_a_day» is done for it; «slow» is due for the 31st.
+    assert run_due_daily_jobs(db_session) == ["slow"]
+    assert evaluated == [dt.date(2026, 12, 31)]

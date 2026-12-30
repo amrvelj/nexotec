@@ -154,8 +154,7 @@ def _has_run_today(db: Session, *, job_name: str, today: dt.date) -> bool:
 
 def run_due_daily_jobs(db: Session, *, today: dt.date | None = None, now: dt.datetime | None = None) -> list[str]:
     """Runs every registered job not yet marked done today (the Swiss day,
-    KAN-1906), in
-    registration order. Returns the names of jobs that ran (successfully)
+    KAN-1906), in registration order. Returns the names of jobs that ran (successfully)
     this call. A job that raises is logged and skipped — never marked
     done, so it is retried later the same day, once its backoff has passed
     (KAN-303, module docstring) — and never allowed to stop a later job in
@@ -163,9 +162,8 @@ def run_due_daily_jobs(db: Session, *, today: dt.date | None = None, now: dt.dat
     """
 
     clock_given = now is not None
+    day_given = today
     now = now or utcnow()
-    # KAN-1906: the Swiss day, never the UTC clock's (module docstring).
-    today = today or day_in_session_zone(now)
     ran: list[str] = []
     for job_name, job in _REGISTRY.items():
         if not clock_given:
@@ -173,6 +171,9 @@ def run_due_daily_jobs(db: Session, *, today: dt.date | None = None, now: dt.dat
             # clock, nor this one's own failure time (its backoff counts
             # from when it failed).
             now = utcnow()
+        # KAN-1906: the Swiss day, never the UTC clock's (module docstring), worked out for each job
+        # with its own clock: a cycle that crosses Swiss midnight marks a later job for the day it runs in.
+        today = day_given or day_in_session_zone(now)
         episode = _EPISODES.get(job_name)
         if episode is not None and now < episode.next_attempt_at:
             continue
