@@ -55,7 +55,9 @@ def correct_vin(
     booking (KAN-575) — (409 `vin_correction_needs_vehicle`); the VIN is the
     one it has (422 `vin_unchanged`); another car the Betrieb holds carries it —
     on its item, its record or only its configuration (409 `vin_already_in_stock`,
-    KAN-1802, Anto's ruling 5 on KAN-1263); the configuration names a third VIN
+    KAN-1802, Anto's ruling 5 on KAN-1263; a car taken in meanwhile is found
+    only after Vehicle's step: written, then compensated); the configuration
+    names a third VIN
     (422 `configuration_vin_differs`). Vehicle's refusals pass through
     (`vin_belongs_to_other_vehicle`, `vin_names_merged_vehicle` — KAN-729,
     `vehicle_vin_changed`, `vehicle_merged`).
@@ -72,11 +74,15 @@ def correct_vin(
     after Vehicle's step it is asked again under the (Betrieb, VIN) lock the
     four intake paths take (`stock_holding.lock_vin`, ADR-503), so a create
     naming the same car is waited for and then refuses this correction — or,
-    taken after it, sees this car and is refused itself. Only the VIN's lock,
-    and only once Vehicle has committed: whoever holds Stock's advisory locks
-    never waits on a configuration row (the configurator's PATCH holds that
-    row while it waits for them), so the refusal is rolled back first, every
-    lock with it, and only then compensated.
+    taken after it, sees this car and is refused itself. That refusal, and any
+    failure of the check, comes after Vehicle has written, so Vehicle's step is
+    compensated under the item's lock, as for a failed stock write. Only the
+    VIN's lock, and only once Vehicle has committed: while Vehicle's own
+    session waits for this car's configuration row, this transaction holds no
+    advisory lock a configurator PATCH holding that row could wait for.
+    Afterwards none can: the PATCH asks for a VIN's lock only when it types a
+    VIN other than the row's (`vehicle/api/configuration.py::
+    _refuse_vin_of_a_car_in_stock`), and the row carries the new VIN by then.
 
     The caller loaded `item` with its row lock and checked If-Match."""
 
@@ -145,16 +151,10 @@ def correct_vin(
                 actor_id=actor_id,
             )
 
-    if is_valid_vin(new_vin):
-        try:
+    try:
+        if is_valid_vin(new_vin):
             lock_vin(db, tenant_id=tenant_id, vin=new_vin)
             _refuse_a_held_car(db, item=item, vin=new_vin)
-        except ConflictError:
-            db.rollback()  # the VIN's lock and the item's go before Vehicle is asked again (docstring)
-            compensate()
-            raise
-
-    try:
         _write_corrected_vin(db, item=item, old_vin=old_vin, new_vin=new_vin, reason=data.reason, actor_id=actor_id)
         db.commit()
     except Exception:
@@ -164,11 +164,8 @@ def correct_vin(
         # held — no second correction of the item slips in between. (Only a
         # failure of the COMMIT itself ends it first; reconciliation reports
         # what that leaves.) Vehicle's own session needs nothing from this one.
-        # This transaction holds the VIN's advisory lock by now (KAN-1802); a
-        # configurator PATCH of this car's configuration naming the same VIN
-        # at this instant would wait for it while holding the row Vehicle
-        # writes back — the price of keeping the item's lock, for a failure
-        # that is already rare.
+        # So for a car found under the VIN's lock (KAN-1802) and any failure
+        # of that check: Vehicle has written by now.
         compensate()
         db.rollback()
         raise

@@ -116,3 +116,28 @@ def test_the_correction_waits_for_a_create_naming_the_same_car_and_is_then_refus
     _refused_for(result["response"], expected)
     _nothing_corrected(db_session, item)
     assert len(_audit(db_session, "vin_correction_reverted")) >= 1  # Vehicle's step was undone
+
+
+def test_a_failure_of_the_check_under_the_lock_puts_vehicles_step_back(client, db_session, monkeypatch):
+    """The locked check runs after Vehicle has committed. Whatever stops it there — not only a car found — is
+    compensated, as a failed stock write is (ADR-047): the record and the configuration get the old VIN back."""
+
+    from app.inventory.services import stock_vin_correction
+
+    item, tenant_id = _bought(client, db_session, configuration_vin=BOUGHT_VIN)
+    asked = {"times": 0}
+    real = stock_vin_correction.held_with_vin
+
+    def held_with_vin(*args, **kwargs):
+        asked["times"] += 1
+        if asked["times"] == 2:  # the second asking is the one under the lock
+            raise RuntimeError("the connection was lost")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(stock_vin_correction, "held_with_vin", held_with_vin)
+
+    with pytest.raises(RuntimeError, match="connection was lost"):
+        _correct(client, _manager(tenant_id), item, new_vin=VIN)
+
+    _nothing_corrected(db_session, item)
+    assert len(_audit(db_session, "vin_correction_reverted")) >= 1
