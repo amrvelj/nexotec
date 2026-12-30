@@ -9,6 +9,7 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
   - "app/planned_people_registry.py"
   - "app/core/person_day.py"
+  - "scripts/restate_worktime_facts.py"
   - "app/platform/organisation/services/closure_days.py"
   - "app/platform/organisation/services/non_working_days.py"
   - "frontend/apps/dms/src/modules/admin/components/locations/*losure*"
@@ -40,7 +41,8 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), cl
   (ADR-294; never a database `lower()`); at most one `is_full_time`, the full week a percent is measured against.
 - **`worktime_break`**: `weekdays` is a bit mask (Monday 1 … Sunday 64); no location means every location; it is taken
   off the hours unless `counts_as_working_time`. Undated: a changed break changes past hours too, to be settled before
-  balances are built.
+  balances are built. Every write states the whole break (`worktime.break.changed`, `services/break_facts.py`); a removal
+  says `removed`, one version higher.
 - **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
   Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every
   Betrieb. A PUT replaces the whole record, so every field
@@ -116,8 +118,9 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), cl
   «Abwesend». Any other question worktime has upwards takes such a door, never an import.
 - **Facts `worktime.absence.requested`, `.approved`, `.changed`, `.cancelled` (`services/absence_facts.py`):** the whole absence
   after the write, with `categoryLabel` and `everyoneLabel` (null: «Abwesend»). Platform tells the people from them.
+  `services/restating.py` states everything again for a copy (occasion `restated`: nobody is told).
 - **Labels:** `worktime.person_labels` (a person's and an absence's user name) and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.
 - **Ownership provider:** answers nothing; a leaver's patterns are about that person and stay.
-- **`worktime.public`:** the fact's name and `pattern_states` (every person's state as the fact states it), for a
-  consumer's nightly reconciliation only, never for a request.
+- **`worktime.public`:** the facts' names; `pattern_states` and `availability_of` (hours, breaks, absences, plannable
+  minutes per person and day) for a nightly reconciliation only, never a request.

@@ -468,6 +468,8 @@ _READS = {
     "app.platform.public.get_company_holidays",
     # KAN-1872: every person's working patterns, for planning's nightly comparison; SELECTs only.
     "app.worktime.public.pattern_states",
+    # KAN-1874: the people's hours, breaks and absences per day, for the same comparison; SELECTs only.
+    "app.worktime.public.availability_of",
     # KAN-722: the offboarded Betriebe of a group and their sole authors, which the
     # History tab of a group contact hides; a SELECT only.
     "app.platform.public.get_offboarded_audit_attribution",

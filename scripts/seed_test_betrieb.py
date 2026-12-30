@@ -70,9 +70,11 @@ through `|| true`, and docker compose's may run it locally. What it does:
   holds. `seed_test_betrieb_samples.py`, a sibling of this script, holds them and says how each is
   written once.
 
-- adds two absences (KAN-1873), in the workshop, in one week to come: a technician's holidays, entered by
-  the Geschäftsführer, and two days the test technician asks for himself, signed in with his password, left
-  open for whoever tries the approval. The two get the department «Werkstatt» and the Geschäftsführer as
+- adds three absences (KAN-1873, KAN-1874), in the workshop, in one week to come: a technician's holidays,
+  entered by the Geschäftsführer; two days the test technician asks for himself, signed in with his password,
+  left open for whoever tries the approval; and two days of a third, entered after a job on the fleet
+  customer's car was booked on him. Once the events are delivered the planner shows that job «Neu
+  einplanen», and warns when it is dragged onto the first. The three get the department «Werkstatt» and the Geschäftsführer as
   superior where they have none. A person with an absence of any kind is left as they are.
 
 - adds the location's own free day (KAN-1882), «Heiligabend», an afternoon every year, while the location has

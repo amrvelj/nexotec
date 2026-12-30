@@ -72,8 +72,9 @@ _AFTERSALES_GATED = {
     # KAN-1529: the due dates and the garage's own kinds (build slice 11), a seventh;
     # KAN-1389: what a job needs and its hours to plan (build slice 6, 3.1), an eighth.
     "app.aftersales.api.": (21, 8),
-    # KAN-808: the planner resources (S7); KAN-809: the planner page — a router each.
-    "app.planning.api.": (19, 2),
+    # KAN-808: the planner resources (S7); KAN-809: the planner page; KAN-1874: whom a booking
+    # could take — a router each.
+    "app.planning.api.": (20, 3),
 }
 _AFTERSALES_PACKAGES = tuple(_AFTERSALES_GATED)
 # KAN-1504 (ADR-519, a ruled exception to rule 7): online booking's public routes, served from Aftersales'

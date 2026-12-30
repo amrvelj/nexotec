@@ -68,6 +68,7 @@
       "outside_drop_off_pick_up": "le travail se situe hors de la réception et de la restitution.",
       "resource_deactivated": "une de ses ressources a été désactivée.",
       "resource_moved": "une de ses ressources a été déplacée vers un autre site.",
+      "person_absent": "une de ses personnes est absente à ce moment.",
       "workplace_taken": "un autre véhicule occupe la place de travail – planifié au début du pointage.",
       "car_at_another_workplace": "le véhicule est au même moment sur une autre place de travail – planifié au début du pointage.",
       "person_twice_on_job": "la personne est déjà sur ce groupe au même moment – planifié au début du pointage."
@@ -99,7 +100,8 @@
     "outside_working_hours": "{{resource}} ne travaille pas à cette heure.",
     "before_drop_off": "Le travail commence avant la réception du véhicule.",
     "after_pick_up": "Le travail se termine après la restitution du véhicule.",
-    "resource_blocked": "{{resource}} est bloqué à cette heure."
+    "resource_blocked": "{{resource}} est bloqué à cette heure.",
+    "person_absent": "{{resource}} est absent à cette heure."
   },
   "block": {
     "title": "Bloquer une ressource",

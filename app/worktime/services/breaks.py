@@ -3,8 +3,8 @@
 A break holds on some weekdays, at one location or at all of them. Two breaks may carry one name
 («Mittag» at two locations) and may overlap: what is taken off a person counts once.
 
-The caller checks the role and the Betrieb and commits. Every write is audited and takes the
-Betrieb's settings lock first.
+The caller checks the role and the Betrieb and commits. Every write takes the Betrieb's settings lock
+first, is audited and states `worktime.break.changed` (`services/break_facts.py`).
 """
 
 import datetime as dt
@@ -20,8 +20,10 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import NotFoundError, UnprocessableEntityError
+from app.core.person_day import weekday_mask
 from app.core.text_collation import TextSortKey
 from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.services.break_facts import publish_break_changed, weekdays_of
 from app.worktime.services.locks import lock_settings
 from app.worktime.services.platform_refs import location_label_for
 from app.worktime.services.weeks import UnpaidBreak, minutes_of, on_the_minute
@@ -41,10 +43,6 @@ class BreakEntry:
     counts_as_working_time: bool
 
 
-def weekdays_of(row: WorktimeBreak) -> list[int]:
-    return [weekday for weekday in range(1, 8) if row.weekdays & 1 << (weekday - 1)]
-
-
 def minutes_of_break(row: WorktimeBreak) -> int:
     return minutes_of(row.ends_at) - minutes_of(row.starts_at)
 
@@ -60,10 +58,10 @@ def _checked_weekdays(entry: BreakEntry) -> int:
         raise _invalid("A break's times are local times to the minute.")
     if entry.starts_at >= entry.ends_at:
         raise _invalid("A break ends after it starts.")
-    chosen = set(entry.weekdays)
-    if not chosen or len(chosen) != len(entry.weekdays) or not chosen <= set(range(1, 8)):
-        raise _invalid("A break holds on at least one weekday, 1 (Monday) to 7 (Sunday), each named once.")
-    return sum(1 << (weekday - 1) for weekday in chosen)
+    try:
+        return weekday_mask(entry.weekdays)
+    except ValueError:
+        raise _invalid("A break holds on at least one weekday, 1 (Monday) to 7 (Sunday), each named once.") from None
 
 
 def list_breaks(db: Session, *, dealership_id: uuid.UUID) -> list[WorktimeBreak]:
@@ -146,6 +144,7 @@ def create_break(
     db.add(row)
     db.flush()
     _audit(db, row, "create", actor_id, after=_snapshot(row))
+    publish_break_changed(db, row)
     return row
 
 
@@ -172,6 +171,7 @@ def change_break(
     row.updated_by = actor_id
     db.flush()
     _audit(db, row, "update", actor_id, before=before, after=after)
+    publish_break_changed(db, row)
     return row
 
 
@@ -182,5 +182,6 @@ def delete_break(
     row = _locked_or_404(db, dealership_id=dealership_id, break_id=break_id)
     check_version(row.version, expected_version, entity_name="Break")
     _audit(db, row, "delete", actor_id, before=_snapshot(row))
+    publish_break_changed(db, row, removed=True)
     db.delete(row)
     db.flush()

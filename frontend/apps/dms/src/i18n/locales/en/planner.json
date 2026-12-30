@@ -68,6 +68,7 @@
       "outside_drop_off_pick_up": "the work lies outside drop-off and pick-up.",
       "resource_deactivated": "one of its resources was deactivated.",
       "resource_moved": "one of its resources was moved to another location.",
+      "person_absent": "one of its people is absent at that time.",
       "workplace_taken": "another car holds the workplace – planned at the clock start.",
       "car_at_another_workplace": "the car is at another workplace at the same time – planned at the clock start.",
       "person_twice_on_job": "the person is already on this group at the same time – planned at the clock start."
@@ -99,7 +100,8 @@
     "outside_working_hours": "{{resource}} does not work at this time.",
     "before_drop_off": "The work starts before the vehicle is dropped off.",
     "after_pick_up": "The work ends only after the vehicle is picked up.",
-    "resource_blocked": "{{resource}} is blocked at this time."
+    "resource_blocked": "{{resource}} is blocked at this time.",
+    "person_absent": "{{resource}} is absent at this time."
   },
   "block": {
     "title": "Block resource",

@@ -17,6 +17,7 @@ from app.core.person_day import (
     periods_overlap,
     span_on,
     subtract,
+    weekday_mask,
 )
 
 THURSDAY = dt.date(2027, 5, 6)
@@ -229,3 +230,15 @@ def test_the_same_hours_are_other_instants_after_a_clock_change():
 def test_what_the_clock_change_swallows_is_no_interval():
     assert instants(SPRING, spans("02:00-03:00", "07:30-12:00")) == [(_utc(SPRING, "05:30"), _utc(SPRING, "10:00"))]
     assert instants(AUTUMN, spans("02:00-03:00")) == [(_utc(AUTUMN, "00:00"), _utc(AUTUMN, "02:00"))]
+
+
+def test_weekdays_become_the_mask_a_period_reads():
+    assert (weekday_mask([1]), weekday_mask([7, 1]), weekday_mask(range(1, 8))) == (1, 65, 127)
+    series = Period(THURSDAY, THURSDAY + dt.timedelta(days=13), weekday_mask([5]))
+    assert days_of(series, series.first_day, series.last_day) == [FRIDAY, FRIDAY + dt.timedelta(days=7)]
+
+
+@pytest.mark.parametrize("wrong", [[], [0], [8], [1, 1]])
+def test_what_names_no_weekday_or_one_twice_is_refused(wrong):
+    with pytest.raises(ValueError):
+        weekday_mask(wrong)

@@ -78,6 +78,9 @@ from app.labour_rate_agreement_merge import (
     move_labour_rate_agreements_on_contact_merged,
 )
 from app.parts import consumers as parts_consumers
+from app.planning.consumers import ABSENCE_CONSUMERS as PLANNING_ABSENCE_CONSUMERS
+from app.planning.consumers import BREAKS_CONSUMER_NAME as PLANNING_BREAKS_CONSUMER
+from app.planning.consumers import BREAKS_EVENT_TYPE as PLANNING_BREAKS_EVENT
 from app.planning.consumers import ORDER_VEHICLE_IDENTIFIED_CONSUMER_NAME as PLANNING_ORDER_VEHICLE_IDENTIFIED_CONSUMER
 from app.planning.consumers import PERSON_HOURS_CONSUMER_NAME as PLANNING_PERSON_HOURS_CONSUMER
 from app.planning.consumers import PERSON_HOURS_EVENT_TYPE as PLANNING_PERSON_HOURS_EVENT
@@ -85,6 +88,8 @@ from app.planning.consumers import SAMPLE_NAMES_CONSUMER_NAME as PLANNING_SAMPLE
 from app.planning.consumers import SAMPLE_NAMES_EVENT_TYPE as PLANNING_SAMPLE_NAMES_EVENT
 from app.planning.consumers import STARTING_SETS_CONSUMER_NAME as PLANNING_STARTING_SETS_CONSUMER
 from app.planning.consumers import STARTING_SETS_EVENT_TYPE as PLANNING_STARTING_SETS_EVENT
+from app.planning.consumers import handle_absence_message as keep_person_absence
+from app.planning.consumers import handle_break_changed_message as keep_fixed_break_on_break_changed
 from app.planning.consumers import (
     handle_dealership_updated_message as rename_planner_samples_on_dealership_updated,
 )
@@ -632,6 +637,14 @@ def _planning(transport: InProcessTransport) -> None:
         consumer_name=PLANNING_PERSON_HOURS_CONSUMER,
         handler=keep_person_hours_on_pattern_changed,
     )
+    # KAN-1874 (ADR-522) — likewise the Betrieb's fixed breaks and the people's absences.
+    transport.register(
+        PLANNING_BREAKS_EVENT,
+        consumer_name=PLANNING_BREAKS_CONSUMER,
+        handler=keep_fixed_break_on_break_changed,
+    )
+    for event_type, consumer_name in PLANNING_ABSENCE_CONSUMERS:
+        transport.register(event_type, consumer_name=consumer_name, handler=keep_person_absence)
     # KAN-939 — a vehicle merge moves the planner's bookings of the merged record to the record the
     # car lives on (composed in app/planning_vehicle_merge.py: vehicle is above planning).
     transport.register(

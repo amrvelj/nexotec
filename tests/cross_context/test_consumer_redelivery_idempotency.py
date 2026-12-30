@@ -2038,6 +2038,43 @@ def _person_hours_on_pattern_changed(db_session, engine, monkeypatch):
     return _message(db_session, PATTERN_CHANGED_EVENT, person.id), copies
 
 
+def _breaks_on_break_changed(db_session, engine, monkeypatch):
+    """KAN-1874 (ADR-522) — a fixed break entered: the planner holds one copy of it."""
+
+    from app.planning.models.fixed_break import FixedBreak
+    from app.worktime.services.break_facts import BREAK_CHANGED_EVENT, publish_break_changed
+    from tests.worktime_support import add_break
+
+    dealership = _dealership(db_session)
+    row = add_break(db_session, dealership.id)
+    publish_break_changed(db_session, row)
+    db_session.commit()
+
+    def copies(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(FixedBreak).where(FixedBreak.break_id == row.id))
+
+    return _message(db_session, BREAK_CHANGED_EVENT, row.id), copies
+
+
+def _absence_copied(event_type: str) -> Fixture:
+    """KAN-1874 (ADR-522) — an absence's fact: the planner holds one copy of it."""
+
+    def fixture(db_session, engine, monkeypatch):
+        from app.planning.models.person_absence import PersonAbsence
+
+        message, _ = _absence_told(event_type)(db_session, engine, monkeypatch)
+        absence_id = message.aggregate_id
+
+        def copies(db: Session) -> int:
+            return db.scalar(
+                select(func.count()).select_from(PersonAbsence).where(PersonAbsence.absence_id == absence_id)
+            )
+
+        return message, copies
+
+    return fixture
+
+
 def _absence_told(event_type: str) -> Fixture:
     """KAN-1873: an absence's fact from its real producer, Sandra being the only manager: she is told of
     Marco's request, he of what she did, each once."""
@@ -2301,6 +2338,11 @@ _FIXTURES: dict[str, Fixture] = {
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,
     "planning.person_hours_on_pattern_changed": _person_hours_on_pattern_changed,
+    "planning.breaks_on_break_changed": _breaks_on_break_changed,
+    "planning.absences_on_absence_requested": _absence_copied("worktime.absence.requested"),
+    "planning.absences_on_absence_approved": _absence_copied("worktime.absence.approved"),
+    "planning.absences_on_absence_changed": _absence_copied("worktime.absence.changed"),
+    "planning.absences_on_absence_cancelled": _absence_copied("worktime.absence.cancelled"),
     "planning.sample_names_on_dealership_updated": _sample_names_on_dealership_updated,
     "worktime.sample_names_on_dealership_updated": _absence_category_names_on_dealership_updated,
 }

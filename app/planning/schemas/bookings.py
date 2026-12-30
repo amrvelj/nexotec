@@ -22,6 +22,7 @@ from app.planning.models.booking import (
     ReplanCause,
     WarningCode,
 )
+from app.planning.models.person_absence import CopiedAbsenceState
 from app.planning.models.resource import ResourceKind
 
 
@@ -107,21 +108,53 @@ class WorkIntervalRead(CamelModel):
     ends_at: dt.datetime
 
 
+class PlannerBreakRead(CamelModel):
+    """A fixed break of the location on that weekday. One that does not count as working time is not plannable."""
+
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    name: str
+    counts_as_working_time: bool
+
+
+class PlannerAbsenceLabelRead(CamelModel):
+    """Why somebody is away. All null: not for this reader, who is shown «Abwesend»."""
+
+    name: str | None
+    name_translations: dict[str, str] | None
+    colour: str | None
+
+
+class PlannerAbsenceRead(CamelModel):
+    """What an absence covers of the day. Only an approved one takes the time; a requested one is a hint, listed
+    for who may write the planner."""
+
+    starts_at: dt.datetime
+    ends_at: dt.datetime
+    state: CopiedAbsenceState
+    label: PlannerAbsenceLabelRead
+
+
 class PersonDayRead(CamelModel):
-    """A person resource's working hours of the day shown (worktime owns them).
+    """A person resource on the day shown: working hours, breaks and absences (worktime owns them).
     `hoursKnown` false: nothing is known for that date, so nothing is outside.
-    True without an interval: the person does not work that day."""
+    True without an interval: the person does not work that day, and no break is listed.
+    `plannableMinutes`: the hours less the unpaid breaks less the approved absences, null while the
+    hours are unknown. Bookings, public holidays and closures are not taken off (KAN-1769)."""
 
     resource_id: uuid.UUID
     hours_known: bool
     intervals: list[WorkIntervalRead]
+    breaks: list[PlannerBreakRead]
+    absences: list[PlannerAbsenceRead]
+    plannable_minutes: int | None
 
 
 class PlannerDayRead(CamelModel):
     """One day of one location: its bookings in the Europe/Zurich day
     `[starts_at, ends_at)` — every booking not released that holds a resource
-    of the location and overlaps the day —, the working hours of its people on
-    that date, and the grid of setting O6 there (null while it is not set)."""
+    of the location and overlaps the day —, its people on that date with
+    their hours, breaks and absences, and the grid of setting O6 there (null while it is not set)."""
 
     date: dt.date
     location_id: uuid.UUID
@@ -130,6 +163,21 @@ class PlannerDayRead(CamelModel):
     grid_minutes: int | None
     people: list[PersonDayRead]
     bookings: list[BookingRead]
+
+
+class PlannerCandidateRead(CamelModel):
+    """Somebody who can be booked at the time asked for. `requestedAbsence`: an absence not decided yet takes some
+    of it; null for who may not write the planner. `plannableMinutes`: as in the planner's day, of the day
+    the time starts on."""
+
+    resource_id: uuid.UUID
+    label: str
+    requested_absence: bool | None
+    plannable_minutes: int | None
+
+
+class PlannerCandidatesRead(CamelModel):
+    items: list[PlannerCandidateRead]
 
 
 class ConfirmedWarningWrite(CamelModel):

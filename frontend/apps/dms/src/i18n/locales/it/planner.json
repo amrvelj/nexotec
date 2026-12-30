@@ -68,6 +68,7 @@
       "outside_drop_off_pick_up": "il lavoro cade fuori dall’accettazione e dal ritiro.",
       "resource_deactivated": "una delle sue risorse è stata disattivata.",
       "resource_moved": "una delle sue risorse è stata spostata in un’altra sede.",
+      "person_absent": "una delle sue persone è assente in quel momento.",
       "workplace_taken": "un altro veicolo occupa la postazione di lavoro – pianificato all'inizio della timbratura.",
       "car_at_another_workplace": "il veicolo è nello stesso momento su un'altra postazione – pianificato all'inizio della timbratura.",
       "person_twice_on_job": "la persona è già su questo gruppo nello stesso momento – pianificato all'inizio della timbratura."
@@ -99,7 +100,8 @@
     "outside_working_hours": "{{resource}} non lavora a quest’ora.",
     "before_drop_off": "Il lavoro inizia prima che il veicolo venga consegnato.",
     "after_pick_up": "Il lavoro finisce solo dopo il ritiro del veicolo.",
-    "resource_blocked": "{{resource}} è bloccato a quest’ora."
+    "resource_blocked": "{{resource}} è bloccato a quest’ora.",
+    "person_absent": "{{resource}} è assente a quest’ora."
   },
   "block": {
     "title": "Blocca risorsa",

@@ -538,6 +538,10 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   default (KAN-963, rulings 213 and 219). Run it once after the deploy that brings such a
   consumer or set — for Parts' units and groups every Betrieb given Aftersales before that deploy
   has none until then. A repeat copies nothing; a set already copied stays as the Betrieb left it.
+- `scripts/restate_worktime_facts.py` — has worktime state its working patterns, breaks and absences
+  again (KAN-1874, ADR-522), so the planner's copies hold what was entered before planning listened. Run it
+  once with `--commit` after the deploy that brings KAN-1874, once the new worker runs; until then the planner
+  does not know those breaks and absences. A repeat changes nothing, and it repairs a damaged copy.
 
 ## Conventions for entities built on this foundation (issues #2+)
 

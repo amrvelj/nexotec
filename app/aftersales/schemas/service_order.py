@@ -811,7 +811,7 @@ class OrderBookingRead(CamelModel):
     resources: list[OrderBookingResourceRead]
     person_count: int
     # «Neu einplanen»: planning's cause (`blocked`, `outside_drop_off_pick_up`,
-    # `resource_deactivated`, `resource_moved`) and since when; None when it is in place.
+    # `resource_deactivated`, `resource_moved`, `person_absent`) and since when; None when it is in place.
     replan_cause: str | None
     replan_since: dt.datetime | None
     started: bool

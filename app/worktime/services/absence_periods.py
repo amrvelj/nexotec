@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.core.errors import UnprocessableEntityError
-from app.core.person_day import DayPart, Period, days_of
+from app.core.person_day import DayPart, Period, days_of, weekday_mask
 from app.worktime.models.absence import MAX_SPAN_DAYS, WorktimeAbsence, WorktimeAbsenceChange
 from app.worktime.services.weeks import on_the_minute
 
@@ -46,10 +46,10 @@ def checked_period(entry: PeriodEntry) -> Period:
         raise _invalid(f"An absence ends at most {MAX_SPAN_DAYS} days after its first day.", "lastDay")
     mask = None
     if entry.weekdays is not None:
-        chosen = set(entry.weekdays)
-        if not chosen or len(chosen) != len(entry.weekdays) or not chosen <= set(range(1, 8)):
-            raise _invalid("A series names its weekdays, 1 (Monday) to 7 (Sunday), each once.", "weekdays")
-        mask = sum(1 << (weekday - 1) for weekday in chosen)
+        try:
+            mask = weekday_mask(entry.weekdays)
+        except ValueError:
+            raise _invalid("A series names its weekdays, 1 (Monday) to 7 (Sunday), each once.", "weekdays") from None
     if entry.part is not DayPart.WHOLE and mask is None and entry.first_day != entry.last_day:
         raise _invalid("A part of a day is one day, or a series.", "lastDay")
     if entry.part is DayPart.HOURS:

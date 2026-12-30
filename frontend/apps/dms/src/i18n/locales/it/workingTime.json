@@ -65,7 +65,7 @@
     "title": "Tipi di assenza",
     "add": "Aggiungi tipo di assenza",
     "editTitle": "Modifica il tipo di assenza",
-    "intro": "Il Suo elenco dei motivi di assenza. I giorni festivi e le ferie aziendali vengono dalla sede e non figurano qui.",
+    "intro": "Il Suo elenco dei motivi di assenza. I giorni festivi e le ferie aziendali vengono dalla sede e non figurano qui. Il pianificatore dell'officina avvisa quando una persona viene pianificata durante un'assenza approvata.",
     "empty": "Ancora nessun tipo di assenza registrato.",
     "column": "Tipo di assenza",
     "name": "Nome",

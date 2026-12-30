@@ -43,6 +43,7 @@ from app.planning.schemas.bookings import (
     PlannerDayRead,
 )
 from app.planning.services import bookings as service
+from app.planning.services.absence_labels import plans_people
 from app.planning.services.booking_records import BookingOutcome, ConfirmedWarning
 from app.planning.services.planner_day import planner_day
 
@@ -69,11 +70,18 @@ def get_planner_day(
     principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
-    """The location's bookings of one Europe/Zurich day, its people's hours that day and its grid (O6)."""
+    """The location's bookings of one Europe/Zurich day, its people's hours, breaks and absences that day and its
+    grid (O6). Why somebody is away is told only to who may write the planner, and to no Nexotec account."""
 
     guard(db, dealership_id, principal)
     return PlannerDayRead.model_validate(
-        planner_day(db, dealership_id=dealership_id, location_id=location_id, date=date)
+        planner_day(
+            db,
+            dealership_id=dealership_id,
+            location_id=location_id,
+            date=date,
+            plans_people=plans_people(db, principal),
+        )
     )
 
 
