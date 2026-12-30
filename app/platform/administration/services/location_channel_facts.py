@@ -19,7 +19,9 @@ payloads):
 - its opening hours per department, as stored (one row per department and
   open weekday, a second interval for the lunch break);
 - the days it is closed within a horizon from `today`: its own closures and
-  the observed holidays of its holiday calendar, each day once.
+  the observed holidays of its holiday calendar, each day once. A half free
+  day of the Betrieb is not among them: the channel takes whole days only,
+  and the site is open on it. A half public holiday is listed as a whole day.
 
 Its publishing imagery is read by `location_channel_images` (KAN-784,
 ADR-209): the push consumers run in the worker, which cannot read the object
@@ -35,7 +37,8 @@ from sqlalchemy.orm import Session
 
 from app.platform.organisation.models.dealership import Dealership, Location
 from app.platform.organisation.models.holiday_calendar import Holiday
-from app.platform.organisation.models.location_schedule import LocationClosure, LocationOpeningHours
+from app.platform.organisation.models.location_schedule import ClosureDayPart, LocationOpeningHours
+from app.platform.organisation.services.closure_days import closure_days
 from app.platform.organisation.services.holidays import MAX_YEAR, MIN_YEAR, dates_in_year
 
 # How far ahead closed days are listed: a channel shows the coming year.
@@ -87,19 +90,13 @@ def closed_days_until(today: dt.date) -> dt.date:
 
 def _closed_days(db: Session, location: Location, *, today: dt.date) -> tuple[dt.date, ...]:
     until = closed_days_until(today)
-    days: set[dt.date] = set()
-    closures = db.scalars(
-        select(LocationClosure).where(
-            LocationClosure.location_id == location.id,
-            LocationClosure.ends_on >= today,
-            LocationClosure.starts_on <= until,
-        )
-    ).all()
-    for closure in closures:
-        day = max(closure.starts_on, today)
-        while day <= min(closure.ends_on, until):
-            days.update((day,))
-            day += dt.timedelta(days=1)
+    closed = {
+        (entry.day, entry.part)
+        for entry in closure_days(db, location_ids=[location.id], first_day=today, last_day=until)
+    }
+    # A free morning and a free afternoon entered one by one are a closed day too.
+    halves = (ClosureDayPart.MORNING, ClosureDayPart.AFTERNOON)
+    days = {day for day, part in closed if part is ClosureDayPart.WHOLE or all((day, half) in closed for half in halves)}
     if location.holiday_calendar_id is not None:
         holidays = list(db.scalars(select(Holiday).where(Holiday.calendar_id == location.holiday_calendar_id)).all())
         for year in range(max(today.year, MIN_YEAR), min(until.year, MAX_YEAR) + 1):

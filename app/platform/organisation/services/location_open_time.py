@@ -12,12 +12,13 @@ Parts' hours are not read here.
 0. the location is deactivated, or the day lies outside its validity
    (`valid_from`, `valid_to`) → closed all day, `location_inactive`;
 1. its weekday has no «Service» row → closed all day, `weekly_closed_day`;
-2. a closure (Betriebsferien, a single closed day) covers it → closed all
-   day, `closure`, with the closure's reason;
+2. a closure (Betriebsferien, an extra free day) covers it → closed all
+   day, `closure`, with the closure's reason; a free morning closes until
+   12:00, a free afternoon from 12:00 (`NOON`);
 3. an observed public holiday of the location's holiday calendar falls on it
    → closed all day, `public_holiday`; a half holiday (`afternoon_only`)
-   closes only from 12:00 (`HALF_HOLIDAY_FROM`, ADR-457): the morning's open
-   intervals stay, cut at 12:00;
+   closes only from 12:00 (ADR-457): the morning's open intervals stay, cut
+   at 12:00;
 4. otherwise open in the weekday's one or two intervals.
 
 Every reason that holds is listed, not only the first (Good Friday inside
@@ -52,15 +53,16 @@ from app.core.relative_dates import session_zone
 from app.platform.organisation.models.dealership import Location
 from app.platform.organisation.models.holiday_calendar import Holiday
 from app.platform.organisation.models.location_schedule import (
-    LocationClosure,
+    ClosureDayPart,
     LocationDepartment,
     LocationOpeningHours,
 )
+from app.platform.organisation.services.closure_days import ClosureDay, closure_days
 from app.platform.organisation.services.holidays import MAX_YEAR, MIN_YEAR, dates_between
 
 # A half public holiday («Nachmittag frei», e.g. 1 May in Solothurn) is closed
-# from noon (ADR-457).
-HALF_HOLIDAY_FROM = dt.time(12, 0)
+# from noon (ADR-457), and a half free day of the Betrieb is one side of it.
+NOON = dt.time(12, 0)
 # The longest range one read answers; the planner asks at most 56 days (ADR-421).
 MAX_RANGE_DAYS = 366
 
@@ -81,10 +83,12 @@ class OpenInterval:
 @dataclasses.dataclass(frozen=True)
 class ClosedPart:
     reason: ClosedReason
-    # Half a day: closed from this time on (a half public holiday); None = all day.
+    # Half a day: closed from this time on (a free afternoon). With `until_time` None too: all day.
     from_time: dt.time | None
     # The holiday's code (`good_friday`) or the closure's own reason text; None for a weekly closed day.
     label: str | None
+    # Half a day: closed until this time (a free morning).
+    until_time: dt.time | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -133,6 +137,10 @@ def _cut_at(intervals: list[tuple[dt.time, dt.time]], until: dt.time) -> list[tu
     return [(start, min(end, until)) for start, end in intervals if start < until]
 
 
+def _from(intervals: list[tuple[dt.time, dt.time]], start_at: dt.time) -> list[tuple[dt.time, dt.time]]:
+    return [(max(start, start_at), end) for start, end in intervals if end > start_at]
+
+
 def location_open_time(
     db: Session,
     *,
@@ -165,22 +173,14 @@ def location_open_time(
             )
         )
     }
-    closures = list(
-        db.scalars(
-            select(LocationClosure)
-            .where(
-                LocationClosure.location_id == location.id,
-                LocationClosure.ends_on >= first_day,
-                LocationClosure.starts_on <= last_day,
-            )
-            .order_by(LocationClosure.starts_on, LocationClosure.id)
-        )
-    )
+    closures_by_day: dict[dt.date, list[ClosureDay]] = {}
+    for closed_day in closure_days(db, location_ids=[location.id], first_day=first_day, last_day=last_day):
+        closures_by_day.setdefault(closed_day.day, []).append(closed_day)
     holidays_on: dict[dt.date, list[Holiday]] = {}
     if location.holiday_calendar_id is not None:
         holidays = list(db.scalars(select(Holiday).where(Holiday.calendar_id == location.holiday_calendar_id)))
-        for entry in dates_between(holidays, first_day, last_day):
-            holidays_on.setdefault(entry.date, []).append(entry.holiday)
+        for holiday_date in dates_between(holidays, first_day, last_day):
+            holidays_on.setdefault(holiday_date.date, []).append(holiday_date.holiday)
 
     zone = session_zone()
     days: list[LocationOpenDay] = []
@@ -194,16 +194,29 @@ def location_open_time(
             intervals = []
         if row is None:
             closed.append(ClosedPart(reason=ClosedReason.WEEKLY_CLOSED_DAY, from_time=None, label=None))
-        for closure in closures:
-            if closure.starts_on <= day <= closure.ends_on:
-                closed.append(ClosedPart(reason=ClosedReason.CLOSURE, from_time=None, label=closure.reason))
+        for entry in closures_by_day.get(day, []):
+            from_time = NOON if entry.part is ClosureDayPart.AFTERNOON else None
+            until_time = NOON if entry.part is ClosureDayPart.MORNING else None
+            closed.append(
+                ClosedPart(
+                    reason=ClosedReason.CLOSURE,
+                    from_time=from_time,
+                    label=entry.closure.reason,
+                    until_time=until_time,
+                )
+            )
+            if from_time is not None:
+                intervals = _cut_at(intervals, from_time)
+            elif until_time is not None:
+                intervals = _from(intervals, until_time)
+            else:
                 intervals = []
         for holiday in holidays_on.get(day, []):
             if holiday.afternoon_only:
                 closed.append(
-                    ClosedPart(reason=ClosedReason.PUBLIC_HOLIDAY, from_time=HALF_HOLIDAY_FROM, label=holiday.code)
+                    ClosedPart(reason=ClosedReason.PUBLIC_HOLIDAY, from_time=NOON, label=holiday.code)
                 )
-                intervals = _cut_at(intervals, HALF_HOLIDAY_FROM)
+                intervals = _cut_at(intervals, NOON)
             else:
                 closed.append(ClosedPart(reason=ClosedReason.PUBLIC_HOLIDAY, from_time=None, label=holiday.code))
                 intervals = []

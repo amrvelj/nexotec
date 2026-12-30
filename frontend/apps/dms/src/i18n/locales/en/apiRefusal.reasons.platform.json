@@ -12,6 +12,7 @@
   "ui_translation_placeholders_changed": "The text must keep the placeholders of the shipped text.",
   "bank_account_used_by_location": "A location uses this account as its own bank account. Remove the override on the location first.",
   "closure_period_inverted": "The closure ends before it starts.",
+  "closure_shape_invalid": "Company holidays are whole days and do not repeat every year. A half or yearly free day is a single day.",
   "last_active_location": "A business always keeps at least one active location. Activate or create another one first.",
   "location_address_incomplete": "An address needs street, number, postal code and locality.",
   "location_canton_not_swiss": "The canton applies to a Swiss address only.",

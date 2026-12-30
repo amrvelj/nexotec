@@ -11872,15 +11872,25 @@ export interface components {
         };
         /**
          * ClosureCreate
-         * @description A closure of the whole site (Betriebsferien, a one-off closed day),
-         *     both days inclusive.
+         * @description A closure of the whole site (Betriebsferien, or an extra free day), both
+         *     days inclusive. Betriebsferien are whole days and never yearly; half a day
+         *     or one that returns every year is a single free day.
          */
         ClosureCreate: {
+            /** @default whole */
+            dayPart?: components["schemas"]["ClosureDayPart"];
             /**
              * Endson
              * Format: date
              */
             endsOn: string;
+            /**
+             * Everyyear
+             * @default false
+             */
+            everyYear?: boolean;
+            /** @default company_holidays */
+            kind?: components["schemas"]["ClosureKind"];
             /** Reason */
             reason: string;
             /**
@@ -11889,6 +11899,16 @@ export interface components {
              */
             startsOn: string;
         };
+        /**
+         * ClosureDayPart
+         * @enum {string}
+         */
+        ClosureDayPart: "whole" | "morning" | "afternoon";
+        /**
+         * ClosureKind
+         * @enum {string}
+         */
+        ClosureKind: "extra_free_day" | "company_holidays";
         /** ClosureList */
         ClosureList: {
             /** Items */
@@ -11903,16 +11923,20 @@ export interface components {
             createdAt: string;
             /** Createdby */
             createdBy: string | null;
+            dayPart: components["schemas"]["ClosureDayPart"];
             /**
              * Endson
              * Format: date
              */
             endsOn: string;
+            /** Everyyear */
+            everyYear: boolean;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            kind: components["schemas"]["ClosureKind"];
             /**
              * Locationid
              * Format: uuid
@@ -11937,8 +11961,12 @@ export interface components {
         };
         /** ClosureUpdate */
         ClosureUpdate: {
+            dayPart?: components["schemas"]["ClosureDayPart"] | null;
             /** Endson */
             endsOn?: string | null;
+            /** Everyyear */
+            everyYear?: boolean | null;
+            kind?: components["schemas"]["ClosureKind"] | null;
             /** Reason */
             reason?: string | null;
             /** Startson */
