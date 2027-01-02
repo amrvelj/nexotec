@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { DateField, TimeField } from '../../../shared/DateField'
 import { weekdayName } from '../../../shared/format'
-import { covers, dayText, isOneDay, WEEKDAYS, withFirstDay, type PeriodField, type PeriodForm } from '../period'
+import { dayText } from '../dayText'
+import { covers, isOneDay, WEEKDAYS, withFirstDay, type PeriodField, type PeriodForm } from '../period'
 
 /** From, to, how long a day, and «Jede Woche» with its weekdays and the days left out (Z.05, FR-Z-15). */
 export function PeriodFields({

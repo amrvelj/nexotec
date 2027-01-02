@@ -126,6 +126,10 @@ _NOT_MONEY: dict[str, tuple[frozenset[str], str]] = {
         "`vat_number` is an identifier, `vat_liable` a flag, `vat_rate` the statutory rate",
     ),
     "GET /v1/platform/ui-translations": (_page("UiTranslationKeyPage"), "`total` is a count of keys"),
+    "GET /v1/dealerships/{dealership_id}/worktime/people/{user_id}/days": (
+        frozenset({"WorktimePersonDays.total"}),
+        "`total` is minutes owed and worked (KAN-1876)",
+    ),
     "GET /v1/vehicle-mdm/search": (_page("VehicleMdmPage"), "`total` is a count"),
     "GET /v1/catalogue/facets": (
         frozenset({"CatalogueNumericFacet.max", "CatalogueNumericFacet.min"}),

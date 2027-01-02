@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import { GATED_CAPABILITIES } from '../auth/gatedCapabilities'
 import { MODULE_SCREENS } from '../auth/moduleScreens'
 import gridSchemas from '../api/gridSchemas.json'
+import type { WorktimeStampState } from '../api/types'
 
 // A fetch-level fake of the DMS API. Render tests stub `global.fetch` with
 // this rather than mocking `api/client.ts` or any hook, so the real
@@ -201,6 +202,9 @@ const DEFAULT_COUNTRY_VALUES = [
   updatedBy: null,
 }))
 
+/** `my-stamp` of somebody who does not stamp: no button in the top bar. */
+const NOBODY_STAMPS: WorktimeStampState = { stamps: false, open: null, missing: [], noticeDue: false, hoursToday: [] }
+
 // Infra endpoints every screen hits through its providers (AuthProvider,
 // UiPreferencesProvider). Appended after the test's own routes so a test
 // can still override any of them.
@@ -243,6 +247,8 @@ const INFRA_ROUTES: FakeRoute[] = [
   { method: 'GET', match: /\/dealerships\/[^/]+\/contact-groups$/, handler: () => ({ items: [] }) },
   // KAN-216 — the shell's bell asks for the unread count; none by default.
   { method: 'GET', match: /\/me\/notifications\/unread-count$/, handler: () => ({ count: 0 }) },
+  // KAN-1876 — the shell asks whether the person stamps; nobody does by default.
+  { method: 'GET', match: /\/dealerships\/[^/]+\/worktime\/my-stamp$/, handler: () => NOBODY_STAMPS },
   // KAN-221 PR-6 — the shell asks whether a support session runs on the
   // person; none by default. A test about the banner shadows this route.
   { method: 'GET', match: /\/me\/support-session$/, handler: () => ({ session: null }) },

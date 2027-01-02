@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Link, Route, Routes } from 'react-router-dom'
-import { act, screen } from '@testing-library/react'
+import { act, cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PhoneLayout } from '../layout/PhoneLayout'
 import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
@@ -20,7 +20,7 @@ function windowIs(kind: 'narrow' | 'desktop' | 'phoneOnItsSide') {
   listeners.forEach((query, heard) => heard({ matches: answers[query] ?? false }))
 }
 
-function renderAt(route: string) {
+function renderAt(route: string, writableCapabilities = ['workshop_clock', 'own_time'], accessRoles = ['service']) {
   installFakeBackend([
     {
       method: 'GET',
@@ -28,13 +28,13 @@ function renderAt(route: string) {
       handler: () => ({
         user: {
           id: 'u-1', dealershipId: 'd-1', firstName: 'Lea', lastName: 'Meier', email: 'lea@example.ch', phone: null, role: 'technician',
-          accessRoles: ['service'], isDealerManager: false, employmentStatus: 'active', authIdentityId: 'a-1', status: 'active', version: 1,
+          accessRoles, isDealerManager: false, employmentStatus: 'active', authIdentityId: 'a-1', status: 'active', version: 1,
           createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', hasPhoto: false,
         },
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements: ALL_ENTITLEMENTS,
-        writableCapabilities: ['workshop_clock'],
+        writableCapabilities,
       }),
     },
   ])
@@ -42,7 +42,8 @@ function renderAt(route: string) {
     <Routes>
       <Route path="/" element={<PhoneStart><p>Dashboard</p></PhoneStart>} />
       <Route element={<PhoneLayout />}>
-        <Route path="/workshop" element={<Link to="/workshop/jobs/1">Meine Arbeiten</Link>} />
+        <Route path="/workshop" element={<><Link to="/workshop/jobs/1">Meine Arbeiten</Link><Link to="/my-time">Zeit</Link></>} />
+        <Route path="/my-time" element={<p>Meine Zeit</p>} />
         <Route path="/workshop/jobs/:jobId" element={<Link to="/workshop">Eine Arbeit</Link>} />
       </Route>
     </Routes>,
@@ -105,5 +106,37 @@ describe('«Meine Arbeiten» opened by the start page in a narrow window (KAN-94
     act(() => windowIs('narrow'))
     act(() => windowIs('desktop'))
     expect(screen.getByText('Meine Arbeiten')).toBeInTheDocument()
+  })
+})
+
+describe('«Meine Zeit» as everybody else’s first screen on a phone (KAN-1876)', () => {
+  it('is opened by the start page, and gives way to it once the window is a desktop’s', async () => {
+    renderAt('/', ['own_time'])
+    expect(await screen.findByText('Meine Zeit')).toBeInTheDocument()
+    act(() => windowIs('phoneOnItsSide'))
+    expect(screen.getByText('Meine Zeit')).toBeInTheDocument()
+    act(() => windowIs('desktop'))
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+  })
+
+  it('stays where the technician went himself from his day', async () => {
+    renderAt('/')
+    await userEvent.click(await screen.findByText('Zeit'))
+    expect(await screen.findByText('Meine Zeit')).toBeInTheDocument()
+    act(() => windowIs('desktop'))
+    expect(screen.getByText('Meine Zeit')).toBeInTheDocument()
+  })
+
+  it('is not opened on a desktop, for who writes no time, or for a Nexotec account', async () => {
+    windowIs('desktop')
+    renderAt('/', ['own_time'])
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+    cleanup()
+    windowIs('narrow')
+    renderAt('/', [])
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+    cleanup()
+    renderAt('/', ['own_time'], ['platform_admin'])
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
   })
 })

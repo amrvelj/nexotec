@@ -157,6 +157,38 @@
       "serviceOrder": "Workshop order"
     }
   },
+  "stamp": {
+    "come": "Clock in",
+    "go": "Clock out",
+    "since": "in since {{time}}",
+    "goSince": "Clock out · in since {{time}}",
+    "goShort": "Clock out {{time}}",
+    "came": "Clocked in at {{time}}.",
+    "went": "Clocked out at {{time}}.",
+    "failed": "Your stamp was not saved. Please try again.",
+    "missing": {
+      "title": "Clock-out missing",
+      "question": "On {{weekday}}, {{day}}, you clocked in at {{time}}. When did you leave?",
+      "later": "Later"
+    },
+    "times": {
+      "come": "Clock in",
+      "go": "Clock out",
+      "nextDay": "Only on the next day",
+      "missingCome": "Enter when you came.",
+      "missingGo": "Enter when you left.",
+      "goBeforeCome": "This is before you came at {{time}}.",
+      "goBeforeComeOrNextDay": "This is before you came at {{time}}. Was it on the next day?",
+      "failed": "This could not be saved."
+    },
+    "notice": {
+      "title": "What is recorded when you clock in and out",
+      "recorded": "When you come and go, and whether you clock in on the PC or on the phone.",
+      "noPlace": "Never where your phone is.",
+      "whoSees": "Your times are seen by you, your superior and the Betriebs-Admins. If a time is corrected, the old one stays visible.",
+      "understood": "Understood"
+    }
+  },
   "commissioning": {
     "banner": "You are working in the business {{name}}",
     "end": "End",
@@ -169,6 +201,7 @@
   },
   "phoneMenu": {
     "open": "Menu",
+    "allAreas": "All areas",
     "language": "Language",
     "languages": {
       "de": "German",

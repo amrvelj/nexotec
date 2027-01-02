@@ -3,7 +3,7 @@
   "back": "Zurück",
   "menu": {
     "notifications": "Benachrichtigungen",
-    "absences": "Meine Absenzen"
+    "myTime": "Meine Zeit"
   },
   "search": {
     "label": "Fahrzeug im Haus suchen",
@@ -14,7 +14,7 @@
     "loadError": "Die Suche hat nicht geklappt."
   },
   "today": {
-    "heading": "Heute",
+    "heading": "Meine Arbeiten heute",
     "none": "Heute ist für Sie nichts geplant. Suchen Sie oben ein Fahrzeug im Haus.",
     "loadError": "Ihre Arbeiten konnten nicht geladen werden."
   },

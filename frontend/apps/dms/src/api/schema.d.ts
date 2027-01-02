@@ -4516,6 +4516,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/my-stamp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read My Stamp
+         * @description What the button shows. Somebody who does not stamp gets `stamps: false`, not an error.
+         */
+        get: operations["read_my_stamp_v1_dealerships__dealership_id__worktime_my_stamp_get"];
+        put?: never;
+        /**
+         * Stamp
+         * @description One tap. A second one that finds its «Kommen» or its «Gehen» done answers that one, `written: false`.
+         */
+        post: operations["stamp_v1_dealerships__dealership_id__worktime_my_stamp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/my-stamp/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Notice
+         * @description The person has read what a stamp records; it is not shown again.
+         */
+        post: operations["close_notice_v1_dealerships__dealership_id__worktime_my_stamp_notice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/people-i-lead": {
         parameters: {
             query?: never;
@@ -4582,6 +4626,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Person Days
+         * @description Every day from `from` to `to`, with what was owed and worked; the total ends with yesterday.
+         */
+        get: operations["list_person_days_v1_dealerships__dealership_id__worktime_people__user_id__days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns": {
         parameters: {
             query?: never;
@@ -4616,6 +4680,46 @@ export interface paths {
          * @description Answers the patterns that are left, with the person's new version.
          */
         delete: operations["remove_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns__pattern_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/presences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Presence
+         * @description A presence nobody stamped; without an end only for today. Answers its day.
+         */
+        post: operations["add_presence_v1_dealerships__dealership_id__worktime_people__user_id__presences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/presences/{presence_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct Presence
+         * @description Other times for a presence, or the end that is missing; the old ones are kept. Answers its day.
+         */
+        post: operations["correct_presence_v1_dealerships__dealership_id__worktime_presences__presence_id__corrections_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15005,6 +15109,11 @@ export interface components {
          */
         DepartureKind: "handover" | "cancelled_order";
         /**
+         * Direction
+         * @enum {string}
+         */
+        Direction: "come" | "go";
+        /**
          * DocumentDeliveryRead
          * @description KAN-217 PR-6: the newest send of a document (integration's delivery
          *     row, as values) — the delivery chip on the document (FR-A-51).
@@ -18035,6 +18144,11 @@ export interface components {
             missedDropOffAt: string;
         };
         /**
+         * NonWorkingKind
+         * @enum {string}
+         */
+        NonWorkingKind: "public_holiday" | "extra_free_day" | "company_holidays";
+        /**
          * NotificationFamily
          * @enum {string}
          */
@@ -20879,6 +20993,12 @@ export interface components {
          * @enum {string}
          */
         PreferredChannel: "email" | "phone" | "post" | "whatsapp" | "message";
+        /**
+         * PresenceSource
+         * @description Where a start or an end came from. The device is what the client says: shown, never relied on.
+         * @enum {string}
+         */
+        PresenceSource: "desktop" | "phone" | "entered";
         /**
          * PreviewDocument
          * @enum {string}
@@ -27949,6 +28069,80 @@ export interface components {
             /** Weekday */
             weekday: number;
         };
+        /**
+         * WorktimeDayAbsence
+         * @description An approved absence on the day.
+         */
+        WorktimeDayAbsence: {
+            /** Endsat */
+            endsAt: string | null;
+            label: components["schemas"]["WorktimeAbsenceLabelRead"];
+            part: components["schemas"]["DayPart"];
+            /** Startsat */
+            startsAt: string | null;
+        };
+        /** WorktimeDayMay */
+        WorktimeDayMay: {
+            /** Add */
+            add: boolean;
+            /** Addneedsreason */
+            addNeedsReason: boolean;
+        };
+        /** WorktimeDayRead */
+        WorktimeDayRead: {
+            /** Absences */
+            absences: components["schemas"]["WorktimeDayAbsence"][];
+            /** Actualminutes */
+            actualMinutes: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Differenceminutes */
+            differenceMinutes: number | null;
+            /** Hours */
+            hours: components["schemas"]["WorktimeHours"][];
+            may: components["schemas"]["WorktimeDayMay"];
+            /** Nonworking */
+            nonWorking: components["schemas"]["WorktimeNonWorkingRead"][];
+            /** Presences */
+            presences: components["schemas"]["WorktimePresenceRead"][];
+            /** Stamps */
+            stamps: boolean;
+            /** Targetminutes */
+            targetMinutes: number | null;
+        };
+        /**
+         * WorktimeDaysTotal
+         * @description Of the days that are over and whose hours are known.
+         */
+        WorktimeDaysTotal: {
+            /** Actualminutes */
+            actualMinutes: number;
+            /** Differenceminutes */
+            differenceMinutes: number;
+            /** Targetminutes */
+            targetMinutes: number;
+            /** Throughday */
+            throughDay: string | null;
+        };
+        /**
+         * WorktimeHours
+         * @description Local times.
+         */
+        WorktimeHours: {
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+        };
         /** WorktimeLedPeople */
         WorktimeLedPeople: {
             /** All */
@@ -27965,6 +28159,56 @@ export interface components {
             userId: string;
             /** Userlabel */
             userLabel: string;
+        };
+        /**
+         * WorktimeMissingEnd
+         * @description «Gehen fehlt». `version`: the If-Match of its correction.
+         */
+        WorktimeMissingEnd: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * WorktimeNonWorkingRead
+         * @description A public holiday, a free day or Betriebsferien.
+         */
+        WorktimeNonWorkingRead: {
+            kind: components["schemas"]["NonWorkingKind"];
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            part: components["schemas"]["DayPart"];
+        };
+        /** WorktimeOpenPresence */
+        WorktimeOpenPresence: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
         };
         /** WorktimePatternDayRead */
         WorktimePatternDayRead: {
@@ -28049,6 +28293,19 @@ export interface components {
              */
             validFrom: string;
         };
+        /** WorktimePersonDays */
+        WorktimePersonDays: {
+            /** Items */
+            items: components["schemas"]["WorktimeDayRead"][];
+            total: components["schemas"]["WorktimeDaysTotal"];
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
         /** WorktimePersonPatternsRead */
         WorktimePersonPatternsRead: {
             current: components["schemas"]["WorktimePatternRead"] | null;
@@ -28068,6 +28325,99 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** WorktimePresenceCorrectionRead */
+        WorktimePresenceCorrectionRead: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Byname */
+            byName: string;
+            /** Bytheperson */
+            byThePerson: boolean;
+            /** Newendedat */
+            newEndedAt: string | null;
+            /**
+             * Newstartedat
+             * Format: date-time
+             */
+            newStartedAt: string;
+            /** Oldendedat */
+            oldEndedAt: string | null;
+            /** Oldstartedat */
+            oldStartedAt: string | null;
+            /** Reason */
+            reason: string | null;
+        };
+        /**
+         * WorktimePresenceMay
+         * @description What the reader may do with it now, and whether they must say why.
+         */
+        WorktimePresenceMay: {
+            /** Complete */
+            complete: boolean;
+            /** Completeneedsreason */
+            completeNeedsReason: boolean;
+            /** Correct */
+            correct: boolean;
+            /** Correctneedsreason */
+            correctNeedsReason: boolean;
+        };
+        /** WorktimePresenceRead */
+        WorktimePresenceRead: {
+            /** Corrections */
+            corrections: components["schemas"]["WorktimePresenceCorrectionRead"][];
+            /** Endmissing */
+            endMissing: boolean;
+            endSource: components["schemas"]["PresenceSource"] | null;
+            /** Endedat */
+            endedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            may: components["schemas"]["WorktimePresenceMay"];
+            startSource: components["schemas"]["PresenceSource"];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** WorktimePresenceShort */
+        WorktimePresenceShort: {
+            /** Endedat */
+            endedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+        };
+        /**
+         * WorktimePresenceWrite
+         * @description Both times, always; null: there is no end.
+         */
+        WorktimePresenceWrite: {
+            /** Endedat */
+            endedAt: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+        };
         /**
          * WorktimeSkippedDay
          * @description A day, or half of one, that does not count.
@@ -28086,6 +28436,41 @@ export interface components {
                 [key: string]: string;
             };
             part: components["schemas"]["DayPart"];
+        };
+        /**
+         * WorktimeStampDevice
+         * @description What a stamp may say of where it came from. It proves nothing and decides nothing.
+         * @enum {string}
+         */
+        WorktimeStampDevice: "desktop" | "phone";
+        /** WorktimeStampState */
+        WorktimeStampState: {
+            /** Hourstoday */
+            hoursToday: components["schemas"]["WorktimeHours"][];
+            /** Missing */
+            missing: components["schemas"]["WorktimeMissingEnd"][];
+            /** Noticedue */
+            noticeDue: boolean;
+            open: components["schemas"]["WorktimeOpenPresence"] | null;
+            /** Stamps */
+            stamps: boolean;
+        };
+        /**
+         * WorktimeStampWrite
+         * @description All there is to a stamp: its time is the server's, and no place of the phone is asked or taken.
+         */
+        WorktimeStampWrite: {
+            direction: components["schemas"]["Direction"];
+            /** Presenceid */
+            presenceId?: string | null;
+            source: components["schemas"]["WorktimeStampDevice"];
+        };
+        /** WorktimeStamped */
+        WorktimeStamped: {
+            presence: components["schemas"]["WorktimePresenceShort"];
+            state: components["schemas"]["WorktimeStampState"];
+            /** Written */
+            written: boolean;
         };
         /** WorktimeTemplateList */
         WorktimeTemplateList: {
@@ -39969,6 +40354,119 @@ export interface operations {
             };
         };
     };
+    read_my_stamp_v1_dealerships__dealership_id__worktime_my_stamp_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeStampState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stamp_v1_dealerships__dealership_id__worktime_my_stamp_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeStampWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeStamped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_notice_v1_dealerships__dealership_id__worktime_my_stamp_notice_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeStampState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_people_i_lead_v1_dealerships__dealership_id__worktime_people_i_lead_get: {
         parameters: {
             query?: never;
@@ -40131,6 +40629,45 @@ export interface operations {
             };
         };
     };
+    list_person_days_v1_dealerships__dealership_id__worktime_people__user_id__days_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimePersonDays"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_patterns_v1_dealerships__dealership_id__worktime_people__user_id__patterns_get: {
         parameters: {
             query?: never;
@@ -40277,6 +40814,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorktimePersonPatternsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_presence_v1_dealerships__dealership_id__worktime_people__user_id__presences_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimePresenceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeDayRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_presence_v1_dealerships__dealership_id__worktime_presences__presence_id__corrections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                presence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimePresenceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeDayRead"];
                 };
             };
             /** @description Validation Error */

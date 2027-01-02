@@ -117,6 +117,7 @@ from app.platform.consumers import (
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
     handle_stock_ageing_threshold_crossed_message,
+    handle_worktime_day_corrected_message,
 )
 from app.reporting.consumers import CONSUMER_NAME as REPORTING_PUBLIC_STOCK_CONSUMER
 from app.reporting.consumers import EVENT_TYPE as REPORTING_WEBSITE_LISTING_EVENT
@@ -498,6 +499,12 @@ def _platform(transport: InProcessTransport) -> None:
         ("worktime.absence.cancelled", "platform.absence_notification_on_cancelled"),
     ):
         transport.register(event_type, consumer_name=consumer_name, handler=handle_absence_message)
+    # KAN-1876 (ADR-172): working time somebody else wrote by hand tells the person.
+    transport.register(
+        "worktime.day.corrected",
+        consumer_name="platform.assignment_notification_on_worktime_corrected",
+        handler=handle_worktime_day_corrected_message,
+    )
 
 
 def _vehicle(transport: InProcessTransport) -> None:

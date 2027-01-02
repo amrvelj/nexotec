@@ -207,6 +207,7 @@ from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStarti
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
+from app.worktime.models.presence import WorktimePresence, WorktimePresenceCorrection
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 
 __all__ = [
@@ -445,6 +446,8 @@ __all__ = [
     "WorktimePattern",
     "WorktimePatternDay",
     "WorktimePerson",
+    "WorktimePresence",
+    "WorktimePresenceCorrection",
     "WorktimeStartingSet",
     "WorktimeTemplate",
     "WorktimeTemplateDay",

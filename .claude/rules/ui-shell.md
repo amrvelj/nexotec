@@ -38,8 +38,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   puts it first on every screen as a link — drawn as the dashboard icon alone, the label its
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. With a customer's Betrieb open there is no root (`platform-commissioning.md`). Account chrome lives only in the sidebar footer; the top bar carries
-  the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
-  and nothing else (ADR-380 (1), ADR-393, KAN-1259).
+  the breadcrumb, search and, at its right end, the kit's `actions` — the DMS's «+ Neu» —
+  and, left of it (`leadingAction`), «Kommen» / «Gehen» for whoever stamps (PRD Time & Absence, KAN-1876; `worktime-presence.md`); nothing else (ADR-380 (1), ADR-393).
 - What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
@@ -64,7 +64,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
-  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search and «+ Neu».
+  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search, stamp and «+ Neu».
 - **Global shortcuts** (KAN-946; UI/UX Spec § Keyboard): the kit's `shell/shortcuts.ts` answers `[` (sidebar), `/` (the
   screen's search), `N` (the screen's «Neu …»), `E` (the focused row's row-menu action marked `shortcut: "edit"`, else
   the record header's overflow's) and `?` (`ShortcutSheet`, texts `shell.shortcuts.*`); none while typing or with a
@@ -105,8 +105,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
-  that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; `/time`
-  opens `/my-time` there (`worktime.md`); nothing else redirects, and no sidebar entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
+  that may write `workshop_clock` in a Betrieb with Aftersales, `/my-time` for any other that may write `own_time` (KAN-1876;
+  its menu's «Alle Bereiche» opens the desktop shell, for this tab) — by capability and width, never a role table; `/time`
+  opens `/my-time` there; nothing else redirects. Opened so, either gives way to the start page once the window is a desktop's with
   a mouse (`useReturnToDesktopStart`, KAN-946); a phone on its side keeps it.
 - **The screens of «Verwaltung»** — menus with link tabs, «Erweitert», their one title and breadcrumb, moved
   addresses: `platform-admin-access.md`.

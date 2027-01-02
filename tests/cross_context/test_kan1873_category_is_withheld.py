@@ -53,7 +53,14 @@ WHOLE = {
     ),
 }
 # The label that is empty for who may not know (`absence_views.label_for`).
-LABELLED = {f"GET {BASE}/away", f"GET {BASE}/people/{{user_id}}/absence-preview"}
+LABELLED = {
+    f"GET {BASE}/away",
+    f"GET {BASE}/people/{{user_id}}/absence-preview",
+    # KAN-1876: a person's day, opened to the same three as the whole absence.
+    f"GET {BASE}/people/{{user_id}}/days",
+    f"POST {BASE}/people/{{user_id}}/presences",
+    f"POST {BASE}/presences/{{presence_id}}/corrections",
+}
 # KAN-1874: the planner's day, whose own label is empty for who does not plan the person (`planning/services/
 # absence_labels.py`; tests/planning/test_kan1874_planner_api.py).
 PLANNED = {"GET /v1/dealerships/{dealership_id}/planning/day"}

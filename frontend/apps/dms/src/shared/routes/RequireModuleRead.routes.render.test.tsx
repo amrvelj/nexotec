@@ -128,7 +128,7 @@ describe('a module closed to the role (KAN-872)', () => {
   it("never closes the technician's phone: his day opens without a right to read the workshop", async () => {
     signedIn(TECHNICIAN)
     renderApp('/workshop')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Heute' }, { timeout: 8000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Meine Arbeiten heute' }, { timeout: 8000 })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/workshop')
     expect(screen.queryByTestId('module-refusal')).not.toBeInTheDocument()
   })

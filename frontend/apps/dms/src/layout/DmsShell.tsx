@@ -69,6 +69,7 @@ import { isAnythingTyped } from '../shared/typedEntries'
 import { useQuestionBefore } from '../shared/useDiscardQuestion'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
+import { StampControl } from '../modules/worktime'
 import { NewMenu } from './NewMenu'
 
 /** The ids of the two collapsible groups (KAN-910). */
@@ -756,6 +757,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
         ),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
         actions: commissioning ? undefined : <NewMenu entitlements={entitlements} />,
+        // KAN-1876: left of it «Kommen» / «Gehen», for who stamps.
+        leadingAction: commissioning ? undefined : <StampControl />,
         // With a customer's Betrieb open there is none: the dashboard is Nexotec's own (KAN-1706).
         breadcrumbRoot: commissioning ? undefined : { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,

@@ -1,6 +1,7 @@
 """A user whose working time the Betrieb keeps: one row per user and Betrieb, made on the first
 write. Its `version` stands for all of the person's patterns: one lock and one If-Match per
-person, and the version the fact `worktime.pattern.changed` will carry."""
+person, and the version the fact `worktime.pattern.changed` carries. A stamp takes the same lock and
+moves no version (KAN-1876)."""
 
 import datetime as dt
 import uuid
@@ -28,3 +29,5 @@ class WorktimePerson(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, Times
     )
     user_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     user_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # When the person closed the notice on what a stamp records; it is shown until then.
+    stamp_notice_seen_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -188,7 +188,12 @@
     "back": "Indietro",
     "dayCount_one": "{{count, number}} giorno",
     "dayCount_many": "{{count, number}} giorni",
-    "dayCount_other": "{{count, number}} giorni"
+    "dayCount_other": "{{count, number}} giorni",
+    "hours": "Orario di lavoro {{times}}",
+    "span": "dalle {{from}} alle {{to}}",
+    "noHours": "Oggi non è previsto alcun orario di lavoro.",
+    "untilNow": "Oggi fino ad ora, {{time}}",
+    "endMissing": "Uscita mancante: {{day}}"
   },
   "sick": {
     "report": "Annuncia malattia",
@@ -199,5 +204,64 @@
     },
     "needsApproval": "Richiede un'approvazione. L'assenza resta richiesta fino alla decisione.",
     "longer": "Se dura più di oggi, scelga «Richiedi un'assenza»."
+  },
+  "today": {
+    "title": "Oggi",
+    "day": "Oggi, {{day}}",
+    "since": "Presente dalle {{time}}",
+    "left": "Uscito alle {{time}}",
+    "notYet": "Non ancora timbrato",
+    "untilNow": "fino ad ora, {{time}}",
+    "soFar": "oggi"
+  },
+  "days": {
+    "title": "Orario di lavoro",
+    "week": "Settimana {{week}} · {{range}}",
+    "views": {
+      "week": "Settimana",
+      "month": "Mese"
+    },
+    "previous": {
+      "week": "Settimana precedente",
+      "month": "Mese precedente"
+    },
+    "next": {
+      "week": "Settimana successiva",
+      "month": "Mese successivo"
+    },
+    "columns": {
+      "day": "Giorno",
+      "morning": "Mattina",
+      "afternoon": "Pomeriggio",
+      "notes": "Nota",
+      "target": "Previsto",
+      "actual": "Effettivo",
+      "difference": "Differenza"
+    },
+    "through": "fino a {{day}}",
+    "since": "dalle {{time}}",
+    "loadError": "Non è stato possibile caricare l'orario di lavoro.",
+    "hoursUnknown": "I suoi orari di lavoro non sono ancora inseriti. Un Betriebs-Admin li inserisce nell'amministrazione.",
+    "breaksTakenOff": "Le pause non pagate sono dedotte dal tempo previsto e da quello effettivo.",
+    "breaksTakenOffActual": "Le pause non pagate sono dedotte dal tempo effettivo.",
+    "source": {
+      "desktop": "PC",
+      "phone": "telefono",
+      "entered": "a mano"
+    },
+    "stampedFromTo": "Entrata: {{start}} · Uscita: {{end}}",
+    "stampedFrom": "Entrata: {{start}}",
+    "added": "{{times}} aggiunto da {{name}}, {{day}}",
+    "ended": "Uscita {{time}} aggiunta da {{name}}, {{day}}",
+    "corrected": "{{before}} corretto in {{times}} da {{name}}, {{day}}",
+    "correct": "Correggi",
+    "correctTitle": "Correggi {{day}}",
+    "which": "Quale orario?",
+    "oldTimeKept": "L'orario vecchio resta salvato.",
+    "add": "Aggiungi",
+    "addTitle": "Aggiungi un orario, {{day}}",
+    "stillHere": "Se è ancora qui, lasci vuoto «Uscita».",
+    "giveEnd": "Aggiungi l'uscita",
+    "reasonOptional": "Motivo, facoltativo"
   }
 }

@@ -9,6 +9,7 @@ import type {
   ReferenceValueBatch,
   ServicePackageList,
   UserRead,
+  WorktimeStampState,
 } from '../src/api/types'
 
 // KAN-986: the API as a staff session sees it, answered in the page — the
@@ -97,11 +98,16 @@ function contactOrderCounts(search: URLSearchParams): ContactOrderCounts[] {
 // The Betrieb's packages carry the «Schnellwahl» beside the list (KAN-1667): no package, none chosen.
 const NO_PACKAGES: ServicePackageList = { items: [], quickChoice: { packageIds: [], version: 1, maximum: 12 } }
 
+// KAN-1876: the shell asks whether the person stamps. Nobody does by default: no button in the top bar.
+const NOBODY_STAMPS: WorktimeStampState = { stamps: false, open: null, missing: [], noticeDue: false, hoursToday: [] }
+
 /** What a test may set on the session: what the signed-in user may write (none by default), so a screen shows its
- * write controls as a manager sees them; and the Betriebe he belongs to beside the active one. */
+ * write controls as a manager sees them; the Betriebe he belongs to beside the active one; and what `my-stamp` answers. A
+ * Nexotec account never stamps, so with a `stamp` the user is one of the Betrieb's own people instead. */
 export interface SessionOptions {
   writableCapabilities?: readonly string[]
   furtherMemberships?: readonly DealershipMembershipSummary[]
+  stamp?: Partial<WorktimeStampState>
 }
 
 function answer(method: string, path: string, search: URLSearchParams, session: SessionOptions): unknown {
@@ -112,11 +118,13 @@ function answer(method: string, path: string, search: URLSearchParams, session: 
     if (schema) return schema
   }
   if (path === '/auth/me') {
-    const { writableCapabilities = [], furtherMemberships = [] } = session
-    return { ...STAFF_SESSION, writableCapabilities, memberships: [DEALERSHIP, ...furtherMemberships] }
+    const { writableCapabilities = [], furtherMemberships = [], stamp } = session
+    const own = stamp && { user: { ...STAFF_USER, accessRoles: ['service_advisor'] } }
+    return { ...STAFF_SESSION, ...own, writableCapabilities, memberships: [DEALERSHIP, ...furtherMemberships] }
   }
   if (path.startsWith('/me/preferences/')) return { payload: {} }
   if (path === '/me/notifications/unread-count') return { count: 0 }
+  if (/^\/dealerships\/[^/]+\/worktime\/my-stamp$/.test(path)) return { ...NOBODY_STAMPS, ...session.stamp }
   if (path === '/me/support-session') return { session: null }
   if (path === '/service-orders/contact-counts') return contactOrderCounts(search)
   if (/^\/dealerships\/[^/]+\/aftersales\/service-packages$/.test(path)) return NO_PACKAGES

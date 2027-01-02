@@ -5,11 +5,12 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import i18n from '../../../i18n'
 import { PhoneLayout } from '../../../layout/PhoneLayout'
-import { PHONE_QUERY } from '../../../shared/PhoneStart'
+import { PHONE_QUERY, PhoneStart } from '../../../shared/PhoneStart'
 import { enterTime } from '../../../test/enterDate'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { PhoneTimePage } from './PhoneTimePage'
+import { aDay, NO_MAY, personDays, presence } from '../test/dayFixtures'
 import { TimePage } from './TimePage'
 
 // KAN-1873 — «Meine Zeit» on the phone (Z.13): the list, «Absenz beantragen», «Krank melden».
@@ -64,6 +65,7 @@ function install({ mine = [], kinds = KINDS, current = PATTERN, workshop = false
     { method: 'GET', match: /\/me\/preferences\/ui$/, handler: () => ({ payload: { schemaVersion: 1, uiLanguage: 'de' } }) },
     { method: 'GET', match: at('absence-choices'), handler: () => ({ items: kinds }) },
     { method: 'GET', match: at('people/marco/absences'), handler: () => ({ items: mine }) },
+    { method: 'GET', match: /\/worktime\/people\/marco\/days/, handler: () => personDays([]) },
     { method: 'GET', match: at('people/marco/patterns'), handler: () => ({ userId: 'marco', userLabel: 'Marco Bianchi', version: 1, fullWeekMinutes: 2550, current, upcoming: [], earlier: [] }) },
     { method: 'POST', match: at('people/marco/absences'), handler: ({ body }) => absence({ ...(body as object), state: 'approved' }) },
   ])
@@ -81,6 +83,7 @@ const open = (route = '/my-time') =>
           <Route path="/my-time" element={<PhoneTimePage />} />
         </Route>
         <Route path="/time" element={<TimePage />} />
+        <Route path="/" element={<PhoneStart><p>Dashboard</p></PhoneStart>} />
         <Route path="*" element={null} />
       </Routes>
       <Address />
@@ -112,6 +115,7 @@ afterEach(async () => {
   cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  window.sessionStorage.clear()
   await i18n.changeLanguage('de')
 })
 
@@ -160,14 +164,35 @@ describe('«Meine Zeit» on the phone', () => {
     expect(backend.callsTo(/\/worktime\//, 'GET')).toHaveLength(0)
   })
 
-  for (const [workshop, home] of [[true, '/workshop'], [false, '/']] as const) {
-    it(`goes back to ${home} ${workshop ? 'for who works in the workshop' : 'for everybody else'}`, async () => {
-      install({ workshop })
+  for (const [who, home, session] of [
+    ['who works in the workshop', '/workshop', { workshop: true }],
+    ['who only reads it', '/', { writable: [] }],
+  ] as const) {
+    it(`goes back to ${home} for ${who}`, async () => {
+      install({ ...session, writable: 'writable' in session ? [] : undefined })
       open()
       await press('worktime.phone.back')
       expect(screen.getByTestId('address').textContent).toBe(home)
     })
   }
+
+  it('is the first screen of everybody else: no way back, but «Alle Bereiche» in the menu, kept in this tab', async () => {
+    inWindow(true)
+    install()
+    open('/')
+    await screen.findByRole('heading', { level: 1, name: 'Meine Zeit' })
+    expect(screen.queryByRole('button', { name: t('worktime.phone.back') })).toBeNull()
+    await press('shell.phoneMenu.open')
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Alle Bereiche' }))
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+    expect(screen.getByTestId('address').textContent).toBe('/')
+    // Opened again from there, «Meine Zeit» leads back to it.
+    cleanup()
+    install()
+    open()
+    await press('worktime.phone.back')
+    expect(await screen.findByText('Dashboard')).toBeInTheDocument()
+  })
 
   it('has the language and signing out in its menu', async () => {
     install()
@@ -175,7 +200,61 @@ describe('«Meine Zeit» on the phone', () => {
     await press('shell.phoneMenu.open')
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitemradio')).toHaveLength(4)
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Abmelden'])
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Alle Bereiche', 'Abmelden'])
+  })
+})
+
+describe('the stamp and today on the phone (KAN-1876; Z.13)', () => {
+  const stamp = (state: Record<string, unknown>): FakeRoute => ({
+    method: 'GET', match: at('my-stamp'), handler: () => ({ stamps: true, open: null, missing: [], noticeDue: false, hoursToday: [], ...state }),
+  })
+  const days = (day: ReturnType<typeof aDay>): FakeRoute => ({
+    method: 'GET', match: /\/worktime\/people\/marco\/days/, handler: ({ params }) => personDays([{ ...day, day: params.get('from')! }]),
+  })
+  const today = () => screen.findByRole('region', { name: 'Heute' })
+
+  it('stands on top with since when, above the hours of today, the times and the sum up to now', async () => {
+    const came = presence('2027-02-01', '07:28', null, { may: { ...NO_MAY, correct: true } })
+    install({ extra: [stamp({ open: { id: came.id, startedAt: came.startedAt } }), days(aDay('2027-02-01', { actualMinutes: 72, presences: [came] }))] })
+    open()
+    const go = await screen.findByRole('button', { name: 'Gehen · da seit 07:28' })
+    expect(go).toHaveTextContent('Gehenda seit 07:28')
+    const card = await today()
+    await within(card).findByText('Arbeitszeit 07:30 bis 12:00, 13:00 bis 17:00')
+    expect(card).toHaveTextContent('ab 07:28')
+    expect(card).toHaveTextContent('Heute bis jetzt, 08:401:12')
+    expect(within(card).getByRole('button', { name: /^Korrigieren/ })).toBeInTheDocument()
+    const absences = await screen.findByRole('region', { name: 'Meine Absenzen' })
+    expect(go.compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(card.compareDocumentPosition(absences)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('names a free day and promises no hours on it', async () => {
+    install({ extra: [stamp({}), days(aDay('2027-02-01', { targetMinutes: 0, actualMinutes: 0, nonWorking: [{ kind: 'public_holiday', part: 'whole', name: 'Lichtmess', nameTranslations: {} }] }))] })
+    open()
+    const card = await today()
+    expect(await within(card).findByText('Heute ist keine Arbeitszeit vorgesehen.')).toBeInTheDocument()
+    expect(card).toHaveTextContent('Lichtmess')
+    expect(card).not.toHaveTextContent('07:30')
+  })
+
+  it('shows a «Gehen» put off, and opens its day', async () => {
+    const left = presence('2027-01-29', '13:02', null, { endMissing: true, may: { ...NO_MAY, complete: true } })
+    install({ extra: [stamp({ missing: [{ id: left.id, day: '2027-01-29', startedAt: left.startedAt, version: 1 }] }), days(aDay('2027-01-29', { presences: [left] }))] })
+    open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Gehen fehlt: Fr 29.01.2027' }))
+    const card = await screen.findByRole('region', { name: 'Fr 29.01.2027' })
+    expect(await within(card).findByRole('button', { name: /^Gehen nachtragen/ })).toBeInTheDocument()
+    expect(screen.getByTestId('address').textContent).toBe('/my-time?day=2027-01-29')
+  })
+
+  it('has neither for who does not stamp, and reads no day for them', async () => {
+    const backend = install()
+    open()
+    await screen.findByText(t('worktime.mine.empty'))
+    expect(document.querySelector('[data-stamp]')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Heute' })).toBeNull()
+    expect(backend.callsTo(/\/days/, 'GET')).toHaveLength(0)
   })
 })
 

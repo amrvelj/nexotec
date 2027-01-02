@@ -12,7 +12,19 @@ from app.worktime.models.absence import AbsenceState, WorktimeAbsenceChange
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.template import WorktimeTemplateDay
-from tests.worktime_support import HOURS, absence, add_break, add_pattern, add_person, add_template, category
+from tests.append_only_support import assert_delete_refused, assert_update_refused
+from tests.postgres_only import POSTGRES_SQL
+from tests.worktime_support import (
+    HOURS,
+    absence,
+    add_break,
+    add_pattern,
+    add_person,
+    add_template,
+    category,
+    presence,
+    presence_correction,
+)
 
 _TENANT = uuid.UUID(int=1)
 _OTHER = uuid.UUID(int=2)
@@ -211,3 +223,78 @@ def test_one_change_waits_at_a_time_and_a_cancellation_has_no_period(db_session,
     db_session.add_all([change(state=AbsenceState.WITHDRAWN), change(cancels=False, **period)])
     db_session.flush()
     _refused(db_session, "uq_worktime_absence_change_open", change())
+
+
+# --- presences (KAN-1876) -----------------------------------------------------------------------
+
+_COME, _GO = dt.datetime(2027, 1, 7, 6, 28, tzinfo=dt.UTC), dt.datetime(2027, 1, 7, 11, 2, tzinfo=dt.UTC)
+
+
+def _add(db, row):
+    db.add(row)
+    db.flush()
+    return row
+
+
+def test_nobody_is_open_twice_on_a_day_and_an_open_day_before_hinders_nothing(db_session):
+    person, other = add_person(db_session, _TENANT, _USER), add_person(db_session, _OTHER, _USER)
+    day = dt.timedelta(days=1)
+    for row in (presence(person, _COME, _GO), presence(person, _COME - day), presence(person, _GO), presence(other, _GO)):
+        _add(db_session, row)
+    _refused(db_session, "uq_worktime_presence_open", presence(person, _GO + dt.timedelta(hours=1)))
+
+
+@pytest.mark.parametrize(
+    ("change", "constraint"),
+    [
+        ({"ended_at": _COME - dt.timedelta(minutes=1)}, "ck_worktime_presence_interval"),
+        ({"ended_at": None}, "ck_worktime_presence_end"),
+        ({"end_source": None}, "ck_worktime_presence_end"),
+        ({"end_recorded_at": None}, "ck_worktime_presence_end"),
+        ({"tenant_id": _OTHER}, "fk_worktime_presence_person_tenant"),
+    ],
+)
+def test_a_presence_that_does_not_hold_together_is_refused(db_session, change, constraint):
+    row = presence(add_person(db_session, _TENANT, _USER), _COME, _GO)
+    for field, value in change.items():
+        setattr(row, field, value)
+    _refused(db_session, constraint, row)
+
+
+@pytest.mark.parametrize(
+    ("change", "constraint"),
+    [
+        ({"reason": None}, "ck_worktime_presence_correction_reason"),
+        ({"old_started_at": None}, "ck_worktime_presence_correction_old"),
+        ({"new_ended_at": _COME - dt.timedelta(minutes=1)}, "ck_worktime_presence_correction_new"),
+        ({"tenant_id": _OTHER}, "fk_worktime_presence_correction_presence_tenant"),
+    ],
+)
+def test_a_correction_that_does_not_hold_together_is_refused(db_session, change, constraint):
+    row = _add(db_session, presence(add_person(db_session, _TENANT, _USER), _COME, _GO))
+    correction = presence_correction(row, by=_USER)
+    for field, value in change.items():
+        setattr(correction, field, value)
+    _refused(db_session, constraint, correction)
+    _add(db_session, presence_correction(row, by=_USER, reason=None, by_the_person=True))
+
+
+@POSTGRES_SQL
+def test_the_database_refuses_to_change_what_a_presence_and_its_corrections_say(engine, db_session):
+    """Its times may move, its person, its day and how it started may not, and nothing is removed."""
+
+    row = _add(db_session, presence(add_person(db_session, _TENANT, _USER), _COME, _GO))
+    correction = _add(db_session, presence_correction(row, by=_USER))
+    db_session.commit()
+    for column, value in {
+        "person_id": _OTHER, "tenant_id": _OTHER, "day": dt.date(2027, 1, 8), "start_source": "phone",
+        "start_recorded_at": _GO, "created_at": _GO, "created_by": _OTHER,
+    }.items():
+        assert_update_refused(engine, "worktime_presence", row.id, column, value)
+    assert_delete_refused(engine, "worktime_presence", row.id)
+    for column in ("old_started_at", "new_started_at", "corrected_at"):
+        assert_update_refused(engine, "worktime_presence_correction", correction.id, column, _GO)
+    assert_update_refused(engine, "worktime_presence_correction", correction.id, "reason", "anders")
+    assert_delete_refused(engine, "worktime_presence_correction", correction.id)
+    row.started_at, row.ended_at, row.version = _COME - dt.timedelta(minutes=5), _GO + dt.timedelta(minutes=3), 2
+    db_session.commit()

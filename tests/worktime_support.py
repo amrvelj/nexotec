@@ -14,12 +14,14 @@ from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.base import utcnow
 from app.core.person_day import DayPart
+from app.core.relative_dates import day_in_session_zone
 from app.platform.organisation.models.dealership import Location
 from app.worktime.models.absence import AbsenceState, WorktimeAbsence
 from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
+from app.worktime.models.presence import PresenceSource, WorktimePresence, WorktimePresenceCorrection
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
@@ -47,11 +49,12 @@ def add_pattern(
     *,
     valid_from: dt.date = dt.date(2027, 1, 1),
     weekdays: Iterable[int] = range(1, 5),
+    stamps: bool = True,
 ) -> WorktimePattern:
     """Monday to Thursday, 07:30-12:00 and 13:00-17:00, unless other weekdays are given."""
 
     pattern = WorktimePattern(
-        tenant_id=person.tenant_id, person_id=person.id, valid_from=valid_from, stamps=True, two_weeks=False
+        tenant_id=person.tenant_id, person_id=person.id, valid_from=valid_from, stamps=stamps, two_weeks=False
     )
     db.add(pattern)
     db.flush()
@@ -136,6 +139,48 @@ def absence(
             "entered_by": user_id,
             "entered_by_name": "Sandra Meier",
             "entered_at": utcnow(),
+            **fields,
+        },
+    )
+
+
+def presence(
+    person: WorktimePerson, start: dt.datetime, end: dt.datetime | None = None, **fields
+) -> WorktimePresence:
+    """Not added yet: stamped on the PC at these instants, which may have seconds."""
+
+    return WorktimePresence(
+        tenant_id=person.tenant_id,
+        person_id=person.id,
+        **{
+            "day": day_in_session_zone(start),
+            "started_at": start.replace(second=0, microsecond=0),
+            "ended_at": end.replace(second=0, microsecond=0) if end else None,
+            "start_source": PresenceSource.DESKTOP,
+            "end_source": PresenceSource.DESKTOP if end else None,
+            "start_recorded_at": start,
+            "end_recorded_at": end,
+            **fields,
+        },
+    )
+
+
+def presence_correction(row: WorktimePresence, *, by: uuid.UUID, **fields) -> WorktimePresenceCorrection:
+    """Not added yet: somebody else changed the presence to the times it has."""
+
+    return WorktimePresenceCorrection(
+        tenant_id=row.tenant_id,
+        presence_id=row.id,
+        **{
+            "old_started_at": row.started_at,
+            "old_ended_at": row.ended_at,
+            "new_started_at": row.started_at,
+            "new_ended_at": row.ended_at,
+            "reason": "Gehen vergessen",
+            "by_the_person": False,
+            "corrected_by": by,
+            "corrected_by_name": "Boss",
+            "corrected_at": utcnow(),
             **fields,
         },
     )
