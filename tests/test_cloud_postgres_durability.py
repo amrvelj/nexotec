@@ -55,3 +55,14 @@ def test_the_cloud_postgres_sizes_the_lock_table_for_parallel_schema_builds():
     restart = text.index("service postgresql restart")
     assert text.index("SHOW max_locks_per_transaction") < restart < text.rindex('echo "ok:')
     assert "!= \"$LOCKS\" ]" in text, "restart only when the running value differs"
+
+
+def test_the_nightly_parts_have_at_least_the_sessions_room_in_the_lock_table():
+    # KAN-1661: the night's Postgres ran with the default, and three of its eight parts ended «out of shared
+    # memory» when their workers dropped the schema together, every test passed.
+    jobs = yaml.safe_load((_REPO / ".github" / "workflows" / "test.yml").read_text())["jobs"]
+    service = jobs["postgres-part"]["services"]["postgres"]
+    given = re.fullmatch(r"-c max_locks_per_transaction=(\d+)", service["env"].get("POSTGRES_INITDB_ARGS", ""))
+    session = re.search(r"^LOCKS=(\d+)$", _SCRIPT.read_text(), re.MULTILINE)
+    assert given and session and int(given.group(1)) >= int(session.group(1))
+    assert "tmpfs" in service["options"], "on a disk, say why initdb and not a restart"

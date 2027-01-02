@@ -613,6 +613,11 @@ jobs:
           POSTGRES_USER: dms
           POSTGRES_PASSWORD: dms
           POSTGRES_DB: dms_platform_test
+          # KAN-1146, KAN-1661: room in the shared lock table. Dropping the test schema holds about 4,000
+          # locks (2 January 2027, 246 tables), building it anew 7,200; the default 64 has room for about
+          # 7,800 in all, and a part's workers finish together. Given at initdb, because the data
+          # directory below is in memory: a restart would lose an ALTER SYSTEM.
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
         ports:
           - 5432:5432
         # The data directory is in memory (tmpfs). Constraints, isolation and
