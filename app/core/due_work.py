@@ -6,8 +6,8 @@ message once an answer has waited 48 hours) writes a due row **inside its own tr
 write. A change of plan withdraws it by its key (`withdraw_due`) or moves it (`schedule_due`
 again with the same key). The worker's loop (`app/worker.py`) calls `run_due_work` once per cycle:
 it picks up the pending rows whose moment has come and runs the handler the owning context
-registered for them (`register_due_handler`; the first handler's ticket composes the
-registrations in a composition root under `app/`, as `app/daily_job_registry.py` does the daily jobs).
+registered for them (`register_due_handler`, composed in `app/due_handler_registry.py`, which the worker
+and the web app both call at start-up: the drain on demand runs a due pass in the web process; KAN-1921).
 
 The rules a handler lives by (ADR-427, amendment of 27.12.2026):
 

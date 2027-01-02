@@ -53,6 +53,7 @@ from app.core.outbox_worker import poll_once
 from app.core.reconciliation_gauges import record_reconciliation_gauges
 from app.daily_job_registry import register_daily_jobs
 from app.db import SessionLocal
+from app.due_handler_registry import register_due_handlers
 from app.export_registry import register_exporters
 from app.integration.public import (
     oldest_dealership_label_age_seconds,
@@ -282,6 +283,8 @@ def register_process_registries() -> None:
     register_checklist_contributions()
     # KAN-1873: whom planning plans, for whatever tells of an absence.
     register_planned_people_reader()
+    # KAN-1921 (ADR-427): every context's due handler; the web app registers the same for the drain.
+    register_due_handlers()
 
 
 def run(*, max_iterations: int | None = None) -> None:

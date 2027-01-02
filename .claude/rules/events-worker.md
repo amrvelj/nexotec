@@ -47,7 +47,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
 - **Work that falls due at a moment is a due row** (KAN-1592, ADR-427; `app/core/due_work.py`), never a daily job that
   scans: the owner writes it in its own transaction (`schedule_due`, a key unique per handler; the same key again moves
   it), takes it back with `withdraw_due`, and registers a handler (`register_due_handler`, with a time budget, Postgres's
-  `statement_timeout`). The worker's loop runs `run_due_work` each cycle: each row locked `SKIP LOCKED`, its handler in a
+  `statement_timeout`) in `app/due_handler_registry.py`, which the worker and the web app (the drain) both call (KAN-1921). The worker's loop runs `run_due_work` each cycle: each row locked `SKIP LOCKED`, its handler in a
   savepoint of that transaction, marked done before the commit; the handler re-checks its condition and makes an effect
   outside the database safe to repeat. A failure retries after 1 min, then 2 min; the third goes `dead` with an ERROR. A handler's failure is counted in its own transaction after the savepoint, the row still locked (no other worker runs it before its pause); a failure after the handler (the done-marking, the commit) counts as the handler's: both roll back, the attempt is counted in a new transaction while the row is still due by the cycle's clock.
   Gauges `dms.due_work.lag_seconds`, `dms.due_work.dead_count`. The worker's heartbeat (`worker_heartbeat`, every 30 s)

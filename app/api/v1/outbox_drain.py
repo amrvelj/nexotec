@@ -2,9 +2,12 @@
 outbox worker (ADR-081 option D), so no event is ever delivered there and a
 flow across modules cannot be tested. Before a test session a platform admin
 delivers the pending events once: this route runs `app.worker`'s own
-consumers over what is due, in the web process, and returns. Nothing keeps
-running and no daily job runs; while the session clicks, nothing more is
-delivered until the next drain.
+consumers over what is due, in the web process, then one pass over the
+marketplace feeds recorded as due (KAN-1032) and one over the due rows whose
+moment has come (KAN-1912; their handlers registered at the web app's start,
+`app/due_handler_registry.py`, KAN-1921), and returns. Nothing keeps running
+and no daily job runs; while the session clicks, nothing more is delivered
+until the next drain.
 
 Since KAN-962 PR-6 (Anto's D2 = A, ADR-310 as amended) the manager of an
 active Betrieb marked as Nexotec's own test one may drain too, so a session
