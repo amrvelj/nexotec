@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
@@ -67,6 +67,10 @@ def refresh_person_labels(db: Session, *, commit: Callable[[], None] | None = No
     )
 
 
+# A removed break is on no screen, so its label may grow old.
+_SHOWN = WorktimeBreak.removed_at.is_(None)
+
+
 def refresh_break_location_labels(db: Session, *, commit: Callable[[], None] | None = None) -> RefreshReport:
     def current(db: Session, breaks: list[WorktimeBreak]) -> dict[uuid.UUID, _Current]:
         labels = get_location_labels(db, {row.location_id for row in breaks if row.location_id is not None})
@@ -78,7 +82,7 @@ def refresh_break_location_labels(db: Session, *, commit: Callable[[], None] | N
             and found.dealership_id == row.tenant_id
         }
 
-    return _refresh(db, WorktimeBreak, "location", current, commit or db.commit)
+    return _refresh(db, WorktimeBreak, "location", current, commit or db.commit, _SHOWN)
 
 
 def _refresh[Row: (WorktimePerson, WorktimeAbsence, WorktimeBreak)](
@@ -87,8 +91,9 @@ def _refresh[Row: (WorktimePerson, WorktimeAbsence, WorktimeBreak)](
     of: str,
     current: Callable[[Session, list[Row]], dict[uuid.UUID, _Current]],
     finish: Callable[[], None],
+    *only: ColumnElement[bool],
 ) -> RefreshReport:
-    """`of` names the triple: `<of>_id`, `<of>_label`, `<of>_label_refreshed_at`."""
+    """`of` names the triple: `<of>_id`, `<of>_label`, `<of>_label_refreshed_at`; `only`: of which rows."""
 
     id_attr, label_attr, stamp_attr = f"{of}_id", f"{of}_label", f"{of}_label_refreshed_at"
     report = RefreshReport()
@@ -96,7 +101,7 @@ def _refresh[Row: (WorktimePerson, WorktimeAbsence, WorktimeBreak)](
     while True:
         stmt = (
             select(model)
-            .where(getattr(model, id_attr).is_not(None))
+            .where(getattr(model, id_attr).is_not(None), *only)
             .order_by(model.id)
             .limit(_BATCH)
             .with_for_update(key_share=True, skip_locked=True)
@@ -151,7 +156,7 @@ def oldest_break_location_label_age_seconds(db: Session) -> float | None:
     """The gauge `dms.label.age_seconds{label="worktime.break_location"}`. None when no break
     names a location."""
 
-    return _age(db.scalar(select(func.min(WorktimeBreak.location_label_refreshed_at))))
+    return _age(db.scalar(select(func.min(WorktimeBreak.location_label_refreshed_at)).where(_SHOWN)))
 
 
 def _age(stamp: dt.datetime | None) -> float | None:

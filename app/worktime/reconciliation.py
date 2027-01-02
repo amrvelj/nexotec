@@ -4,9 +4,10 @@ a finding is reported, never repaired.
 - every row names a Betrieb that exists;
 - a person names a user that exists. A deactivated one is no finding: the patterns are kept;
 - an absence names a user that exists, and so do who entered, asked, decided or acted on it;
-- who corrected a presence exists;
+- who corrected a presence, or said that a break was not taken, exists;
 - a presence shows the times of its last correction, and without one those of its stamps (KAN-1876);
-- a break for one location names a location that exists;
+- a break for one location names a location that exists, and so does what it was before;
+- a break is what its last state says (KAN-1878): days are worked out from the states alone;
 - the closure an absence was entered from (`source_closure_id`) is not looked for: a closure may be deleted
   and the holidays taken stand;
 - the actor columns of every table that has them (KAN-243).
@@ -25,6 +26,7 @@ from app.platform.public import (
     user_reference_check,
 )
 from app.worktime.models.absence import WorktimeAbsence, WorktimeAbsenceChange, WorktimeAbsenceHistory
+from app.worktime.models.break_history import WorktimeBreakMark, WorktimeBreakState
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -56,6 +58,7 @@ _USER_COLUMNS = (
     (WorktimeAbsenceChange, "decided_by", True),
     (WorktimeAbsenceHistory, "actor_id", False),
     (WorktimePresenceCorrection, "corrected_by", False),
+    (WorktimeBreakMark, "marked_by", False),
 )
 
 
@@ -81,6 +84,8 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
             WorktimeAbsenceHistory,
             WorktimePresence,
             WorktimePresenceCorrection,
+            WorktimeBreakState,
+            WorktimeBreakMark,
         )
     ]
 
@@ -135,6 +140,25 @@ def _times_nobody_accounts_for() -> ColumnElement[bool]:
     )
 
 
+def _break_no_state_says() -> ColumnElement[bool]:
+    """The state of the break's version is missing, says something else, or is not the last."""
+
+    row, state = WorktimeBreak, WorktimeBreakState
+    said = select(state.id).where(
+        state.break_id == row.id,
+        state.version == row.version,
+        state.removed == row.removed_at.is_not(None),
+        state.name == row.name,
+        state.starts_at == row.starts_at,
+        state.ends_at == row.ends_at,
+        state.weekdays == row.weekdays,
+        state.location_id.is_not_distinct_from(row.location_id),
+        state.counts_as_working_time == row.counts_as_working_time,
+    )
+    later = select(state.id).where(state.break_id == row.id, state.version > row.version)
+    return or_(~said.correlate(row).exists(), later.correlate(row).exists())
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
     *_tenant_checks(),
     *(
@@ -147,12 +171,15 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         )
         for model, column, nullable in _USER_COLUMNS
     ),
-    location_reference_check(
-        label="worktime_break.location_id -> location.id",
-        source_model=WorktimeBreak,
-        source_row_id_column=WorktimeBreak.id,
-        source_fk_column=WorktimeBreak.location_id,
-        nullable=True,  # a break of every location names none
+    *(
+        location_reference_check(
+            label=f"{model.__tablename__}.location_id -> location.id",
+            source_model=model,
+            source_row_id_column=model.id,
+            source_fk_column=model.location_id,
+            nullable=True,  # a break of every location names none
+        )
+        for model in (WorktimeBreak, WorktimeBreakState)
     ),
     *actor_reference_checks(*ACTOR_TABLES),
     StateCheck(
@@ -160,6 +187,12 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=WorktimePresence,
         source_row_id_column=WorktimePresence.id,
         where=_times_nobody_accounts_for,
+    ),
+    StateCheck(
+        label="worktime_break its last state does not say",
+        source_model=WorktimeBreak,
+        source_row_id_column=WorktimeBreak.id,
+        where=_break_no_state_says,
     ),
 ]
 

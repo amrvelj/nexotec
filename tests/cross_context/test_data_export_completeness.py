@@ -143,7 +143,7 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.worktime.services.starting_set import ensure_starting_set
     from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
     from tests.identapi_support import make_provider
-    from tests.worktime_support import add_break, add_pattern, add_person, add_template, presence_correction
+    from tests.worktime_support import add_break, add_pattern, add_person, add_template, break_mark, presence_correction
 
     contact = client.post(
         "/v1/contacts",
@@ -239,7 +239,9 @@ def _seed(client, engine, dealership_id, headers, manager):
             session, dealership_id=tenant, user_id=person.user_id, version=1, patterns=[]
         )
         add_template(session, tenant)
-        publish_break_changed(session, add_break(session, tenant))
+        rest = add_break(session, tenant)
+        publish_break_changed(session, rest)
+        session.add(break_mark(rest, person, dt.date(2027, 1, 4)))
         presence = stamps.stamp(
             session, dealership_id=tenant, user_id=person.user_id, direction=stamps.Direction.COME,
             source=PresenceSource.DESKTOP,
@@ -320,6 +322,8 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("worktime", "worktime_template"): 1,
         ("worktime", "worktime_template_day"): 5,
         ("worktime", "worktime_break"): 1,
+        ("worktime", "worktime_break_state"): 1,
+        ("worktime", "worktime_break_mark"): 1,
         ("worktime", "worktime_absence_category"): 10,
         ("worktime", "worktime_starting_set"): 1,
         ("worktime", "worktime_absence"): 1,

@@ -60,6 +60,8 @@ LABELLED = {
     f"GET {BASE}/people/{{user_id}}/days",
     f"POST {BASE}/people/{{user_id}}/presences",
     f"POST {BASE}/presences/{{presence_id}}/corrections",
+    # KAN-1878: the same day, answered to who marked a break of it.
+    f"PUT {BASE}/people/{{user_id}}/days/{{day}}/breaks/{{break_id}}",
 }
 # KAN-1874: the planner's day, whose own label is empty for who does not plan the person (`planning/services/
 # absence_labels.py`; tests/planning/test_kan1874_planner_api.py).

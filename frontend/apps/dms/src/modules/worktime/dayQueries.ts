@@ -18,4 +18,7 @@ export const personDaysQuery = (dealershipId: string, userId: string, from: stri
 export const TODAY_READ_AGAIN_MS = 60_000
 
 export const personPresencesPath = (dealershipId: string, userId: string) => `${worktimePath(dealershipId)}/people/${userId}/presences`
+/** «Pause nicht gemacht» of one break of one day, or that taken back (KAN-1878). */
+export const breakMarkPath = (dealershipId: string, userId: string, day: string, breakId: string) =>
+  `${worktimePath(dealershipId)}/people/${userId}/days/${day}/breaks/${breakId}`
 export const correctionsPath = (dealershipId: string, presenceId: string) => `${worktimePath(dealershipId)}/presences/${presenceId}/corrections`

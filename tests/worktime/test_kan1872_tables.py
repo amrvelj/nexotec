@@ -5,10 +5,12 @@ import datetime as dt
 import uuid
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.person_day import DayPart
 from app.worktime.models.absence import AbsenceState, WorktimeAbsenceChange
+from app.worktime.models.break_history import WorktimeBreakState
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.template import WorktimeTemplateDay
@@ -21,6 +23,8 @@ from tests.worktime_support import (
     add_pattern,
     add_person,
     add_template,
+    break_mark,
+    break_state,
     category,
     presence,
     presence_correction,
@@ -298,3 +302,32 @@ def test_the_database_refuses_to_change_what_a_presence_and_its_corrections_say(
     assert_delete_refused(engine, "worktime_presence_correction", correction.id)
     row.started_at, row.ended_at, row.version = _COME - dt.timedelta(minutes=5), _GO + dt.timedelta(minutes=3), 2
     db_session.commit()
+
+
+# --- a break's past and who did not take it (KAN-1878) --------------------------------------------
+
+
+def test_one_state_per_version_and_a_state_or_mark_stays_in_its_betrieb(db_session):
+    rest, person = add_break(db_session, _TENANT), add_person(db_session, _TENANT, _USER)
+    day = dt.date(2027, 1, 4)
+    _refused(db_session, "uq_worktime_break_state_break_id_version", break_state(rest))
+    _add(db_session, break_state(rest, version=2))
+    _refused(db_session, "fk_worktime_break_state_break_tenant", break_state(rest, version=3, tenant_id=_OTHER))
+    _refused(db_session, "ck_worktime_break_state_interval", break_state(rest, version=3, ends_at=dt.time(9)))
+    _refused(db_session, "ck_worktime_break_state_weekdays", break_state(rest, version=3, weekdays=0))
+    _refused(db_session, "tenant", break_mark(rest, person, day, tenant_id=_OTHER))
+    _refused(db_session, "fk_worktime_break_mark_break_tenant", break_mark(add_break(db_session, _OTHER), person, day, tenant_id=_TENANT))
+
+
+@POSTGRES_SQL
+def test_the_database_refuses_to_change_what_a_break_was_or_who_did_not_take_it(engine, db_session):
+    rest, person = add_break(db_session, _TENANT), add_person(db_session, _TENANT, _USER)
+    mark = _add(db_session, break_mark(rest, person, dt.date(2027, 1, 4)))
+    state = db_session.scalar(select(WorktimeBreakState))
+    db_session.commit()
+    for column, value in {"valid_from": dt.date(2027, 1, 1), "ends_at": dt.time(9, 30), "removed": True}.items():
+        assert_update_refused(engine, "worktime_break_state", state.id, column, value)
+    assert_delete_refused(engine, "worktime_break_state", state.id)
+    for column, value in {"taken": True, "marked_by_name": "Boss"}.items():
+        assert_update_refused(engine, "worktime_break_mark", mark.id, column, value)
+    assert_delete_refused(engine, "worktime_break_mark", mark.id)

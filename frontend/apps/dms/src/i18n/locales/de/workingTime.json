@@ -15,6 +15,7 @@
     "add": "Pause hinzufügen",
     "editTitle": "Pause bearbeiten",
     "intro": "Feste Pausen werden von der Arbeitszeit abgezogen, ausser sie zählen als Arbeitszeit.",
+    "fromToday": "Eine Änderung gilt ab heute, vergangene Tage behalten ihre Pausen.",
     "empty": "Noch keine festen Pausen erfasst, zum Beispiel Znüni von 09:00 bis 09:20.",
     "columns": {
       "name": "Pause",
@@ -32,7 +33,7 @@
     "notTakenOff": "wird nicht abgezogen",
     "law": "Das Arbeitsgesetz sieht bei mehr als 5.5 Stunden 15 Minuten Pause vor, bei mehr als 7 Stunden 30 Minuten, bei mehr als 9 Stunden 1 Stunde. Nexotec fügt selbst keine Pausen hinzu.",
     "deleteTitle": "Pause löschen",
-    "deleteBody": "«{{name}}» löschen? Die Pause wird dann bei niemandem mehr abgezogen."
+    "deleteBody": "«{{name}}» löschen? Die Pause wird dann ab heute bei niemandem mehr abgezogen. Vergangene Tage bleiben, wie sie sind."
   },
   "templates": {
     "title": "Arbeitszeitmodelle",

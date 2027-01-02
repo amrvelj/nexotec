@@ -152,6 +152,8 @@ describe('the fixed breaks', () => {
     expect(within(table).getAllByText('Sa')).toHaveLength(2)
     expect(within(table).queryByText('So')).not.toBeInTheDocument()
     expect(screen.getByText(t('workingTime.breaks.law'))).toBeInTheDocument()
+    // KAN-1878: what a change does to the days there are already.
+    expect(screen.getByText(/Eine Änderung gilt ab heute, vergangene Tage behalten ihre Pausen\./)).toBeInTheDocument()
   })
 
   it('switches «Zählt als Arbeitszeit» in the row with the whole break and its version', async () => {
@@ -219,6 +221,7 @@ describe('the fixed breaks', () => {
     })
     open()
     const dialog = await edit(user, 'Znüni', 'workingTime.delete')
+    expect(dialog).toHaveTextContent('Vergangene Tage bleiben, wie sie sind.')
     expect(backend.callsTo(at('breaks/b-1'), 'DELETE')).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: t('workingTime.delete') }))
     await user.click(await within(dialog).findByRole('button', { name: t('common.inlineEdit.reload') }))

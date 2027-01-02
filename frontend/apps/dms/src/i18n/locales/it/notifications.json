@@ -196,7 +196,8 @@
     "worktimeCorrected": {
       "title": "Il suo tempo di lavoro è stato corretto",
       "body": "{{actorName}} ha corretto il suo tempo di lavoro del {{day}}. Il motivo è indicato in quel giorno.",
-      "body_added": "{{actorName}} ha aggiunto per lei tempo di lavoro per il {{day}}. Il motivo è indicato in quel giorno."
+      "body_added": "{{actorName}} ha aggiunto per lei tempo di lavoro per il {{day}}. Il motivo è indicato in quel giorno.",
+      "body_break": "{{actorName}} ha modificato una pausa nel suo tempo di lavoro del {{day}}. In quel giorno vede che cosa vale ora."
     }
   },
   "recoveryActions": {

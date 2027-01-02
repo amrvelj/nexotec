@@ -4,7 +4,8 @@ A break holds on some weekdays, at one location or at all of them. Two breaks ma
 («Mittag» at two locations) and may overlap: what is taken off a person counts once.
 
 The caller checks the role and the Betrieb and commits. Every write takes the Betrieb's settings lock
-first, is audited and states `worktime.break.changed` (`services/break_facts.py`).
+first, is audited, keeps how the break stands from today on (`services/break_calendar.py`) and states
+`worktime.break.changed` (`services/break_facts.py`). Everything read here is the break as it stands now.
 """
 
 import datetime as dt
@@ -23,6 +24,7 @@ from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.person_day import weekday_mask
 from app.core.text_collation import TextSortKey
 from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.services.break_calendar import keep_state
 from app.worktime.services.break_facts import publish_break_changed, weekdays_of
 from app.worktime.services.locks import lock_settings
 from app.worktime.services.platform_refs import location_label_for
@@ -65,12 +67,12 @@ def _checked_weekdays(entry: BreakEntry) -> int:
 
 
 def list_breaks(db: Session, *, dealership_id: uuid.UUID) -> list[WorktimeBreak]:
-    """In the order of the day."""
+    """In the order of the day, without those removed."""
 
     return list(
         db.scalars(
             select(WorktimeBreak)
-            .where(WorktimeBreak.tenant_id == dealership_id)
+            .where(WorktimeBreak.tenant_id == dealership_id, WorktimeBreak.removed_at.is_(None))
             .order_by(WorktimeBreak.starts_at, WorktimeBreak.ends_at, TextSortKey(WorktimeBreak.name), WorktimeBreak.id)
         )
     )
@@ -80,15 +82,9 @@ def unpaid_breaks_at(db: Session, *, dealership_id: uuid.UUID, location_id: uuid
     """The breaks taken off somebody of `location_id`: those that hold everywhere and those of the
     location. None: only those that hold everywhere, as for a template."""
 
-    return unpaid_of(list_breaks(db, dealership_id=dealership_id), location_id=location_id)
-
-
-def unpaid_of(rows: Sequence[WorktimeBreak], *, location_id: uuid.UUID | None) -> list[UnpaidBreak]:
-    """Those of the Betrieb's breaks that `unpaid_breaks_at` answers."""
-
     return [
-        UnpaidBreak(row.name, frozenset(weekdays_of(row)), row.starts_at, row.ends_at)
-        for row in rows
+        UnpaidBreak(row.name, frozenset(weekdays_of(row.weekdays)), row.starts_at, row.ends_at)
+        for row in list_breaks(db, dealership_id=dealership_id)
         if row.location_id in (None, location_id) and not row.counts_as_working_time
     ]
 
@@ -96,7 +92,11 @@ def unpaid_of(rows: Sequence[WorktimeBreak], *, location_id: uuid.UUID | None) -
 def _locked_or_404(db: Session, *, dealership_id: uuid.UUID, break_id: uuid.UUID) -> WorktimeBreak:
     row = db.scalar(
         select(WorktimeBreak)
-        .where(WorktimeBreak.id == break_id, WorktimeBreak.tenant_id == dealership_id)
+        .where(
+            WorktimeBreak.id == break_id,
+            WorktimeBreak.tenant_id == dealership_id,
+            WorktimeBreak.removed_at.is_(None),
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -110,7 +110,7 @@ def _snapshot(row: WorktimeBreak) -> dict[str, Any]:
         "name": row.name,
         "startsAt": row.starts_at.strftime("%H:%M"),
         "endsAt": row.ends_at.strftime("%H:%M"),
-        "weekdays": weekdays_of(row),
+        "weekdays": weekdays_of(row.weekdays),
         "locationId": str(row.location_id) if row.location_id else None,
         "countsAsWorkingTime": row.counts_as_working_time,
     }
@@ -150,6 +150,7 @@ def create_break(
     db.add(row)
     db.flush()
     _audit(db, row, "create", actor_id, after=_snapshot(row))
+    keep_state(db, row)
     publish_break_changed(db, row)
     return row
 
@@ -177,6 +178,7 @@ def change_break(
     row.updated_by = actor_id
     db.flush()
     _audit(db, row, "update", actor_id, before=before, after=after)
+    keep_state(db, row)
     publish_break_changed(db, row)
     return row
 
@@ -184,10 +186,15 @@ def change_break(
 def delete_break(
     db: Session, *, dealership_id: uuid.UUID, break_id: uuid.UUID, expected_version: int, actor_id: uuid.UUID | None
 ) -> None:
+    """It goes from every list and from today on from every day; its row stays for the days before."""
+
     lock_settings(db, dealership_id)
     row = _locked_or_404(db, dealership_id=dealership_id, break_id=break_id)
     check_version(row.version, expected_version, entity_name="Break")
-    _audit(db, row, "delete", actor_id, before=_snapshot(row))
-    publish_break_changed(db, row, removed=True)
-    db.delete(row)
+    row.removed_at = utcnow()
+    row.version += 1
+    row.updated_by = actor_id
     db.flush()
+    _audit(db, row, "delete", actor_id, before=_snapshot(row))
+    keep_state(db, row)
+    publish_break_changed(db, row)
