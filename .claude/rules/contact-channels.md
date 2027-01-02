@@ -22,9 +22,20 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contactPointRowLabels.ts"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contactChannels*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contactPoints*"
+  - "app/contact/services/contact_common.py"
+  - "app/contact/services/contact_merge.py"
+  - "app/contact/services/contact_grid.py"
+  - "app/contact/services/contact_search.py"
+  - "tests/contact/test_contact.py"
+  - "frontend/apps/dms/src/modules/contact/components/ContactCreateFlow.tsx"
+  - "frontend/apps/dms/src/modules/contact/contactOptions.ts"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactDetailContent.tsx"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx"
 ---
 <!-- Maintainer note. Split out of contact.md by KAN-1908 (2027-01-02), which was nearly full (11,905 of
 12,000 bytes); the rulings are unchanged. ADR-067. -->
+
+# Contacts: phones, e-mails and addresses
 
 ## Contact channels (ADR-067) — child records, not columns
 - `contact_phone`, `contact_email`, `contact_address`: one row per value, with a type, a label,

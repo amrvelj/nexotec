@@ -408,11 +408,20 @@ MOVED = [
         "**exactly one primary per type-group**",
         [
             "app/contact/services/contact_channels.py",
+            "app/contact/services/contact_common.py",
+            "app/contact/services/contact_merge.py",
+            "tests/contact/test_contact.py",
+            "frontend/apps/dms/src/modules/contact/components/ContactCreateFlow.tsx",
             "app/contact/services/addresses.py",
             "app/contact/models/contact.py",
             "app/contact/api/contacts.py",
             "tests/contact/test_contact_channels.py",
         ],
+    ),
+    (
+        "contact-channels.md",
+        "A create elects its row when the group has no **usable** primary",
+        ["app/contact/services/contact_channels.py", "app/contact/services/contact_common.py", "tests/contact/test_contact_channels.py"],
     ),
     (
         "contact-channels.md",
@@ -422,7 +431,7 @@ MOVED = [
     (
         "contact-channels.md",
         "**A contact keeps at least one usable phone or email** (FR-03)",
-        ["app/contact/services/contact_channels.py", "tests/contact/test_contact_channels.py"],
+        ["app/contact/services/contact_channels.py", "app/contact/services/contact_common.py", "tests/contact/test_contact.py"],
     ),
     (
         "contact-channels.md",
@@ -433,6 +442,8 @@ MOVED = [
             "app/contact/services/message_recipient.py",
             "app/contact/services/invoice_address.py",
             "app/contact/public.py",
+            "app/contact/services/contact_grid.py",
+            "app/contact/services/contact_search.py",
             "tests/contact/test_kan1582_primary_of_type.py",
             "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactChannelsSummary.tsx",
         ],
@@ -445,6 +456,9 @@ MOVED = [
             "app/contact/services/contact_channels.py",
             "tests/contact/test_consent_scope.py",
             "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactPointsEditor.tsx",
+            "frontend/apps/dms/src/modules/contact/contactOptions.ts",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactDetailContent.tsx",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx",
         ],
     ),
 ]
