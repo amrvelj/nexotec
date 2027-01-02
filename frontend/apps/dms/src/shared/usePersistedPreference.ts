@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { signedInUserId } from '../auth/signedInUser'
@@ -52,8 +52,9 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   const resetEpoch = useRef(0)
 
   // KAN-946 — this scope can be reset from outside (the user menu's
-  // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`).
-  useEffect(() => {
+  // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`). KAN-1925: before the paint, so a screen
+  // the user can see is always one the reset can reach.
+  useLayoutEffect(() => {
     const entry: MountedScope = {
       scope,
       takePending: () => {
@@ -204,8 +205,8 @@ export async function resetPersistedScopes(
   userId: string,
   remove: () => Promise<unknown>,
 ): Promise<void> {
-  const affected = [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
-  const dropped = affected.map((entry) => [entry, entry.takePending()] as const)
+  const affected = () => [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
+  const dropped = affected().map((entry) => [entry, entry.takePending()] as const)
   // A failed keepalive write is sent again from its own catch, so wait until none is left.
   while (writesInFlight.size > 0) await Promise.allSettled([...writesInFlight])
   try {
@@ -215,7 +216,11 @@ export async function resetPersistedScopes(
     throw err
   }
   clearLocalMirrors(storageKeyPrefix, userId)
-  for (const entry of affected) entry.reset()
+  // KAN-1925: asked again, for a screen opened while the server was deleting; what was changed meanwhile goes too.
+  for (const entry of affected()) {
+    entry.takePending()
+    entry.reset()
+  }
 }
 
 /** The latest write sent per scope — a resend is made only while its write
