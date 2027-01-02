@@ -114,6 +114,7 @@ def test_the_check_names_what_is_wrong_with_the_parts():
     assert suite_parts.problems(whole) == []
     for records, words in [
         ([], "no part left a record"),
+        ([part(1, [], collected=[]), part(2, [], collected=[])], "part 1 collected no test"),
         (whole[:1], "not each of 1 to 2 once"),
         ([whole[0], whole[0]], "not each of 1 to 2 once"),
         ([part(1, suite[:1]), part(2, suite[1:], of=3)], "do not agree how many"),
@@ -127,9 +128,9 @@ def test_the_check_names_what_is_wrong_with_the_parts():
 
 def test_a_part_near_its_limit_is_reported_and_the_limit_is_the_jobs(tmp_path, capsys):
     record = tmp_path / "r.json"
-    record.write_text(json.dumps({"part": 1, "of": 1, "seconds": 37 * 60, "suite": ["t.py::a"], "ran": {"t.py::a": 1.0}}))
+    record.write_text(json.dumps({"part": 1, "of": 1, "seconds": 33 * 60, "suite": ["t.py::a"], "ran": {"t.py::a": 1.0}}))
     assert suite_parts.main(["check", str(record)]) == 0
-    assert "::warning::Part 1 ran 37 minutes" in capsys.readouterr().out
+    assert "::warning::Part 1 took about 37 minutes" in capsys.readouterr().out
     assert _jobs()["postgres-part"]["timeout-minutes"] == suite_parts.LIMIT_MINUTES
 
 

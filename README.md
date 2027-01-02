@@ -354,7 +354,7 @@ in this repo can provision for you.
 ## Running tests
 
 **Postgres is the only lane that gates a merge** (ADR-011,
-`.github/workflows/test.yml`'s `postgres` job) — the real container from
+`.github/workflows/test.yml`'s `postgres-part` jobs) — the real container from
 `docker-compose.yml`. SQLite's weaker constraint/concurrency enforcement
 can hide bugs (unchecked lengths, row locks, isolation differences) that
 only show up against Postgres.
@@ -396,7 +396,7 @@ session, which sets it) — same test suite
 either way (`tests/conftest.py` picks the backend from that env var), just
 faster and with no Docker required. Add the Postgres lane locally too
 before pushing anything with a new FK/constraint — pre-commit running
-green is not the same guarantee CI's `postgres` job gives you.
+green is not the same guarantee CI's Postgres jobs give you.
 
 What the SQLite lane does **not** check: VARCHAR lengths (SQLite stores any
 length), row locks (`with_for_update` is a no-op, so lock races and number

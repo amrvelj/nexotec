@@ -2,7 +2,7 @@
 outbox to a consumer and is provably not reprocessed on redelivery.
 
 Runs on the Postgres lane only (ADR-011 — Postgres is the database of
-record, and the only lane CI runs — .github/workflows/test.yml's `postgres`
+record, and the only lane CI runs — .github/workflows/test.yml's `postgres-part`
 job). Skipped, not failed, when DMS_TEST_DATABASE_URL is unset: that is the
 SQLite fast lane, a local convenience over the same test tree, and the env
 var is the only thing that distinguishes the two lanes from inside a test.

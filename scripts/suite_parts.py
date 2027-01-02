@@ -34,6 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 TIMES_FILE = ROOT / ".github" / "suite-times.json"
 # A part above this share of the job's limit is reported: then there are too few parts (never raise the limit).
 LIMIT_MINUTES = 60
+SETUP_MINUTES = 4  # of a part's job, before pytest starts
 WARN_SHARE = 0.6
 SLOWEST = 10
 
@@ -78,6 +79,8 @@ def problems(records: list[dict[str, Any]]) -> list[str]:
     elif numbers != list(range(1, of.pop() + 1)):
         found.append(f"the parts are {numbers}, not each of 1 to {records[0]['of']} once")
     suite = set(records[0]["suite"])
+    if not suite:
+        found.append(f"part {records[0]['part']} collected no test")
     for record in records[1:]:
         different = sorted(suite ^ set(record["suite"]))
         if different:
@@ -156,8 +159,9 @@ def main(argv: list[str]) -> int:
         with open(summary, "a", encoding="utf-8") as fh:
             fh.write(text)
     for r in records:
-        if r["seconds"] > WARN_SHARE * LIMIT_MINUTES * 60:
-            print(f"::warning::Part {r['part']} ran {r['seconds'] / 60:.0f} minutes, more than {WARN_SHARE:.0%} of the "
+        minutes = r["seconds"] / 60 + SETUP_MINUTES
+        if minutes > WARN_SHARE * LIMIT_MINUTES:
+            print(f"::warning::Part {r['part']} took about {minutes:.0f} minutes with its set-up, more than {WARN_SHARE:.0%} of the "
                   f"job's {LIMIT_MINUTES}: give `postgres-part` more parts, or measure .github/suite-times.json again "
                   "(KAN-1661).")
     return 0

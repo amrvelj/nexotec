@@ -40,7 +40,7 @@ from tests import checkout_guard
 from tests.demo_models import DemoBase
 
 # Two test lanes: Postgres when DMS_TEST_DATABASE_URL is set (the lane of
-# record: .github/workflows/test.yml's `postgres` job, ADR-011), else SQLite
+# record: .github/workflows/test.yml's `postgres-part`, ADR-011), else SQLite
 # in-memory as a fast lane that never counts as verification (test.yml's weekly
 # `sqlite-fast-lane` job only keeps it green, KAN-661, KAN-908). SQLite checks
 # less than Postgres: foreign keys only because _make_engine turns them on,
