@@ -1,4 +1,4 @@
-import type { WorktimeDayRead, WorktimePersonDays, WorktimePresenceCorrectionRead, WorktimePresenceRead } from '../../../api/types'
+import type { WorktimeDayBreak, WorktimeDayRead, WorktimePersonDays, WorktimePresenceCorrectionRead, WorktimePresenceRead } from '../../../api/types'
 
 // KAN-1876: a person's days as `GET …/people/{id}/days` answers them.
 
@@ -29,6 +29,20 @@ export const correction = (extra: Partial<WorktimePresenceCorrectionRead>): Work
   byName: 'Marco Bianchi',
   byThePerson: true,
   at: '2027-01-11T07:00:00Z',
+  ...extra,
+})
+
+/** «Znüni» from 09:00 to 09:20, taken (KAN-1878). */
+export const aBreak = (extra: Partial<WorktimeDayBreak> = {}): WorktimeDayBreak => ({
+  breakId: 'b-1',
+  name: 'Znüni',
+  startsAt: '09:00:00',
+  endsAt: '09:20:00',
+  countsAsWorkingTime: false,
+  minutes: 20,
+  taken: true,
+  mark: null,
+  may: { mark: false },
   ...extra,
 })
 

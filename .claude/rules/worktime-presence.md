@@ -23,6 +23,7 @@ paths:
   - "tests/worktime/test_kan1876*"
   - "tests/worktime/test_kan1878*"
   - "frontend/apps/dms/src/modules/worktime/myStamp.ts"
+  - "frontend/apps/dms/src/modules/worktime/useBreakMark.ts"
   - "frontend/apps/dms/src/modules/worktime/components/Stamp*"
   - "frontend/apps/dms/src/modules/worktime/components/AfterStamp*"
   - "frontend/apps/dms/src/modules/worktime/day*.ts"
@@ -34,6 +35,8 @@ paths:
   - "frontend/apps/dms/src/modules/worktime/components/*Correction*"
   - "frontend/apps/dms/src/modules/worktime/components/*Presence*"
   - "frontend/apps/dms/src/modules/worktime/pages/*Time*"
+  - "frontend/apps/dms/e2e-layout/timeWeek.layout.ts"
+  - "frontend/apps/dms/e2e-layout/phoneStamp.layout.ts"
 ---
 <!-- Maintainer note. «PRD - Time & Absence» https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding),
 ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
@@ -100,3 +103,8 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   screen adds minutes. `?day=` opens a day in its week, `?from=` and `?view=month` the period. Today is read again each
   minute as a background request and says as of when; it shows no difference before it is over. A Saturday or Sunday with nothing to say or do is
   left out. Every time written by hand stands in «Notiz» with the one before, who, when and the reason.
+- **The breaks on a screen (`DayBreaks.tsx`, KAN-1878):** only those with `minutes` or marked «nicht gemacht»; one ahead or stamped
+  out for is none. Every button is the break's `may.mark`. In the line of today a break is grey, hatched as far as it was taken
+  while present. «Pause nicht gemacht» there is one tap, with several breaks a menu, and never undoes: «Doch gemacht» is in the
+  column «Pausen» and on the phone. Who marked it and when, and the Labour Act's hint with both figures, stand in «Notiz»
+  (`DayNotes`); `/workshop` shows neither. Verwaltung › Pausen says that a change holds from today.

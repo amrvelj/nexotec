@@ -8,7 +8,8 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { closeOnly } from '../../../shared/closeOnly'
 import { entryName } from '../../../shared/displayNames'
 import { worktimeKey } from '../absenceQueries'
-import { correctionText, signedHoursMinutes, timesText } from '../days'
+import { formatHoursMinutes } from '../../../shared/format'
+import { breakMarkText, correctionText, hasNotes, signedHoursMinutes, timesText } from '../days'
 import { dayText } from '../dayText'
 import { AbsenceLabel } from './AbsenceLabel'
 import { AddPresenceDialog } from './AddPresenceDialog'
@@ -56,11 +57,12 @@ export function PresenceTimes({ presences }: { presences: WorktimePresenceRead[]
   )
 }
 
-/** What else there is to a day: free days, approved absences, and every time that was written by hand, with the one before it. */
+/** What else there is to a day: free days, approved absences, a break shorter than the law's, and everything that was
+ * written by hand, a time with the one before it. */
 export function DayNotes({ day }: { day: WorktimeDayRead }) {
   const { t, i18n } = useTranslation()
   const locale = useLocale()
-  if (day.nonWorking.length === 0 && day.absences.length === 0 && day.presences.every((presence) => presence.corrections.length === 0)) return null
+  if (!hasNotes(day)) return null
   return (
     <Stack gap={4} align="flex-start">
       {day.nonWorking.map((entry) => (
@@ -81,6 +83,22 @@ export function DayNotes({ day }: { day: WorktimeDayRead }) {
           )}
         </Group>
       ))}
+      {day.shortBreak && (
+        <Text fz="sm" c={semantic.warning.ink}>
+          {t('worktime.breaks.short', {
+            rest: formatHoursMinutes(day.shortBreak.restMinutes),
+            required: formatHoursMinutes(day.shortBreak.requiredMinutes),
+          })}
+        </Text>
+      )}
+      {day.breaks.map(
+        (rest) =>
+          rest.mark && (
+            <Text key={rest.breakId} fz="sm" style={{ overflowWrap: 'anywhere' }}>
+              {breakMarkText(t, rest, rest.mark, day.day, locale)}
+            </Text>
+          ),
+      )}
       {day.presences
         .flatMap((presence) => presence.corrections)
         .map((correction, index) => (

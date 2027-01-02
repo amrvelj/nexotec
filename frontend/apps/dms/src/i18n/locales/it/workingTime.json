@@ -15,6 +15,7 @@
     "add": "Aggiungi pausa",
     "editTitle": "Modifica la pausa",
     "intro": "Le pause fisse vengono dedotte dall'orario di lavoro, a meno che contino come orario di lavoro.",
+    "fromToday": "Una modifica vale da oggi, i giorni passati mantengono le loro pause.",
     "empty": "Nessuna pausa fissa ancora registrata, ad esempio la pausa del mattino dalle 09:00 alle 09:20.",
     "columns": {
       "name": "Pausa",
@@ -32,7 +33,7 @@
     "notTakenOff": "non viene dedotta",
     "law": "La legge sul lavoro prevede 15 minuti di pausa oltre le 5.5 ore, 30 minuti oltre le 7 ore e 1 ora oltre le 9 ore. Nexotec non aggiunge pause da solo.",
     "deleteTitle": "Elimina la pausa",
-    "deleteBody": "Eliminare «{{name}}»? La pausa non verrà più dedotta per nessuno."
+    "deleteBody": "Eliminare «{{name}}»? Da oggi la pausa non verrà più dedotta per nessuno. I giorni passati restano come sono."
   },
   "templates": {
     "title": "Modelli di orario",

@@ -9,6 +9,7 @@ import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatHoursMinutes } from '../../../shared/format'
 import { personDaysQuery } from '../dayQueries'
 import { dayText } from '../dayText'
+import { PhoneBreaks } from './DayBreaks'
 import { DayActions, DayNotes, PresenceTimes } from './DayParts'
 
 /** The card of a day read by itself: its title, and waiting, a failed read or the day below it. */
@@ -57,9 +58,10 @@ export function PhoneDayTimes({ dealershipId, userId, day, sum }: { dealershipId
           </Text>
         </Group>
       )}
+      <PhoneBreaks dealershipId={dealershipId} userId={userId} day={day} />
       {day.presences.length > 0 && (
         <Text fz="sm" c="dimmed">
-          {t('worktime.days.breaksTakenOffActual')}
+          {t('worktime.days.breaksTakenOffActual')} {day.breaks.some((rest) => !rest.taken) && t('worktime.breaks.notTakenCounts')}
         </Text>
       )}
       <DayActions dealershipId={dealershipId} userId={userId} day={day} touch />

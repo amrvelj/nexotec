@@ -227,6 +227,7 @@
       "day": "Tag",
       "morning": "Vormittag",
       "afternoon": "Nachmittag",
+      "breaks": "Pausen",
       "notes": "Notiz",
       "target": "Soll",
       "actual": "Ist",
@@ -257,5 +258,18 @@
     "stillHere": "Sind Sie noch da, lassen Sie «Gehen» leer.",
     "giveEnd": "Gehen nachtragen",
     "reasonOptional": "Begründung, freiwillig"
+  },
+  "breaks": {
+    "paid": "{{text}}, bezahlt",
+    "span": "{{name}} {{from}} bis {{to}}",
+    "part": "davon {{minutes}}",
+    "notTaken": "{{name}} nicht gemacht",
+    "markNotTaken": "Nicht gemacht",
+    "markTaken": "Doch gemacht",
+    "todayNotTaken": "Pause nicht gemacht",
+    "saidNotTaken": "{{name}} nicht gemacht, eingetragen von {{by}} am {{day}}",
+    "saidTaken": "{{name}} doch gemacht, eingetragen von {{by}} am {{day}}",
+    "short": "Pause kürzer als gesetzlich vorgesehen: {{rest}} statt {{required}}",
+    "notTakenCounts": "Eine nicht gemachte Pause zählt beim Ist als Arbeitszeit."
   }
 }

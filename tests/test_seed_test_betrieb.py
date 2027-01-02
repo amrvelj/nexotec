@@ -48,6 +48,7 @@ from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.models.number_range import NumberRange
+from app.worktime.models.break_history import WorktimeBreakState
 from scripts import seed_staging_demo, seed_test_betrieb, staging_start
 from scripts.staging_start import Step
 from tests import setup_checklist_support as checklist
@@ -890,6 +891,44 @@ def test_the_technicians_last_week_is_stamped_with_one_correction_and_never_twic
     seed()
     _, headers = _manager(client, db_session)
     assert _technicians_days(client, betrieb, headers) == (his, days)
+
+
+def test_one_break_of_the_sample_week_is_not_taken_and_what_somebody_says_stands(seed, db_session, client):
+    """KAN-1878: one «Pause nicht gemacht»; taken back, it stays so. A break holds from the day it is entered, so the
+    week before a new Betrieb's break has none to mark; staging's holds on every day before (its migration)."""
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    his, days = _technicians_days(client, betrieb, headers)
+    monday = days[0]["day"]
+    assert not any(rest["mark"] for day in days for rest in day["breaks"])
+    assert all(day["breaks"] == [] for day in days if day["presences"])
+    entered = db_session.scalars(select(WorktimeBreakState)).one()
+    db_session.add(
+        WorktimeBreakState(
+            tenant_id=entered.tenant_id, break_id=entered.break_id, version=0, valid_from=dt.date.fromisoformat(monday),
+            removed=False, name=entered.name, starts_at=entered.starts_at, ends_at=entered.ends_at,
+            weekdays=entered.weekdays, location_id=None, counts_as_working_time=False,
+        )
+    )
+    db_session.commit()
+    his, days = _technicians_days(client, betrieb, headers)
+    worked = [day for day in days if day["presences"]]
+    assert all([(rest["taken"], rest["minutes"]) for rest in day["breaks"]] == [(True, 20)] for day in worked)
+
+    seed()
+    _, headers = _manager(client, db_session)
+    marked = [day for day in _technicians_days(client, betrieb, headers)[1] if any(rest["mark"] for rest in day["breaks"])]
+    assert [day["day"] for day in marked] == [worked[:2][-1]["day"]]
+    [rest] = marked[0]["breaks"]
+    before = next(day for day in worked if day["day"] == marked[0]["day"])
+    assert (rest["taken"], marked[0]["actualMinutes"] - before["actualMinutes"]) == (False, 20)
+
+    url = f"{betrieb}/worktime/people/{his}/days/{marked[0]['day']}/breaks/{rest['breakId']}"
+    assert client.put(url, headers=headers, json={"taken": True}).status_code == 200
+    seed()
+    _, headers = _manager(client, db_session)
+    breaks = [rest for day in _technicians_days(client, betrieb, headers)[1] for rest in day["breaks"]]
+    assert all(rest["taken"] for rest in breaks)
 
 
 def test_a_week_a_run_was_cut_off_in_is_completed(seed, db_session, client, monkeypatch):

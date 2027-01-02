@@ -38,7 +38,7 @@ export function PhoneToday({ full = false }: { full?: boolean }) {
           {full ? (
             <PhoneDayTimes dealershipId={dealershipId} userId={userId} day={day} sum={sumOf(day)} />
           ) : (
-            <DayNotes day={{ ...day, presences: [] }} />
+            <DayNotes day={{ ...day, presences: [], breaks: [], shortBreak: null }} />
           )}
         </>
       )}

@@ -227,6 +227,7 @@
       "day": "Day",
       "morning": "Morning",
       "afternoon": "Afternoon",
+      "breaks": "Breaks",
       "notes": "Note",
       "target": "Target",
       "actual": "Actual",
@@ -257,5 +258,18 @@
     "stillHere": "If you are still here, leave «Clock out» empty.",
     "giveEnd": "Add clock-out",
     "reasonOptional": "Reason, optional"
+  },
+  "breaks": {
+    "paid": "{{text}}, paid",
+    "span": "{{name}} {{from}} to {{to}}",
+    "part": "of which {{minutes}}",
+    "notTaken": "{{name}} not taken",
+    "markNotTaken": "Not taken",
+    "markTaken": "Taken after all",
+    "todayNotTaken": "Break not taken",
+    "saidNotTaken": "{{name}} not taken, entered by {{by}}, {{day}}",
+    "saidTaken": "{{name}} taken after all, entered by {{by}}, {{day}}",
+    "short": "Break shorter than the law provides for: {{rest}} instead of {{required}}",
+    "notTakenCounts": "A break not taken counts as working time in actual."
   }
 }
