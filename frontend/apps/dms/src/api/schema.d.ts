@@ -4479,7 +4479,8 @@ export interface paths {
         };
         /**
          * Read Closure Holidays
-         * @description Who has how many holiday days during these Betriebsferien, and for whom they are entered.
+         * @description Who has how many holiday days during these Betriebsferien, and for whom they are entered. Betriebsferien
+         *     that became an extra free day answer while holidays entered from them stand, naming only those people.
          */
         get: operations["read_closure_holidays_v1_dealerships__dealership_id__worktime_closures__closure_id__holidays_get"];
         put?: never;

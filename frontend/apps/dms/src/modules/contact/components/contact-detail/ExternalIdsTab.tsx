@@ -186,7 +186,18 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
 
       {canWrite &&
         (adding ? (
-          <Group gap="xs" align="flex-end" wrap="nowrap">
+          <Group
+            gap="xs"
+            align="flex-end"
+            wrap="nowrap"
+            onKeyDown={(e) => {
+              // KAN-1920: Escape closes this add row, not the contact overlay around it.
+              if (e.key !== 'Escape' || e.defaultPrevented) return
+              e.preventDefault()
+              // While the save is on its way the row stays, as «Abbrechen» waits.
+              if (!addSaving) setAdding(false)
+            }}
+          >
             <TextInput
               label={t('contactDetail.externalIds.systemLabel')}
               value={draftSystem}

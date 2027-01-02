@@ -26,6 +26,7 @@ from app.core.observability import (
     configure_tracing,
 )
 from app.db import SessionLocal
+from app.due_handler_registry import register_due_handlers
 from app.export_registry import register_exporters
 from app.integration.public import start_business_profile_photo_runner, stop_business_profile_photo_runner
 from app.message_type_registry import register_message_types
@@ -62,6 +63,9 @@ register_settings()
 # KAN-963 (ADR-266): the setup-checklist items a context above platform owns, so the
 # checklist asks core's registry and platform imports no context.
 register_checklist_contributions()
+# KAN-1921 (ADR-427): every context's due handler, as the worker registers them: the drain on demand
+# (POST /v1/platform/outbox/drain) runs a due pass in this process.
+register_due_handlers()
 
 
 @asynccontextmanager

@@ -90,7 +90,8 @@ def read_closure_holidays(
     principal: Principal = Depends(managers_only),
     db: Session = Depends(get_db),
 ):
-    """Who has how many holiday days during these Betriebsferien, and for whom they are entered."""
+    """Who has how many holiday days during these Betriebsferien, and for whom they are entered. Betriebsferien
+    that became an extra free day answer while holidays entered from them stand, naming only those people."""
 
     if ensure_starting_set(db, dealership_id=dealership_id):
         db.commit()

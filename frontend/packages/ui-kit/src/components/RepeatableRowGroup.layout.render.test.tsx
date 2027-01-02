@@ -128,8 +128,9 @@ describe("RepeatableRowGroup add row refusal (KAN-951)", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Telefonnummer: Geben Sie die ganze Nummer ein.");
-    // Not in the 18px star column the next grid cell would be.
-    expect(alert.style.gridColumn).toBe("1 / -1");
+    // Not in the 18px star column the next grid cell would be. KAN-1919: the kit's RefusalLine, placed by its row part.
+    expect(alert).toHaveAttribute("data-field-refusal");
+    expect(alert.closest<HTMLElement>('[data-row-part="add-error"]')?.style.gridColumn).toBe("1 / -1");
     expect(rowOf(alert).dataset.rowLayout).toBe("template");
   });
 
@@ -141,7 +142,8 @@ describe("RepeatableRowGroup add row refusal (KAN-951)", () => {
     await user.type(screen.getByRole("textbox", { name: "Numéro" }), "12");
     await user.click(screen.getByRole("button", { name: LABELS.save }));
 
-    expect((await screen.findByRole("alert")).style.flexBasis).toBe("100%");
+    const alert = await screen.findByRole("alert");
+    expect(alert.closest<HTMLElement>('[data-row-part="add-error"]')?.style.flexBasis).toBe("100%");
   });
 });
 

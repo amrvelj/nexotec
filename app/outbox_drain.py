@@ -76,7 +76,8 @@ def drain_pending_events(session_factory: sessionmaker[Session], *, max_rounds: 
     one pass over the due rows, `now` the drain's moment (KAN-1912: staging
     has no worker loop to run them). No daily job runs. The caller's
     process must already hold the registries the consumers read (ownership,
-    exports, status, message types, settings): the web app fills them at
+    exports, status, message types, settings) and the due handlers
+    (`app/due_handler_registry.py`, KAN-1921): the web app fills them at
     start, `main()`'s `--drain` fills them as `run` does."""
 
     transport = InProcessTransport(session_factory)

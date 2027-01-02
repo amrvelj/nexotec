@@ -197,6 +197,8 @@
       "action": "Entfernen",
       "stay": "Die Ferien von {{names}} bleiben bestehen, weil eine beantragte Änderung noch offen ist.",
       "staff": "Bereits eingetragene Ferien der Personen bleiben bestehen.",
+      "withdrawnAnyway": "Die Ferien der Personen wurden bereits entfernt. Sie können sie in der Zeile wieder eintragen.",
+      "withdrawnFreeDay": "Die Ferien der Personen wurden bereits entfernt. Sie lassen sich als Absenzen wieder eintragen.",
       "withHolidays_one": "Auch die Ferien von {{count, number}} Person entfernen",
       "withHolidays_other": "Auch die Ferien von {{count, number}} Personen entfernen"
     },

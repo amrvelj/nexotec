@@ -135,6 +135,9 @@ _TOP_LEVEL: dict[str, int] = {
     "configuration_host_registry": _COMPOSITION_ROOT_RANK,
     # KAN-1873 (ADR-522): hands planning's list of planned people to worktime, which sits below it.
     "planned_people_registry": _COMPOSITION_ROOT_RANK,
+    # KAN-1921 (ADR-427): names every context's due handler for app.core.due_work's registry; the
+    # worker and the web app (staging's drain) both call it.
+    "due_handler_registry": _COMPOSITION_ROOT_RANK,
 }
 
 # The upward imports that exist today, each with the ticket that removes it

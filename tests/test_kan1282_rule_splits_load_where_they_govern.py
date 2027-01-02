@@ -402,6 +402,65 @@ MOVED = [
         "recorded from `sales.contract.plate_recorded` (`services/sale_plate.py`, KAN-1379)",
         ["app/vehicle/consumers.py", "app/vehicle/models/sale_plate.py", "tests/sales/test_sales_invoice_plate_handover.py"],
     ),
+    # KAN-1908: contact.md was nearly full (11,905 of 12,000 bytes on main, 02.01.2027).
+    (
+        "contact-channels.md",
+        "**exactly one primary per type-group**",
+        [
+            "app/contact/services/contact_channels.py",
+            "app/contact/services/contact_common.py",
+            "app/contact/services/contact_merge.py",
+            "tests/contact/test_contact.py",
+            "frontend/apps/dms/src/modules/contact/components/ContactCreateFlow.tsx",
+            "app/contact/services/addresses.py",
+            "app/contact/models/contact.py",
+            "app/contact/api/contacts.py",
+            "tests/contact/test_contact_channels.py",
+        ],
+    ),
+    (
+        "contact-channels.md",
+        "A create elects its row when the group has no **usable** primary",
+        ["app/contact/services/contact_channels.py", "app/contact/services/contact_common.py", "tests/contact/test_contact_channels.py"],
+    ),
+    (
+        "contact-channels.md",
+        "**Changing a row's type settles both type-groups**",
+        ["app/contact/services/contact_channels.py", "tests/contact/test_contact_channels.py"],
+    ),
+    (
+        "contact-channels.md",
+        "**A contact keeps at least one usable phone or email** (FR-03)",
+        ["app/contact/services/contact_channels.py", "app/contact/services/contact_common.py", "tests/contact/test_contact.py"],
+    ),
+    (
+        "contact-channels.md",
+        "are **read-model projections, never stored**",
+        [
+            "app/contact/services/projections.py",
+            "app/contact/models/contact.py",
+            "app/contact/services/message_recipient.py",
+            "app/contact/services/invoice_address.py",
+            "app/contact/public.py",
+            "app/contact/services/contact_grid.py",
+            "app/contact/services/contact_search.py",
+            "tests/contact/test_kan1582_primary_of_type.py",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactChannelsSummary.tsx",
+        ],
+    ),
+    (
+        "contact-channels.md",
+        "`consentScope` (marketing / invoicing / service",
+        [
+            "app/contact/schemas/contact.py",
+            "app/contact/services/contact_channels.py",
+            "tests/contact/test_consent_scope.py",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactPointsEditor.tsx",
+            "frontend/apps/dms/src/modules/contact/contactOptions.ts",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactDetailContent.tsx",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx",
+        ],
+    ),
 ]
 
 
@@ -464,6 +523,7 @@ def _passages(name: str) -> list[str]:
     ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
     ("inventory.md", "**Money on the car**", "inventory-money.md"),
     ("vehicle-mdm.md", "## The Kontrollschild register", "vehicle-plates.md"),
+    ("contact.md", "Phones, e-mails and addresses as child rows", "contact-channels.md"),
 ])
 def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
     """In the passage the ruling left, not somewhere else in the file."""

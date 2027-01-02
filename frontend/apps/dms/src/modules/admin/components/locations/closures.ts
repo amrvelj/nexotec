@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { ClosureDayPart, ClosureKind, ClosureRead, WorktimeClosureHolidays, WorktimeClosurePerson } from '../../../../api/types'
-import { api } from '../../../../api/client'
+import { api, ApiError } from '../../../../api/client'
+import { retryUnlessRefused } from '../../../../shared/refusal'
 import { formatDateOnly } from '../../../../shared/format'
 import { workingTimeKey, worktimePath } from '../workingTime/workingTimeQueries'
 
@@ -19,6 +20,10 @@ export const closureHolidaysQuery = (dealershipId: string, closureId: string) =>
   staleTime: 0,
   gcTime: 0,
 })
+
+/** For a free day a 404 is an answer: nobody has holidays entered from it (KAN-1918). */
+export const retryUnlessNotFound = (failureCount: number, error: unknown): boolean =>
+  !(error instanceof ApiError && error.status === 404) && retryUnlessRefused(failureCount, error)
 
 /** The people whose holidays a withdrawal removes, and those whose holidays it leaves: a change of them
  * waits for a decision. */

@@ -201,10 +201,19 @@ def _people_of(
 
 
 def holidays_of(db: Session, *, dealership_id: uuid.UUID, closure_id: uuid.UUID) -> ClosureHolidays:
-    """404 for a closure that is not this Betrieb's or no Betriebsferien. The caller has called
-    `ensure_starting_set`."""
+    """404 for a closure that is not this Betrieb's or no Betriebsferien. Betriebsferien that became an
+    extra free day are read while holidays entered from them still stand, and then list only those people,
+    so that the removal of the free day can ask about them (KAN-1918); nobody is entered from a free day
+    (`enter_holidays` still refuses it). The caller has called `ensure_starting_set`."""
 
-    closure = _closure_or_404(db, dealership_id=dealership_id, closure_id=closure_id)
+    closure = get_company_holidays(db, dealership_id=dealership_id, closure_id=closure_id, or_free_day=True)
+    if closure is None:
+        raise _not_found()
+    if not closure.is_company_holidays and not _entered_from(db, dealership_id=dealership_id, closure_id=closure_id):
+        raise _not_found()
+    people = _people_of(db, dealership_id=dealership_id, closure=closure)
+    if not closure.is_company_holidays:
+        people = [person for person in people if person.absence is not None]
     categories = [
         category
         for category in list_categories(db, dealership_id=dealership_id, include_inactive=False)
@@ -217,7 +226,7 @@ def holidays_of(db: Session, *, dealership_id: uuid.UUID, closure_id: uuid.UUID)
         proposed=next(
             (category for category in categories if category.seed_code == HOLIDAYS), next(iter(categories), None)
         ),
-        people=_people_of(db, dealership_id=dealership_id, closure=closure),
+        people=people,
     )
 
 

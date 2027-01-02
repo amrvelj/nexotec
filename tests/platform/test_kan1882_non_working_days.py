@@ -97,4 +97,9 @@ def test_company_holidays_are_read_by_their_own_betrieb_and_a_free_day_is_none(c
     other = uuid.UUID(create_dealership(client))
     assert get_company_holidays(db_session, dealership_id=other, closure_id=summer.id) is None
     assert get_company_holidays(db_session, dealership_id=mine, closure_id=free.id) is None
+    # KAN-1918: asked for, a free day is read too, and says what it is.
+    free_day = get_company_holidays(db_session, dealership_id=mine, closure_id=free.id, or_free_day=True)
+    assert free_day is not None and (free_day.closure_id, free_day.is_company_holidays) == (free.id, False)
+    assert found.is_company_holidays is True
+    assert get_company_holidays(db_session, dealership_id=other, closure_id=free.id, or_free_day=True) is None
     assert get_company_holidays(db_session, dealership_id=mine, closure_id=uuid.uuid4()) is None

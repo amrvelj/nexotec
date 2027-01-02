@@ -84,7 +84,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   value's accessible name, the app's `common.editField` with the field's translated label
   (KAN-1113); `InlineEditField` also a required `describeError` and, beside an
   `onReload`, a `reloadLabel` — the app's `useInlineEditRefusal()`; only a stale If-Match 409
-  (`isStaleVersion`) offers the reload. The refusal line is the kit's `RefusalLine` (ADR-534, KAN-1825), also under a field that saves at once (the contact page's boxes, website, notes, address, external IDs): never a local copy (`RepeatableRowGroup`'s row refusals not yet: KAN-1919). `RepeatableRowGroup` without a `describeError` shows its
+  (`isStaleVersion`) offers the reload. The refusal line is the kit's `RefusalLine` (ADR-534, KAN-1825), also under a field that saves at once (the contact page's boxes, website, notes, address, external IDs) and under `RepeatableRowGroup`'s rows (KAN-1919): never a local copy. `RepeatableRowGroup` without a `describeError` shows its
   `genericError` label. A refusal's text follows `ui-i18n-refusals.md`. Inside a kit `DataGrid` cell the
   refusal and reload open in a popover outside the clipping cell (ADR-164, KAN-710) — no caller code.
   Empty reads as the italic empty-field label; a caller whose empty state carries meaning passes

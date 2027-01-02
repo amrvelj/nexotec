@@ -35,6 +35,8 @@ class CompanyHolidays:
     name: str
     first_day: dt.date
     last_day: dt.date
+    # False: Betriebsferien that became an extra free day, read only with `or_free_day` (KAN-1918).
+    is_company_holidays: bool = True
 
 
 def shape_error(
@@ -99,20 +101,21 @@ def closure_days(
 
 
 def get_company_holidays(
-    db: Session, *, dealership_id: uuid.UUID, closure_id: uuid.UUID
+    db: Session, *, dealership_id: uuid.UUID, closure_id: uuid.UUID, or_free_day: bool = False
 ) -> CompanyHolidays | None:
     """One closure of this Betrieb that is Betriebsferien, for entering people's holidays from it. None:
-    no such closure here, or an extra free day, which takes nobody's holidays. A SELECT only."""
+    no such closure here, or an extra free day, which takes nobody's holidays. With `or_free_day` a free day
+    is read too (`is_company_holidays` False): the holidays entered while it was Betriebsferien may still
+    stand (KAN-1918). A SELECT only."""
 
-    closure = db.scalar(
+    stmt = (
         select(LocationClosure)
         .join(Location, Location.id == LocationClosure.location_id)
-        .where(
-            LocationClosure.id == closure_id,
-            LocationClosure.kind == ClosureKind.COMPANY_HOLIDAYS,
-            Location.tenant_id == dealership_id,
-        )
+        .where(LocationClosure.id == closure_id, Location.tenant_id == dealership_id)
     )
+    if not or_free_day:
+        stmt = stmt.where(LocationClosure.kind == ClosureKind.COMPANY_HOLIDAYS)
+    closure = db.scalar(stmt)
     if closure is None:
         return None
     return CompanyHolidays(
@@ -121,4 +124,5 @@ def get_company_holidays(
         name=closure.reason,
         first_day=closure.starts_on,
         last_day=closure.ends_on,
+        is_company_holidays=closure.kind == ClosureKind.COMPANY_HOLIDAYS,
     )
