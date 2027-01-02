@@ -9,6 +9,7 @@ import { formatNumber } from "../format/swissNumber";
 import { HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
 import { GridCellContext } from "./cellContainment";
 import { CELL_FONT_SIZE, columnWidthForChars } from "./charWidth";
+import { withWholeHeadings } from "./headingWidth";
 import { columnIdOf, fitAutoColumns, registryFromColumns, resizeColumn, resolveColumnLayout, type ColumnLayoutState } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
@@ -189,7 +190,7 @@ export interface DataGridProps<T> {
  * markup, per the doc's stack decision.
  */
 export function DataGrid<T>({
-  columns,
+  columns: givenColumns,
   rows,
   getRowId,
   sort,
@@ -227,9 +228,20 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // KAN-940 — which sides hide scrolled-out columns (useHiddenSides.ts).
   const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
-  const availableWidth = useAvailableWidth(scrollRef, Boolean(columnLayout) && columns.some((c) => c.meta?.auto !== undefined));
+  const availableWidth = useAvailableWidth(scrollRef, Boolean(columnLayout) && givenColumns.some((c) => c.meta?.auto !== undefined));
   // Two heights, one line at both (ADR-377 (6)).
   const rowHeight = ROW_HEIGHT[drawnDensity(density)];
+
+  // KAN-1833 — before anything weighs or offsets a width: a sized column is as wide as its heading needs.
+  const filterColumnIds = headingFilters?.columnIds;
+  const columns = useMemo(
+    () =>
+      withWholeHeadings(givenColumns, {
+        sortable: (c) => (sortableFields ? sortableFields.has(columnIdOf(c)) : c.meta?.sortField !== undefined),
+        filterable: (id) => filterColumnIds?.has(id) ?? false,
+      }),
+    [givenColumns, sortableFields, filterColumnIds],
+  );
 
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
   // of the caller's own `columns`; a grid with no `columnLayout` renders

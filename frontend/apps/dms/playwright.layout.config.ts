@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
 // KAN-986 (ADR in the Target Architecture): the layout lane — shell behaviour
@@ -9,6 +10,18 @@ import { defineConfig } from '@playwright/test'
 // scripts/dev/check passes a free port (LAYOUT_PORT), so two checkouts checking at once never
 // share one; by hand the lane takes 5179.
 const PORT = Number(process.env.LAYOUT_PORT ?? 5179)
+
+// KAN-1833: the same fonts on every Linux machine, without «Inter», which the app names and does not
+// ship (`e2e-layout/fonts.conf`): a session's run measures what the nightly run on GitHub measures.
+// LAYOUT_FONTS=installed runs it with whatever the machine has.
+const BROWSER_ENV = Object.fromEntries(
+  Object.entries({
+    ...process.env,
+    ...(process.env.LAYOUT_FONTS === 'installed'
+      ? {}
+      : { FONTCONFIG_FILE: fileURLToPath(new URL('./e2e-layout/fonts.conf', import.meta.url)) }),
+  }).filter((entry): entry is [string, string] => entry[1] !== undefined),
+)
 
 export default defineConfig({
   testDir: './e2e-layout',
@@ -23,6 +36,7 @@ export default defineConfig({
     browserName: 'chromium',
     viewport: { width: 1440, height: 768 },
     trace: 'off',
+    launchOptions: { env: BROWSER_ENV },
   },
   webServer: {
     command: `npx vite --host 127.0.0.1 --port ${PORT} --strictPort`,

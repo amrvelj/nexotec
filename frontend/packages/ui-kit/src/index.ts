@@ -72,7 +72,7 @@ export * from "./datagrid/types";
 export * from "./datagrid/sorting";
 export * from "./datagrid/columnLayout";
 export * from "./datagrid/DataGrid";
-export { columnWidthForChars } from "./datagrid/charWidth";
+export { columnWidthForBadge, columnWidthForChars } from "./datagrid/charWidth";
 export { CELL_TEXT_ATTRIBUTE } from "./datagrid/cellTitle";
 export * from "./datagrid/ColumnChooser";
 export * from "./datagrid/GridToolbar";
