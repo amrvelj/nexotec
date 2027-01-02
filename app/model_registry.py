@@ -203,6 +203,7 @@ from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometer
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
 from app.worktime.models.absence import WorktimeAbsence, WorktimeAbsenceChange, WorktimeAbsenceHistory
+from app.worktime.models.break_history import WorktimeBreakMark, WorktimeBreakState
 from app.worktime.models.category import WorktimeAbsenceCategory, WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
@@ -443,6 +444,8 @@ __all__ = [
     "WorktimeAbsenceChange",
     "WorktimeAbsenceHistory",
     "WorktimeBreak",
+    "WorktimeBreakMark",
+    "WorktimeBreakState",
     "WorktimePattern",
     "WorktimePatternDay",
     "WorktimePerson",

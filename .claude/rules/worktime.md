@@ -40,8 +40,8 @@ a line). Written by KAN-1872 (2026-12-28), absences by KAN-1873 (2026-12-29), cl
 - **`worktime_template`**: a name once per Betrieb, folded by `app/core/text_fold.fold_name` into `name_key`
   (ADR-294; never a database `lower()`); at most one `is_full_time`, the full week a percent is measured against.
 - **`worktime_break`**: `weekdays` is a bit mask (Monday 1 … Sunday 64); no location means every location; it is taken
-  off the hours unless `counts_as_working_time`. Undated: a changed break changes past hours too, to be settled before
-  balances are built. Every write states the whole break (`worktime.break.changed`, `services/break_facts.py`); a removal
+  off the hours unless `counts_as_working_time`. It is the break as it stands now; what held on a past day is its states'
+  (`worktime-presence.md`). Every write states the whole break (`worktime.break.changed`, `services/break_facts.py`); a removal
   says `removed`, one version higher.
 - **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
   Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every

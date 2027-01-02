@@ -29,8 +29,7 @@ def week(workshop):  # noqa: F811
 
     w = workshop
     add_break(w.db, w.id)
-    paid = add_break(w.db, w.id)
-    paid.counts_as_working_time, paid.starts_at, paid.ends_at = True, dt.time(15), dt.time(15, 15)
+    add_break(w.db, w.id, counts_as_working_time=True, starts_at=dt.time(15), ends_at=dt.time(15, 15))
     marco = w.persons[w.marco]
     w.db.add_all([presence(marco, at("07:28"), at("12:02")), presence(marco, at("12:58"), at("17:05"))])
     w.db.commit()

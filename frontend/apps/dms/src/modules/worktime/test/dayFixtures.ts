@@ -47,6 +47,8 @@ export const aDay = (day: string, extra: Partial<WorktimeDayRead> = {}): Worktim
   nonWorking: [],
   absences: [],
   presences: [],
+  breaks: [],
+  shortBreak: null,
   may: { add: false, addNeedsReason: false },
   ...extra,
 })

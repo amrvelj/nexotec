@@ -139,6 +139,47 @@ class WorktimeDayAbsence(CamelModel):
     ends_at: dt.time | None
 
 
+class WorktimeBreakMarkWrite(CamelModel):
+    """False: «Pause nicht gemacht»; true: it was taken after all."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    taken: bool
+
+
+class WorktimeBreakMarkRead(CamelModel):
+    by_name: str
+    at: dt.datetime
+
+
+class WorktimeDayBreakMay(CamelModel):
+    # Say that it was not taken, or take that back.
+    mark: bool
+
+
+class WorktimeDayBreak(CamelModel):
+    """A fixed break of the day as it stood then, whether the person was present for it or not. Local times."""
+
+    break_id: uuid.UUID
+    name: str
+    starts_at: dt.time
+    ends_at: dt.time
+    counts_as_working_time: bool
+    # How much of it the person was present for; 0: it is still ahead, or they were not there.
+    minutes: int
+    taken: bool
+    # The last word on it; null: nobody said anything, and it counts as taken.
+    mark: WorktimeBreakMarkRead | None
+    may: WorktimeDayBreakMay
+
+
+class WorktimeShortBreak(CamelModel):
+    """«Pause kürzer als gesetzlich vorgesehen» (ArG Art. 15): a hint, for which nothing is added or refused."""
+
+    required_minutes: int
+    rest_minutes: int
+
+
 class WorktimeDayMay(CamelModel):
     add: bool
     add_needs_reason: bool
@@ -156,6 +197,10 @@ class WorktimeDayRead(CamelModel):
     non_working: list[WorktimeNonWorkingRead]
     absences: list[WorktimeDayAbsence]
     presences: list[WorktimePresenceRead]
+    # In the order of the day.
+    breaks: list[WorktimeDayBreak]
+    # null: the day holds enough break, or somebody is still present.
+    short_break: WorktimeShortBreak | None
     may: WorktimeDayMay
 
 

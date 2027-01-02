@@ -1,11 +1,14 @@
 """The Betrieb's fixed breaks (Znüni, midday; FR-Z-08): a time of day on some weekdays, at one
 location or, with no location, at all of them. A break that does not count as working time is
-taken off a person's hours."""
+taken off a person's hours.
+
+The row is the break as it stands now. A removed one keeps its row (`removed_at`): days it held on, and who
+did not take it, still name it. What it was before: `break_history.py`."""
 
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, SmallInteger, String, Time, text
+from sqlalchemy import Boolean, CheckConstraint, SmallInteger, String, Time, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
@@ -19,6 +22,7 @@ from app.worktime.models.tenancy import WorktimeTenantMixin
 class WorktimeBreak(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "worktime_break"
     __table_args__ = (
+        UniqueConstraint("id", "tenant_id", name="uq_worktime_break_id_tenant_id"),
         CheckConstraint("starts_at < ends_at", name="ck_worktime_break_interval"),
         CheckConstraint("weekdays BETWEEN 1 AND 127", name="ck_worktime_break_weekdays"),
         CheckConstraint(
@@ -41,3 +45,5 @@ class WorktimeBreak(PrimaryKeyMixin, WorktimeTenantMixin, VersionedMixin, Timest
     counts_as_working_time: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # No list shows it any more, and no day from its removal on has it.
+    removed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

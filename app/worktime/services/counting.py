@@ -2,7 +2,7 @@
 for a pattern, a holiday or a break entered later changes it.
 
 - A whole day of work counts 1, a morning or an afternoon 0.5, hours their share of the day's working
-  time without the unpaid breaks. The sum is rounded to a hundredth, half up.
+  time without the unpaid breaks as they stood on the day. The sum is rounded to a hundredth, half up.
 - A day the person does not work counts nothing, a public holiday and an extra free day neither; one
   that is free for half the day takes that half away. Betriebsferien count: they are holidays taken.
 - Without a working pattern on one of the days the answer is unknown, not zero.
@@ -29,10 +29,10 @@ from app.platform.public import (
     get_primary_location_id,
     location_non_working_days,
 )
-from app.worktime.services.breaks import unpaid_breaks_at
+from app.worktime.services.break_calendar import BreakCalendar, break_calendar, unpaid
 from app.worktime.services.person_hours import PersonHours, intervals_of, person_hours
 from app.worktime.services.targets import free_halves_of
-from app.worktime.services.weeks import UnpaidBreak, day_minutes
+from app.worktime.services.weeks import day_minutes
 
 # How much platform is asked for at once; it answers at most 1100 days.
 _WINDOW = dt.timedelta(days=1000)
@@ -95,10 +95,11 @@ def counted_days(
         last_day=max(period.last_day for period in periods),
     )
     # The breaks as the person's target has them (`targets.person_measure`): of the primary location only.
-    breaks = unpaid_breaks_at(db, dealership_id=dealership_id, location_id=primary)
+    calendar = break_calendar(db, dealership_id=dealership_id)
     hint = CountHint.HOLIDAYS_UNKNOWN if location_id is None else None
     return [
-        _count(period, hours, breaks, free, hint, singles if period.weekdays is not None else ()) for period in periods
+        _count(period, hours, calendar, primary, free, hint, singles if period.weekdays is not None else ())
+        for period in periods
     ]
 
 
@@ -126,12 +127,9 @@ def counted_for_people(
         )
         for place in {primary or location_id for primary in primaries.values()}
     }
-    breaks = {
-        primary: unpaid_breaks_at(db, dealership_id=dealership_id, location_id=primary)
-        for primary in set(primaries.values())
-    }
+    calendar = break_calendar(db, dealership_id=dealership_id)
     return {
-        user_id: _count(period, hours[user_id], breaks[primary], free[primary or location_id], None, ())
+        user_id: _count(period, hours[user_id], calendar, primary, free[primary or location_id], None, ())
         for user_id, primary in primaries.items()
     }
 
@@ -163,7 +161,8 @@ def _free_days(
 def _count(
     period: Period,
     hours: PersonHours,
-    breaks: Sequence[UnpaidBreak],
+    calendar: BreakCalendar,
+    primary: uuid.UUID | None,
     free: Mapping[dt.date, Sequence[NonWorkingDay]],
     hint: CountHint | None,
     singles: Sequence[Period],
@@ -176,6 +175,7 @@ def _count(
         if not hours.known(day):
             return Counted(None, hint=CountHint.HOURS_UNKNOWN)
         worked = hours.on(day)
+        breaks = unpaid(calendar.on(day, primary))
         target = day_minutes(worked, breaks) if worked is not None else 0
         if not target:
             skipped.append(Skipped(day, SkipReason.NO_WORK))

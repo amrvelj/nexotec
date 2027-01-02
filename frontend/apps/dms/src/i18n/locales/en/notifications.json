@@ -196,7 +196,8 @@
     "worktimeCorrected": {
       "title": "Your working time was corrected",
       "body": "{{actorName}} corrected your working time of {{day}}. The day shows the reason.",
-      "body_added": "{{actorName}} added working time for you for {{day}}. The day shows the reason."
+      "body_added": "{{actorName}} added working time for you for {{day}}. The day shows the reason.",
+      "body_break": "{{actorName}} changed a break in your working time of {{day}}. The day shows what counts now."
     }
   },
   "recoveryActions": {

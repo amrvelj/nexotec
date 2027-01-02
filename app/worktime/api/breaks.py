@@ -33,7 +33,7 @@ def _read(row: WorktimeBreak) -> WorktimeBreakRead:
         starts_at=row.starts_at,
         ends_at=row.ends_at,
         minutes=service.minutes_of_break(row),
-        weekdays=service.weekdays_of(row),
+        weekdays=service.weekdays_of(row.weekdays),
         location_id=row.location_id,
         location_label=row.location_label,
         counts_as_working_time=row.counts_as_working_time,

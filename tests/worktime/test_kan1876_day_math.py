@@ -8,12 +8,13 @@ import pytest
 from app.core.person_day import DayPart, Period
 from app.platform.public import NonWorkingDay, NonWorkingKind
 from app.worktime.services.day_math import DayAbsence, DayFacts, DayResult, Total, total_of, work_out
-from app.worktime.services.weeks import DayHours, UnpaidBreak
+from app.worktime.services.weeks import DayHours
+from tests.worktime_support import fixed_break
 
 MONDAY = dt.date(2027, 1, 4)
 TUESDAY = MONDAY + dt.timedelta(days=1)
 SPRING, AUTUMN = dt.date(2027, 3, 28), dt.date(2027, 10, 31)
-ZNUENI = UnpaidBreak("Znüni", frozenset(range(1, 8)), dt.time(9), dt.time(9, 20))
+ZNUENI = fixed_break("Znüni", "09:00", "09:20")
 OWED = 8 * 60 + 10
 
 
@@ -68,7 +69,7 @@ def test_a_break_takes_off_what_the_person_was_present_for(spans, taken_off):
 
 
 def test_breaks_at_once_count_once_and_only_on_their_weekdays():
-    later = UnpaidBreak("Zweite", frozenset({1}), dt.time(9, 10), dt.time(9, 30))
+    later = fixed_break("Zweite", "09:10", "09:30", weekdays={1})
     assert day_of("07:30-12:00", breaks=[ZNUENI, later]).actual_minutes == 270 - 30
     assert day_of("07:30-12:00", breaks=[later], day=TUESDAY).actual_minutes == 270
 
@@ -184,7 +185,7 @@ def test_a_day_ahead_has_a_target_and_nothing_worked():
 
 
 def test_a_break_as_long_as_the_day_divides_by_nothing():
-    whole = UnpaidBreak("x", frozenset({1}), dt.time(0), dt.time(23))
+    whole = fixed_break("x", "00:00", "23:00")
     assert day_of(breaks=[whole], absences=[away()]) == DayResult(MONDAY, 0, 0, 0)
 
 

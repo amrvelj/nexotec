@@ -9,6 +9,7 @@
   "worktime_absence_own_decision": "Somebody else decides on your own request.",
   "worktime_absence_period_invalid": "The period is not valid. Check the days and times; an absence lasts two years at most.",
   "worktime_break_invalid": "The break is not valid: it ends after it starts and holds on at least one weekday.",
+  "worktime_break_not_in_day": "This break is not part of this day: the person was not present during it, or it is still ahead.",
   "worktime_category_in_use": "This absence type is already in use. Deactivate it instead.",
   "worktime_category_inactive": "This absence type is no longer available. Choose another one.",
   "worktime_category_name_taken": "An absence type of this name already exists.",
