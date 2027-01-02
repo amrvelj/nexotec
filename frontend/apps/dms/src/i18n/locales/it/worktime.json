@@ -273,8 +273,8 @@
     "markNotTaken": "Non fatta",
     "markTaken": "Pausa fatta",
     "todayNotTaken": "Pausa non fatta",
-    "saidNotTaken": "{{name}}: non fatta, inserito da {{by}}, {{day}}",
-    "saidTaken": "{{name}}: fatta, inserito da {{by}}, {{day}}",
+    "saidNotTaken": "{{name}}: non fatta, inserita da {{by}}, {{day}}",
+    "saidTaken": "{{name}}: fatta, inserita da {{by}}, {{day}}",
     "short": "Pausa più breve di quanto prevede la legge: {{rest}} invece di {{required}}",
     "notTakenCounts": "Una pausa non fatta conta come orario di lavoro nel tempo effettivo."
   }

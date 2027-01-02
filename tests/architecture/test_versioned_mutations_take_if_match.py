@@ -274,7 +274,6 @@ UNVERSIONED = {
     # KAN-216: the reader's own read/unread stamp on an inbox entry, idempotent.
     ("PATCH", "/v1/me/notifications/{notification_id}"): (Notification, "one's own read/unread stamp"),
     ("DELETE", "/v1/me/push-subscriptions/{subscription_id}"): (PushSubscription, "switching push off on one's device"),
-    # KAN-806: a user's allocation to a labour category exists or it does not.
     ("PUT", "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/days/{day}/breaks/{break_id}"): (
         WorktimeBreakMark,
         (
@@ -282,6 +281,7 @@ UNVERSIONED = {
             "holds, and the same word again writes nothing"
         ),
     ),
+    # KAN-806: a user's allocation to a labour category exists or it does not.
     ("DELETE", "/v1/dealerships/{dealership_id}/labour-rate-categories/{category_id}/members/{user_id}"): (
         UserLabourCategory,
         "a user's allocation to a labour category: the row exists or it does not",

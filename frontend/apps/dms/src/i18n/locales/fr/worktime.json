@@ -273,8 +273,8 @@
     "markNotTaken": "Non prise",
     "markTaken": "Pause prise",
     "todayNotTaken": "Pause non prise",
-    "saidNotTaken": "{{name}} : non prise, saisi par {{by}}, {{day}}",
-    "saidTaken": "{{name}} : prise, saisi par {{by}}, {{day}}",
+    "saidNotTaken": "{{name}} : non prise, saisie par {{by}}, {{day}}",
+    "saidTaken": "{{name}} : prise, saisie par {{by}}, {{day}}",
     "short": "Pause plus courte que ne le prévoit la loi : {{rest}} au lieu de {{required}}",
     "notTakenCounts": "Une pause non prise compte comme temps de travail dans le temps effectif."
   }

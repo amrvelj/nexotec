@@ -270,6 +270,6 @@
     "saidNotTaken": "{{name}} not taken, entered by {{by}}, {{day}}",
     "saidTaken": "{{name}} taken after all, entered by {{by}}, {{day}}",
     "short": "Break shorter than the law provides for: {{rest}} instead of {{required}}",
-    "notTakenCounts": "A break not taken counts as working time in actual."
+    "notTakenCounts": "A break not taken counts as actual working time."
   }
 }
