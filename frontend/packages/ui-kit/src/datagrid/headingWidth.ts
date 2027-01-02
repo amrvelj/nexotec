@@ -10,22 +10,23 @@ import { type GridColumnDef } from "./types";
 const FONT_SIZE = 11;
 const LETTER_SPACING = 0.7;
 const SORT_SIGN_ROOM = 18;
-/** Inter and San Francisco draw a few long headings up to 2 px wider than Arial. */
+/** What a long heading may need beyond the table below: 1 px was the least room left over in Liberation Sans. */
 const SLACK = 3;
 
-/** A bold capital's advance in em, by its letter without its accent, in Arial: the widest face of the kit's font
- * stack but for `SLACK`, and what a computer without the others draws (Liberation Sans has the same widths). */
+/** A bold capital's advance in em, by its letter without its accent: Arial's, which a computer without the stack's other
+ * fonts draws (Liberation Sans has the same widths); M and the digits are Inter's, which draws them wider. Measured
+ * in those two (KAN-1833); a much wider fallback (DejaVu Sans) still cuts a long heading. */
 const CAPITAL_EM = new Map<string, number>(
   (
     [
       [" .,:;/|'’·ªI", 0.28],
       ["-()°", 0.4],
-      ["J0123456789", 0.56],
+      ["J", 0.56],
       ["FLTZ", 0.62],
-      ["EPSVXY", 0.67],
+      ["EPSVXY0123456789", 0.67],
       ["ABCDHKNRU", 0.73],
       ["GOQ", 0.78],
-      ["M", 0.84],
+      ["M", 0.9],
       ["W%", 0.95],
     ] as const
   ).flatMap(([letters, em]) => [...letters].map((letter) => [letter, em] as const)),
