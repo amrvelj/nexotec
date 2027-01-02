@@ -50,6 +50,7 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   defaultsRef.current = defaults
   // KAN-946: bumped by a reset, so a first read still on its way cannot put the old value back.
   const resetEpoch = useRef(0)
+  const resetsSeen = useRef(finishedResets.length)
 
   // KAN-946 — this scope can be reset from outside (the user menu's
   // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`).
@@ -66,10 +67,15 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       resend: (payload) => sendPreference(scope, payload),
       reset: () => {
         resetEpoch.current += 1
+        resetsSeen.current = finishedResets.length
         setValue(() => defaultsRef.current)
       },
     }
     mountedScopes.add(entry)
+    // KAN-1925: a reset that finished since this screen read its mirror did not find it here. Not solved by entering
+    // the register before the paint: the screen would leave it earlier too, with its last write not yet sent.
+    if (finishedResets.slice(resetsSeen.current).some((prefix) => scope.startsWith(prefix))) entry.reset()
+    resetsSeen.current = finishedResets.length
     return () => {
       mountedScopes.delete(entry)
     }
@@ -185,6 +191,9 @@ interface MountedScope {
 /** Every scope a mounted screen holds right now (KAN-946). */
 const mountedScopes = new Set<MountedScope>()
 
+/** The scope prefix of every reset that finished since the page loaded (KAN-1925). */
+const finishedResets: string[] = []
+
 /** Preference writes on their way to the server (KAN-946: a reset waits for them). */
 const writesInFlight = new Set<Promise<unknown>>()
 
@@ -204,8 +213,8 @@ export async function resetPersistedScopes(
   userId: string,
   remove: () => Promise<unknown>,
 ): Promise<void> {
-  const affected = [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
-  const dropped = affected.map((entry) => [entry, entry.takePending()] as const)
+  const affected = () => [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
+  const dropped = affected().map((entry) => [entry, entry.takePending()] as const)
   // A failed keepalive write is sent again from its own catch, so wait until none is left.
   while (writesInFlight.size > 0) await Promise.allSettled([...writesInFlight])
   try {
@@ -215,7 +224,12 @@ export async function resetPersistedScopes(
     throw err
   }
   clearLocalMirrors(storageKeyPrefix, userId)
-  for (const entry of affected) entry.reset()
+  finishedResets.push(scopePrefix)
+  // KAN-1925: asked again, for a screen opened while the server was deleting; what was changed meanwhile goes too.
+  for (const entry of affected()) {
+    entry.takePending()
+    entry.reset()
+  }
 }
 
 /** The latest write sent per scope — a resend is made only while its write

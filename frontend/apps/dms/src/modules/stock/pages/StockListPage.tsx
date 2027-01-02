@@ -53,6 +53,7 @@ import { calendarWeek, DATE_LENGTH, formatCurrencyChf, formatDate, formatDateOnl
 import { VIN_LENGTH } from '../../../shared/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
+import { stockBadgeWidths } from '../columns/stockBadgeWidths'
 import { STOCK_LIST_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
 import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../components/stockRowMenu'
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
@@ -277,6 +278,7 @@ export function StockListPage() {
   // facts, then availability, then money.
   const columns: GridColumnDef<StockItemRead>[] = useMemo(() => {
     const yesNo = (value: boolean | null | undefined) => (value == null ? '—' : value ? t('common.yes') : t('common.no'))
+    const badgeWidths = stockBadgeWidths(t)
     return shownColumns<GridColumnDef<StockItemRead>>([
       {
         id: 'stockNumber',
@@ -297,7 +299,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockConditionBadge condition={row.original.condition} label={translatedStockConditionLabel(t, row.original.condition)} />
         ),
-        meta: { width: 144 },
+        meta: { width: badgeWidths.condition },
       },
       {
         id: 'firstRegistrationDate',
@@ -329,7 +331,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockLifecycleBadge status={row.original.lifecycleStatus} label={translatedStockLifecycleLabel(t, row.original.lifecycleStatus)} />
         ),
-        meta: { width: 132 },
+        meta: { width: badgeWidths.lifecycleStatus },
       },
       {
         id: 'reservationState',
@@ -337,7 +339,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockReservationBadge state={row.original.reservationState} label={translatedStockReservationLabel(t, row.original.reservationState)} />
         ),
-        meta: { width: 116 },
+        meta: { width: badgeWidths.reservationState },
       },
       // KAN-739: the location's name (rule 2's copy beside locationId).
       {

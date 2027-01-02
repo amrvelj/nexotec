@@ -157,12 +157,14 @@ def test_main_writes_the_mypy_cache_and_pull_requests_only_read_it():
 def test_the_postgres_lane_still_runs_the_whole_suite():
     """ADR-011, KAN-610's «Do not touch»: no test is skipped to save minutes."""
 
-    job = _nightly_jobs()["postgres"]
+    job = _nightly_jobs()["postgres-part"]
     assert job["if"] == "${{ needs.freshness.outputs.skip != 'true' }}"
     # KAN-1075: the run records per-test coverage for the session check's map - those options and no
     # other: no path, `-k`, `-m` or `--deselect` narrows it, and no selection plan is handed to it.
+    # KAN-1661: only `--part` does, and tests/test_suite_parts.py proves the parts are the whole.
     [run] = [step for step in job["steps"] if step.get("run", "").startswith("pytest ")]
-    assert run["run"].split() == ["pytest", "-n", "auto", "-p", "tests.coverage_map_plugin", "--cov=app",
+    assert run["run"].split() == ["pytest", "-n", "auto", "-p", "tests.coverage_map_plugin",
+                                  "-p", "tests.suite_parts_plugin", "--part", '"$PART"', "--cov=app",
                                   "--cov=scripts", "--cov-context=test", "--cov-report="]
     assert "NEXOTEC_TEST_SELECTION" not in str(run.get("env"))
 
@@ -294,7 +296,7 @@ def test_the_alert_names_a_timed_out_job(tmp_path):
 
     out = subprocess.run(["bash", "-euo", "pipefail", "-c", script], check=True, capture_output=True, text=True)
 
-    assert out.stdout.strip() == "postgres (timed out), frontend"
+    assert out.stdout.strip() == "postgres (cancelled), frontend"
 
 
 def test_a_dispatch_can_ask_for_the_fast_lane():

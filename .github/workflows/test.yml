@@ -13,6 +13,9 @@ name: test
 # the three Postgres smoke tests share one job (`postgres-smoke`), the SQLite fast lane runs once
 # a week (Sunday's night, a dispatch that asks for it, or the next night after a dropped Sunday -
 # ADR-256), and every Python job caches pip.
+# The suites that one machine no longer finishes in its time run in parts (KAN-1661, ADR-537:
+# `postgres-part`, `frontend-vitest`), each at the cost of its own set-up. The repository is public
+# now, where a minute costs nothing; made private again, count the parts first.
 # The caches are written here, on main, where every pull request's pr-light can read them.
 # Nothing is skipped: each check below still runs every night, the fast lane every week.
 
@@ -253,7 +256,7 @@ jobs:
           DOCKER_BUILD_SUMMARY: "false"
 
   frontend:
-    name: frontend (oxlint, tsc, vitest, layout, build)
+    name: frontend (oxlint, tsc, ui-kit vitest, build)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
@@ -284,9 +287,55 @@ jobs:
       - name: tsc -b
         working-directory: frontend/apps/dms
         run: npx tsc -b
+      - name: vite build
+        working-directory: frontend/apps/dms
+        run: npx vite build
+
+  # KAN-1661 (ADR-537): the app's vitest suite took up to 23 of the front-end job's 30 minutes, and the
+  # job was cancelled at its limit on 27 and 30 December 2026. Vitest deals its files out itself:
+  # the shards 1/4 to 4/4 are together the suite.
+  frontend-vitest:
+    name: frontend vitest (part ${{ matrix.part }} of ${{ strategy.job-total }})
+    needs: freshness
+    if: ${{ needs.freshness.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
       - name: vitest
         working-directory: frontend/apps/dms
-        run: npx vitest run
+        run: npx vitest run --shard="$PART"
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+
+  frontend-layout:
+    name: frontend layout (playwright)
+    needs: freshness
+    if: ${{ needs.freshness.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
       # KAN-986 (ADR-323): the layout lane, as scripts/dev/check's `dms layout` step. Chromium
       # cached by the Playwright pin; the system libraries it needs are installed every night.
       - name: Playwright Chromium cache
@@ -300,9 +349,6 @@ jobs:
       - name: layout (playwright)
         working-directory: frontend/apps/dms
         run: npm run test:layout
-      - name: vite build
-        working-directory: frontend/apps/dms
-        run: npx vite build
 
   # KAN-908: the three Postgres smoke tests share one job and one Postgres service - three
   # jobs cost three pip installs and at least three billed minutes. Each part has a database of
@@ -544,14 +590,22 @@ jobs:
   # *local* lane (`scripts/dev/check --fast`); since KAN-661 the nightly
   # `sqlite-fast-lane` job below runs it too, only to keep it green - it
   # proves nothing a merge relies on.
-  # Route B (KAN-624): the job name is kept, but what gates a merge now is the session's
-  # scripts/dev/check, whose Postgres lane runs this same suite; this job is the nightly proof.
-  postgres:
-    name: pytest (postgres — the only lane that gates a merge, ADR-011)
+  # KAN-1661 (ADR-537): the suite took one machine 34 to about 90 minutes, by the night, and was
+  # cancelled at 60 on 8 of 16 nights. It runs in parts now, each on a machine with a Postgres of its
+  # own; scripts/suite_parts.py cuts it by the measured time of its modules (.github/suite-times.json).
+  # A part over 36 minutes (60 % of the limit) is reported: then give the matrix more parts. The limit
+  # stays. `postgres` below puts the parts together and proves that no test fell between them.
+  postgres-part:
+    name: pytest (postgres, part ${{ matrix.part }} of ${{ strategy.job-total }})
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      # A red part does not stop the others: the night names every test that broke.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine
@@ -559,6 +613,11 @@ jobs:
           POSTGRES_USER: dms
           POSTGRES_PASSWORD: dms
           POSTGRES_DB: dms_platform_test
+          # KAN-1146, KAN-1661: room in the shared lock table. Dropping the test schema holds about 4,000
+          # locks (2 January 2027, 246 tables), building it anew 7,200; the default 64 has room for about
+          # 7,800 in all, and a part's workers finish together. Given at initdb, because the data
+          # directory below is in memory: a restart would lose an ALTER SYSTEM.
+          POSTGRES_INITDB_ARGS: "-c max_locks_per_transaction=512"
         ports:
           - 5432:5432
         # The data directory is in memory (tmpfs). Constraints, isolation and
@@ -590,13 +649,50 @@ jobs:
       # (dms_platform_test_gw0, _gw1 ...) that tests/conftest.py creates beside
       # the service's and drops again; the same tests as plain `pytest`.
       # KAN-1075 (ADR-354): with per-test coverage of app/ and scripts/ (about 18 % longer), which
-      # the next step turns into the map the session check selects backend tests by.
-      - run: pytest -n auto -p tests.coverage_map_plugin --cov=app --cov=scripts --cov-context=test --cov-report=
+      # `postgres` turns into the map the session check selects backend tests by.
+      - run: pytest -n auto -p tests.coverage_map_plugin -p tests.suite_parts_plugin --part "$PART" --cov=app --cov=scripts --cov-context=test --cov-report=
         env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
           DMS_TEST_DATABASE_URL: postgresql+psycopg://dms:dms@localhost:5432/dms_platform_test
+      # What the part collected and ran, and its coverage (renamed: an upload leaves hidden files out).
+      - name: keep what this part ran
+        run: mkdir part && mv suite-part.json part/ && mv .coverage part/coverage.sqlite
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suite-part-${{ matrix.part }}
+          path: part
+          retention-days: 3
+          # «Re-run failed jobs» runs one part again under the same name.
+          overwrite: true
+
+  # The suite as a whole, under the name everything else knows. It runs only when every part is green
+  # (GitHub adds `success()` to the `if`): a red, a cancelled or a missing part makes no map and keeps the
+  # last one, and the alert names `postgres-part` (which of the eight, the run's page says).
+  # Route B (KAN-624): the job name is kept, but what gates a merge now is the session's
+  # scripts/dev/check, whose Postgres lane runs this same suite; this job is the nightly proof.
+  postgres:
+    name: pytest (postgres — the only lane that gates a merge, ADR-011)
+    needs: [freshness, postgres-part]
+    if: ${{ needs.freshness.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: suite-part-*
+          path: parts
+      - name: the parts are together exactly the suite (KAN-1661)
+        run: python scripts/suite_parts.py check parts/*/suite-part.json
       # Only a green suite makes a map: a test the session check leaves out is one that passed here.
       - name: build the coverage map (KAN-1075)
-        run: python scripts/coverage_map.py build .coverage coverage-map.json.gz --commit "${GITHUB_SHA}"
+        run: python scripts/coverage_map.py build parts/*/coverage.sqlite coverage-map.json.gz --commit "${GITHUB_SHA}"
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-map
@@ -786,14 +882,14 @@ jobs:
   # workflow's own token. `failure()` is true when any job above failed; a skipped
   # night (freshness) is not a failure. The issue is closed by hand once main is green.
   # KAN-908 step 3: a job that hits its `timeout-minutes` ends `cancelled`, which `failure()`
-  # does not see - so a cancelled job raises the alert too, named as timed out. A run someone
+  # does not see - so a cancelled job raises the alert too, named as cancelled. A run someone
   # cancelled by hand (`cancelled()`) raises nothing.
   # KAN-1092 (ADR-337): `sqlite-fast-lane` stays in `needs` (the alert waits for the whole night). A red
   # lane has reported on its own issue and opens no `nightly-red` (it never verifies, ADR-011); a lane
   # cancelled by its job timeout never reached that report, so it is named here rather than lost.
   alert:
     name: open an issue when the nightly run is red
-    needs: [freshness, static, frontend, postgres-smoke, postgres, coverage-map, sqlite-fast-lane, frontend-openapi-drift]
+    needs: [freshness, static, frontend, frontend-vitest, frontend-layout, postgres-smoke, postgres-part, postgres, coverage-map, sqlite-fast-lane, frontend-openapi-drift]
     if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -807,7 +903,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          failed=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane" or .value.result == "cancelled") | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (timed out)" else "" end)] | join(", ")' <<<"$NEEDS")
+          failed=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane" or .value.result == "cancelled") | select(.value.result == "failure" or .value.result == "cancelled") | .key + (if .value.result == "cancelled" then " (cancelled)" else "" end)] | join(", ")' <<<"$NEEDS")
+          # KAN-1661: a job at its time limit ends «cancelled». A night with nothing worse says so and
+          # not «red»: no job is reported as failed.
+          broke=$(jq -r '[to_entries[] | select(.key != "sqlite-fast-lane") | select(.value.result == "failure")] | length' <<<"$NEEDS")
           if [ -z "$failed" ]; then
             echo "Only the SQLite fast lane is red: it reports on its own issue (sqlite-lane-red, KAN-1092), not as a red night."
             exit 0
@@ -815,8 +914,14 @@ jobs:
           day=$(date -u +%F)
           where=""
           [ "$GITHUB_REF_NAME" = "main" ] || where=" (${GITHUB_REF_NAME}, dispatched)"
-          title="Nightly CI red ${day}${where}: ${failed}"
-          body="The nightly run on \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA} failed: ${failed}.
+          if [ "$broke" = "0" ]; then
+            title="Nightly CI cancelled ${day}${where}: ${failed}"
+            what="was cancelled: ${failed}. A job at its time limit ends this way. No job is reported as failed, but not every test ran: the run's page says how far each job came."
+          else
+            title="Nightly CI red ${day}${where}: ${failed}"
+            what="failed: ${failed}."
+          fi
+          body="The nightly run on \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA} ${what}
 
           Run: ${RUN_URL}
 

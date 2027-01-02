@@ -13,13 +13,17 @@ platform code at run time.
 
 from __future__ import annotations
 
+import contextlib
 import importlib.machinery
 import importlib.util
 import json
 import pathlib
+import shutil
+import sqlite3
 import subprocess
 import sys
 import textwrap
+from collections.abc import Callable
 
 import pytest
 
@@ -223,7 +227,7 @@ def repo(tmp_path):
     recorded = subprocess.run([sys.executable, "-c", RECORD, str(data_file)], cwd=tmp_path, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, check=False)
     assert recorded.returncode == 0, recorded.stdout
-    data = cmap.build(str(data_file), str(tmp_path), _git(tmp_path, "rev-parse", "HEAD"))
+    data = cmap.build([str(data_file)], str(tmp_path), _git(tmp_path, "rev-parse", "HEAD"))
     return tmp_path, data
 
 
@@ -250,6 +254,38 @@ def test_the_map_records_which_tests_ran_each_file_and_what_ran_early(repo):
     # build_table ran at import, shared_setup in a session-wide fixture; price only inside tests
     assert set(data["files"]["app/sales/offer.py"]["import"]) == {"build_table", "shared_setup"}
     assert "register" in data["files"]["app/registry.py"]["import"]
+
+
+def _keep_only(source: pathlib.Path, target: pathlib.Path, keep: Callable[[str], bool]) -> str:
+    """A copy of a recording with the lines of some contexts only: what one part of the night records."""
+    shutil.copy(source, target)
+    with contextlib.closing(sqlite3.connect(target)) as con, con:
+        for cid, context in con.execute("SELECT id, context FROM context").fetchall():
+            if not keep(context):
+                con.execute("DELETE FROM line_bits WHERE context_id = ?", (cid,))
+                con.execute("DELETE FROM context WHERE id = ?", (cid,))
+    return str(target)
+
+
+def test_a_map_from_the_nights_parts_is_the_map_of_one_run(repo, tmp_path_factory):
+    """KAN-1661: each part records its own modules, import time in every part. A fixture shared by a folder
+    may run in one part and serve tests that ran in another."""
+    root, _map = repo
+    whole = root.parent / (root.name + ".coverage")
+    with contextlib.closing(sqlite3.connect(whole)) as con, con:
+        row = con.execute("SELECT file_id, numbits FROM line_bits JOIN file ON file.id = file_id "
+                          "WHERE path LIKE '%/app/platform/user.py'").fetchone()
+        shared = con.execute("INSERT INTO context (context) VALUES ('shared|package|tests/sales')").lastrowid
+        con.execute("INSERT INTO line_bits (file_id, context_id, numbits) VALUES (?, ?, ?)", (row[0], shared, row[1]))
+    parts = tmp_path_factory.mktemp("parts")
+    first = _keep_only(whole, parts / "1", lambda c: not c.startswith("tests/sales/test_offer.py"))
+    second = _keep_only(whole, parts / "2", lambda c: c.startswith("tests/sales/test_offer.py") or c == "")
+    one = cmap.build([str(whole)], str(root), "c0")
+    assert cmap.build([first, second], str(root), "c0") == cmap.build([second, first], str(root), "c0") == one
+    ran = {one["tests"][i] for i in one["files"]["app/platform/user.py"]["tests"]}
+    assert {"tests/sales/test_offer.py::test_price", "tests/sales/test_api.py::test_route"} <= ran
+    with pytest.raises(ValueError, match="holds no file under"):
+        cmap.build([first], str(parts), "c0")
 
 
 def test_a_body_change_runs_the_tests_that_ran_the_file(repo):
@@ -565,11 +601,13 @@ def test_the_nightly_job_records_the_map_and_a_job_of_its_own_publishes_it():
     import yaml
 
     jobs = yaml.safe_load((_ROOT / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8"))["jobs"]
+    # KAN-1661: every part records its own tests, `postgres` makes one map of all of them
+    pytest_run = next(step["run"] for step in jobs["postgres-part"]["steps"]
+                      if step.get("run", "").startswith("pytest -n auto"))
     runs = [step.get("run", "") for step in jobs["postgres"]["steps"]]
-    pytest_run = next(run for run in runs if run.startswith("pytest -n auto"))
     for arg in ("-p tests.coverage_map_plugin", "--cov=app", "--cov=scripts", "--cov-context=test"):
         assert arg in pytest_run
-    assert any("scripts/coverage_map.py build .coverage" in run for run in runs)
+    assert any("scripts/coverage_map.py build parts/*/coverage.sqlite" in run for run in runs)
     # write access in the one job that runs none of the repository's code
     publish = jobs["coverage-map"]
     assert publish["needs"] == "postgres" and publish["permissions"] == {"contents": "write"}

@@ -175,7 +175,7 @@ def _alert_decision(tmp_path: Path, needs: str) -> subprocess.CompletedProcess:
     (bin_dir / "gh").chmod(0o755)
     env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "NEEDS": needs, "GITHUB_REF_NAME": "main",
            "GITHUB_SHA": "abc", "RUN_URL": "u", "REPO": "owner/repo"}
-    return subprocess.run(["bash", "-euo", "pipefail", "-c", head + '\necho "FAILED=$failed"'],
+    return subprocess.run(["bash", "-euo", "pipefail", "-c", head + '\necho "FAILED=$failed"\necho "TITLE=$title"\necho "$body"'],
                           env=env, capture_output=True, text=True, check=False)
 
 
@@ -195,7 +195,7 @@ def test_a_timed_out_sqlite_lane_is_not_silent(tmp_path):
     out = _alert_decision(tmp_path, '{"postgres": {"result": "success"}, "sqlite-fast-lane": {"result": "cancelled"}}')
 
     assert out.returncode == 0, out.stderr
-    assert "FAILED=sqlite-fast-lane (timed out)" in out.stdout
+    assert "FAILED=sqlite-fast-lane (cancelled)" in out.stdout
 
 
 def test_a_verifying_lane_still_opens_the_nightly_red_issue(tmp_path):
@@ -205,3 +205,23 @@ def test_a_verifying_lane_still_opens_the_nightly_red_issue(tmp_path):
 
     assert out.returncode == 0, out.stderr
     assert "FAILED=postgres" in out.stdout
+
+
+def test_a_night_at_its_time_limit_is_cancelled_and_not_red(tmp_path):
+    """KAN-1661: the night of 30 December 2026 reached a job's limit with no test failed, and read as red."""
+
+    out = _alert_decision(tmp_path, '{"postgres-part": {"result": "cancelled"}, "postgres": {"result": "skipped"}}')
+
+    assert out.returncode == 0, out.stderr
+    title = next(line for line in out.stdout.splitlines() if line.startswith("TITLE="))
+    assert title.startswith("TITLE=Nightly CI cancelled ") and title.endswith(": postgres-part (cancelled)")
+    assert "red" not in title
+    assert "was cancelled: postgres-part (cancelled)" in out.stdout and " failed: " not in out.stdout
+
+
+def test_a_night_with_a_failed_job_stays_red_beside_a_cancelled_one(tmp_path):
+    out = _alert_decision(tmp_path, '{"postgres-part": {"result": "cancelled"}, "static": {"result": "failure"}}')
+
+    assert out.returncode == 0, out.stderr
+    assert ": postgres-part (cancelled), static" in out.stdout
+    assert "TITLE=Nightly CI red " in out.stdout

@@ -38,12 +38,12 @@ const ROWS = CARS.map(row).map((r, i) => ({
   ...r, costBasis: r.purchasePrice, margin: MARGINS[i], marginPercent: MARGINS[i] === null ? null : '16.7',
 }))
 
-async function serveStock(page: Page) {
+async function serveStock(page: Page, rows = ROWS) {
   await serveStaffSession(page)
   await page.route('**/v1/inventory/stock-items?**', (route) => {
     const params = new URL(route.request().url()).searchParams
     const filters = params.getAll('filter')
-    const items = ROWS.filter((r) =>
+    const items = rows.filter((r) =>
       filters.every((f) =>
         f === 'lifecycleStatus:isNot:pipeline' ? r.lifecycleStatus !== 'pipeline'
           : f === 'effectivePrice:greaterThan:0' ? r.effectivePrice !== null && Number(r.effectivePrice) > 0
@@ -119,6 +119,23 @@ test('at a normal window the automatic columns stay out; Anto’s default set an
   expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-1600')
 })
+
+// KAN-1833: the widths were measured in German on a machine with the font Inter. In the other languages a
+// heading is longer («Giorni a magazzino»), and most machines draw another font: a heading stays whole in both.
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  test(`no heading and no value is cut in ${language}, the automatic columns in`, async ({ page }) => {
+    await page.setViewportSize({ width: 3800, height: 900 })
+    // The longest status there is: «Storno ausstehend», «Annulation en cours».
+    await serveStock(page, ROWS.map((r, i) => (i === 0 ? { ...r, lifecycleStatus: 'storno_pending' } : r)))
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await page.goto('/stock')
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    await expect(page.getByText('S-000006')).toBeVisible()
+    await expect.poll(() => page.getByRole('columnheader').count()).toBe(21) // every automatic column has joined
+    expect(await cutValues(page)).toEqual([])
+    await shot(page, `kan1833-stock-list-${language}`)
+  })
+}
 
 // KAN-1321 put «Treibstoff», «Getriebe» and «PS» (388 px) in the default set: the wide windows grew by as much.
 test('at a wide window the automatic columns join, in Anto’s order', async ({ page }) => {

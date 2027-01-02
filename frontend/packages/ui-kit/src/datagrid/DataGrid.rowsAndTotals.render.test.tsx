@@ -30,7 +30,7 @@ interface Car {
 const columns: GridColumnDef<Car>[] = [
   { id: "id", header: "NUMÉRO", cell: ({ row }) => row.original.id, meta: { pinned: "left", width: 72 } },
   { id: "name", header: "VÉHICULE", cell: ({ row }) => row.original.name, meta: { width: 180, grow: true } },
-  { id: "days", header: "JOURS", cell: ({ row }) => row.original.days, meta: { width: 56, align: "right" } },
+  { id: "days", header: "JOURS", cell: ({ row }) => row.original.days, meta: { width: 64, align: "right" } },
 ];
 const ROWS: Car[] = [
   { id: "L-1", name: "Golf", days: 12 },
@@ -91,7 +91,7 @@ describe("DataGrid — rows, widths and totals (KAN-1204 PR 4a)", () => {
     const [id, name, days] = cellsOf(screen.getAllByRole("row")[1]);
     expect(id.style.flex).toBe("0 0 72px");
     expect(name.style.flex).toBe("1 1 180px");
-    expect(days.style.flex).toBe("0 0 56px");
+    expect(days.style.flex).toBe("0 0 64px");
     const heading = screen.getByRole("columnheader", { name: /VÉHICULE/ });
     expect(heading.style.flex).toBe("1 1 180px");
   });
@@ -102,7 +102,7 @@ describe("DataGrid — rows, widths and totals (KAN-1204 PR 4a)", () => {
     expect(cellsOf(totals).map((c) => c.textContent)).toEqual(["2 véh.", "", "Ø 51"]);
     expect(totals.closest("[data-dg-totals]")).not.toBeNull();
     // The figures line up under their columns: the same widths as the rows'.
-    expect(cellsOf(totals).map((c) => c.style.flex)).toEqual(["0 0 72px", "1 1 180px", "0 0 56px"]);
+    expect(cellsOf(totals).map((c) => c.style.flex)).toEqual(["0 0 72px", "1 1 180px", "0 0 64px"]);
   });
 
   it("draws the totals row's selection cell in the row's own colour", () => {

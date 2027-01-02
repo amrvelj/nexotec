@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """KAN-1075 (ADR-354): which backend tests a diff can reach, read from a map of what each test ran.
 
-    coverage_map.py build <.coverage> <out.json.gz> --commit <sha> [--root <dir>]
+    coverage_map.py build <.coverage...> <out.json.gz> --commit <sha> [--root <dir>]
     coverage_map.py select <map.json.gz> [--base <commit>]      what scripts/dev/check would run, and why
 
-The nightly job on main runs the whole Postgres suite with per-test coverage
-(`-p tests.coverage_map_plugin --cov=app --cov=scripts --cov-context=test`) and `build` turns it
-into the map: for each file under app/ and scripts/, the tests that executed any of its lines, and
+The nightly run on main runs the whole Postgres suite with per-test coverage
+(`-p tests.coverage_map_plugin --cov=app --cov=scripts --cov-context=test`), in parts on several
+machines (KAN-1661), and `build` turns their recordings into the one map: for each file under app/ and scripts/, the tests that executed any of its lines, and
 the functions in it that ran at import time or inside a fixture shared by several tests. The job
 publishes the map on the branch `ci/coverage-map`, one commit naming main's sha.
 
@@ -196,30 +196,38 @@ def _numbits_lines(blob: bytes) -> list[int]:
     return list(numbits_to_nums(blob))
 
 
-def build(data_file: str, root: str, commit: str) -> dict:
-    """The map from a combined per-test coverage file of the whole suite at `commit`."""
-    root = os.path.abspath(root).rstrip(os.sep) + os.sep
+def _recorded(data_file: str, root: str) -> list[tuple[str, str, bytes]]:
+    """(file, context, lines) of one per-test coverage file, the files under `root` by their path in it."""
     con = sqlite3.connect(data_file)
     try:
-        contexts = dict(con.execute("SELECT id, context FROM context"))
-        paths = dict(con.execute("SELECT id, path FROM file"))
-        rows = list(con.execute("SELECT file_id, context_id, numbits FROM line_bits"))
+        rows = con.execute("SELECT file.path, context.context, line_bits.numbits FROM line_bits "
+                           "JOIN file ON file.id = line_bits.file_id "
+                           "JOIN context ON context.id = line_bits.context_id").fetchall()
     finally:
         con.close()
     if not rows:
         raise ValueError(f"{data_file} holds no per-line data (a branch-coverage run is not read)")
-    kinds = {cid: _context_kind(name) for cid, name in contexts.items()}
+    recorded = [(path[len(root):].replace(os.sep, "/"), context, blob)
+                for path, context, blob in rows if path.startswith(root)]
+    if not recorded:  # a part recorded in another directory would be missing from the map without a word
+        raise ValueError(f"{data_file} holds no file under {root}")
+    return recorded
+
+
+def build(data_files: list[str], root: str, commit: str) -> dict:
+    """The map from the per-test coverage files that together hold the whole suite at `commit`: one, or
+    one per part of the night (KAN-1661). Every file's tests are known before a fixture shared by a
+    path is credited to them: the parts of one map may hold different modules of that path."""
+    root = os.path.abspath(root).rstrip(os.sep) + os.sep
+    rows = [row for data_file in data_files for row in _recorded(data_file, root)]
+    kinds = {context: _context_kind(context) for _rel, context, _blob in rows}
     tests = sorted({value for kind, value in kinds.values() if kind == "test"})
     index = {nodeid: i for i, nodeid in enumerate(tests)}
     files: dict[str, dict] = {}
     import_lines: dict[str, set[int]] = {}
-    for file_id, context_id, blob in rows:
-        path = paths[file_id]
-        if not path.startswith(root):
-            continue
-        rel = path[len(root):].replace(os.sep, "/")
+    for rel, context, blob in rows:
         entry = files.setdefault(rel, {"tests": set(), "import": []})
-        kind, value = kinds[context_id]
+        kind, value = kinds[context]
         if kind == "test":
             entry["tests"].add(index[value])
         elif kind == "path":  # a module- or package-wide fixture: every test under that path
@@ -781,7 +789,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="coverage_map.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("data_file")
+    b.add_argument("data_files", nargs="+")
     b.add_argument("out")
     b.add_argument("--commit", required=True)
     b.add_argument("--root", default=".")
@@ -791,7 +799,7 @@ def main(argv: list[str]) -> int:
     s.add_argument("--root", default=".")
     args = parser.parse_args(argv)
     if args.cmd == "build":
-        data = build(args.data_file, args.root, args.commit)
+        data = build(args.data_files, args.root, args.commit)
         dump(data, args.out)
         print("map for {}: {} tests, {} files".format(args.commit[:12], len(data["tests"]), len(data["files"])))
         return 0

@@ -29,7 +29,7 @@ def _setup_node_steps(workflow: str) -> list[str]:
 
 def test_every_setup_node_step_reads_the_file():
     steps = {path.name: _setup_node_steps(path.read_text()) for path in _WORKFLOWS}
-    assert sum(len(found) for found in steps.values()) >= 2  # not vacuous: test.yml's two frontend jobs
+    assert sum(len(found) for found in steps.values()) >= 2  # not vacuous: test.yml's frontend jobs
     for name, found in steps.items():
         for step in found:
             assert "node-version-file: .node-version" in step, f"{name}: a setup-node step states its own version"

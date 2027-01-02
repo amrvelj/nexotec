@@ -26,13 +26,13 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from app.core import observability
-from tests.core.test_kan499_deployment_environment import _startup_env
 from tests.core.test_worker_observability import (  # noqa: F401 — the autouse fixture puts Sentry and logging back
     _FAKE_DSN,
     _capture_sentry,
     _isolated_process_state,
     _settings,
 )
+from tests.startup_support import startup_env
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -61,7 +61,7 @@ def test_the_access_log_of_the_server_as_production_starts_it_carries_no_search_
     with log_path.open("w") as log:
         server = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
-            cwd=_REPO, env=_startup_env(DMS_ENVIRONMENT="development"), stdout=log, stderr=subprocess.STDOUT,
+            cwd=_REPO, env=startup_env(DMS_ENVIRONMENT="development"), stdout=log, stderr=subprocess.STDOUT,
         )
         try:
             deadline = time.monotonic() + 90

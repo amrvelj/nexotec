@@ -61,7 +61,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   action `onSelect`, ADR-383): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
   zurücksetzen» (KAN-946; spec «Global reset»): a confirmation, then `DELETE /v1/me/grid-layouts` (every
   `grid:*` scope; saved views stay) and `shared/usePersistedPreference.resetPersistedScopes` puts each open
-  grid back to its default without a reload. **Its state marker sits on the account card**
+  grid back to its default without a reload, one opened while the server deletes too (KAN-1925). **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
   description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search, stamp and «+ Neu».

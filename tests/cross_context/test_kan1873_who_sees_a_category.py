@@ -22,6 +22,7 @@ from app.worktime.models.category import AbsenceColour
 from app.worktime.services import viewers
 from app.worktime.services.absence_views import WITHHELD, AbsenceLabel, label_for, may_know_of, may_open
 from app.worktime.services.viewers import viewer_of
+from tests.startup_support import startup_env
 from tests.worktime_absence_support import THU
 from tests.worktime_support import Betrieb, absence, category
 
@@ -164,12 +165,16 @@ def test_the_worker_hands_planning_over(monkeypatch):
     assert viewers._planned_people is planned_user_ids
 
 
-def test_the_web_app_hands_planning_over():
-    """In a process of its own: in this one another test may have registered it."""
+def test_the_web_app_hands_planning_over(tmp_path):
+    """In a process of its own: in this one another test may have registered it. It names its environment as a
+    deployed process does, so it starts where there is no `.env` too (KAN-1924)."""
 
     code = (
         "import app.main\nfrom app.planning.public import planned_user_ids\n"
         "from app.worktime.services import viewers\nassert viewers._planned_people is planned_user_ids\n"
     )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=False)
+    done = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=startup_env(DMS_ENVIRONMENT="development"),
+        capture_output=True, text=True, timeout=120, check=False,
+    )
     assert done.returncode == 0, done.stderr

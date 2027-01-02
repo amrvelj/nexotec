@@ -264,6 +264,9 @@ export function GridToolbar({
             display: "flex",
             alignItems: "center",
             gap: 6,
+            // The width as well as the basis (KAN-1833): the cluster takes its size from its content, and a
+            // basis alone does not count there, so the box was as wide as the browser's own text field.
+            width: 240,
             flex: "0 1 240px",
             minWidth: 120,
             height: 28,

@@ -15,3 +15,7 @@ CLAUDE.local.md
 
 # KAN-200: the local object store (DMS_OBJECT_STORE_LOCAL_DIR)
 var/
+
+# KAN-1661: what one part of the nightly suite collected and ran (tests/suite_parts_plugin.py), and its coverage
+suite-part.json
+.coverage

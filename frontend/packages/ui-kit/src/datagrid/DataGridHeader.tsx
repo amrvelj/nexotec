@@ -11,7 +11,7 @@ import { columnFlex, type SortSpec } from "./types";
 /** A header cell's horizontal padding (`spacing.md` on each side). */
 export const HEADER_PADDING_X = 28;
 /** The room a heading's filter sign takes beside its text (16px and its 3px inset, KAN-1204). */
-const FILTER_SIGN_ROOM = 19;
+export const FILTER_SIGN_ROOM = 19;
 /** A pinned heading's layer, above the headings that scroll under it (KAN-582). */
 export const PINNED_HEADING_Z = 3;
 /** A filter sign's layer: above its own heading's text, below every pinned heading, so the sign of
