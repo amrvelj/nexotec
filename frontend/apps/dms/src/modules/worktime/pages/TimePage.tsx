@@ -53,7 +53,7 @@ function Time({ dealershipId, userId }: { dealershipId: string; userId: string }
   // The day a notification leads to; an arrow leaves it for the week or month at `from`.
   const opened = readDay(searchParams.get('day'))
   const now = zurichToday()
-  const today = useQuery({ ...personDaysQuery(dealershipId, userId, now, now), ...LIVE_QUERY, refetchInterval: TODAY_READ_AGAIN_MS })
+  const today = useQuery({ ...personDaysQuery(dealershipId, userId, now, now, { poll: true }), ...LIVE_QUERY, refetchInterval: TODAY_READ_AGAIN_MS })
   const todayRead = today.data?.items[0]
   const refresh = () => void queryClient.invalidateQueries({ queryKey: worktimeKey(dealershipId) })
 

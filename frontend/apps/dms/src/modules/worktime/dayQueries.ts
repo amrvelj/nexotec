@@ -3,12 +3,15 @@ import { api } from '../../api/client'
 import { BACKGROUND_REQUEST_HEADERS } from '../../shared/useNotifications'
 import { worktimeKey, worktimePath } from './absenceQueries'
 
-/** A person's days from one to another, both counted (KAN-1876). As a background request: today is read again
- * by itself, and must not keep an idle session alive. */
-export const personDaysQuery = (dealershipId: string, userId: string, from: string, to: string) => ({
+/** A person's days from one to another, both counted (KAN-1876). `poll` for the one read that repeats by itself: a
+ * background request, which must not keep an idle session alive. A period somebody opens is their activity and counts. */
+export const personDaysQuery = (dealershipId: string, userId: string, from: string, to: string, { poll = false }: { poll?: boolean } = {}) => ({
   queryKey: [...worktimeKey(dealershipId), 'days-of', userId, from, to],
   queryFn: () =>
-    api.get<WorktimePersonDays>(`${worktimePath(dealershipId)}/people/${userId}/days?from=${from}&to=${to}`, BACKGROUND_REQUEST_HEADERS),
+    api.get<WorktimePersonDays>(
+      `${worktimePath(dealershipId)}/people/${userId}/days?from=${from}&to=${to}`,
+      poll ? BACKGROUND_REQUEST_HEADERS : undefined,
+    ),
 })
 
 /** How often today, whose sum grows by itself, is read again while its page is looked at. */

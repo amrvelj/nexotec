@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
 import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
@@ -13,8 +13,9 @@ import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSave } from '../../../shared/useSave'
 import { correctionsPath } from '../dayQueries'
 import { stampTime } from '../myStamp'
-import { formToTimes, presenceProblems, presenceToForm } from '../presenceForm'
+import { formToTimes, presenceProblems, presenceToForm, reasonProblem } from '../presenceForm'
 import { EndFields } from './EndFields'
+import type { ReasonFieldProps } from './ReasonField'
 
 export interface MissingEnd {
   id: string
@@ -27,12 +28,16 @@ export interface MissingEnd {
 export function MissingEndDialog({
   dealershipId,
   missing: presence,
+  reasonField: ReasonField,
   onClose,
   onSaved,
   onReload,
 }: {
   dealershipId: string
   missing: MissingEnd
+  /** Given where the day's `may.completeNeedsReason` asks for one; never for the person's own end. Handed in, because its
+   * texts are the module's and this dialog is part of the start-up code. */
+  reasonField?: ComponentType<ReasonFieldProps>
   onClose: () => void
   onSaved: () => void
   onReload: () => void
@@ -41,14 +46,18 @@ export function MissingEndDialog({
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { startedAt, day } = presence
   const [form, setForm] = useState(() => presenceToForm({ startedAt, endedAt: null }))
+  const [reason, setReason] = useState('')
   const { refusal, reloadLabel, submitting, submit } = useSave('shell.stamp.times.failed')
   const { ref, focus } = useFocusRefused()
   const createKey = useIdempotencyKey()
-  const missing = useMissingFields({ end: presenceProblems(t, form, day, { endNeeded: true }).end })
+  const missing = useMissingFields({
+    end: presenceProblems(t, form, day, { endNeeded: true }).end,
+    reason: reasonProblem(t, reason, ReasonField !== undefined),
+  })
 
   const send = async () => {
     const path = correctionsPath(dealershipId, presence.id)
-    const body: WorktimePresenceWrite = { ...formToTimes(form, day, { startedAt, endedAt: null }), reason: null }
+    const body: WorktimePresenceWrite = { ...formToTimes(form, day, { startedAt, endedAt: null }), reason: reason.trim() || null }
     await api.post<WorktimeDayRead>(path, body, { 'If-Match': String(presence.version), ...createKey.headers([path, body, presence.version]) })
     createKey.renew()
     onSaved()
@@ -73,6 +82,7 @@ export function MissingEndDialog({
           })}
         </Text>
         <EndFields day={day} form={form} onChange={setForm} required error={missing.error('end')} autoFocus />
+        {ReasonField && <ReasonField value={reason} onChange={setReason} needed error={missing.error('reason')} />}
         <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={onReload} />
       </Stack>
     </FormDialog>

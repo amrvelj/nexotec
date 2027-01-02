@@ -92,6 +92,12 @@ function install({ day = today(), days = {}, extra = [] }: { day?: WorktimeDayRe
   ])
 }
 
+/** How each period was asked for: 'poll' is a background request, which the session guard does not count as activity. */
+const readsOf = (backend: ReturnType<typeof install>) =>
+  Object.fromEntries(
+    backend.callsTo(DAYS, 'GET').map(({ params, headers }) => [`${params.get('from')}..${params.get('to')}`, headers.get('X-DMS-Background')]),
+  )
+
 const Address = () => <output data-testid="address">{useLocation().search}</output>
 const open = (search = '', page = <TimePage />) =>
   renderWithProviders(
@@ -129,7 +135,8 @@ describe('today', () => {
     expect(drawn('hours')).toHaveLength(2)
     expect(drawn('present')[0]).toBeLessThan(drawn('hours')[0])
     expect(drawn('now')[0]).toBeGreaterThan(drawn('present')[0])
-    expect(backend.callsTo(DAYS, 'GET').every((call) => call.headers.get('X-DMS-Background') === 'poll')).toBe(true)
+    await table(/^Woche 2/)
+    expect(readsOf(backend)).toEqual({ [`${TODAY}..${TODAY}`]: 'poll', '2027-01-11..2027-01-17': null })
   })
 
   it('says when the person left, and that nothing is stamped yet', async () => {
@@ -193,7 +200,7 @@ describe('the week', () => {
 
   it('moves by weeks and months, and keeps the period in the address', async () => {
     const december = Array.from({ length: 31 }, (_, index) => aDay(`2026-12-${String(index + 1).padStart(2, '0')}`))
-    install({ days: { '2027-01-01..2027-01-31': personDays(WEEK, { ...TOTAL, throughDay: '2027-01-10' }), '2026-12-01..2026-12-31': personDays(december) } })
+    const backend = install({ days: { '2027-01-01..2027-01-31': personDays(WEEK, { ...TOTAL, throughDay: '2027-01-10' }), '2026-12-01..2026-12-31': personDays(december) } })
     open()
     await table(/^Woche 2/)
     await userEvent.click(screen.getByRole('button', { name: 'Vorherige Woche' }))
@@ -204,6 +211,11 @@ describe('the week', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Vorheriger Monat' }))
     await table('Dezember 2026')
     expect(screen.getByTestId('address')).toHaveTextContent('?from=2026-12-31&view=month')
+    // Who turns the pages is at work: only today, read again by itself, leaves an idle session idle.
+    const { [`${TODAY}..${TODAY}`]: itself, ...opened } = readsOf(backend)
+    expect(itself).toBe('poll')
+    expect(Object.keys(opened)).toHaveLength(4)
+    expect(Object.values(opened)).toEqual([null, null, null, null])
   })
 
   it('says that no hours are entered, and that the days could not be read', async () => {
@@ -254,10 +266,11 @@ describe('the day a notification leads to', () => {
   })
 
   it("is opened on the phone's page too", async () => {
-    install({ days: { '2027-01-07..2027-01-07': personDays([WEEK[3]]) } })
+    const backend = install({ days: { '2027-01-07..2027-01-07': personDays([WEEK[3]]) } })
     open('?day=2027-01-07', <PhoneTimePage />)
     const card = await screen.findByRole('region', { name: 'Do 07.01.2027' })
     await waitFor(() => expect(card).toHaveTextContent(/07:10 – 12:00.*Begründung: Panne auf der A1.*8:07.*Unbezahlte Pausen/))
+    expect(readsOf(backend)['2027-01-07..2027-01-07']).toBeNull()
   })
 })
 
@@ -320,6 +333,7 @@ describe('what is missing', () => {
     await userEvent.click(await action('worktime.days.giveEnd', 'Fr 08.01.2027'))
     const dialog = await dialogNamed('Gehen fehlt')
     expect(dialog).toHaveTextContent('Am Freitag, 08.01.2027, sind Sie um 12:59 gekommen. Wann sind Sie gegangen?')
+    expect(within(dialog).queryByRole('textbox', { name: new RegExp(t('worktime.reason')) })).not.toBeInTheDocument()
     await save(dialog)
     expect(await within(dialog).findByText('Geben Sie ein, wann Sie gegangen sind.')).toBeInTheDocument()
     enterTime(field(dialog, 'shell.stamp.times.go'), '17:00')
@@ -328,6 +342,34 @@ describe('what is missing', () => {
     const [sent] = backend.callsTo(CORRECTIONS, 'POST')
     expect(sent.body).toEqual({ startedAt: '2027-01-08T12:59:00+01:00', endedAt: '2027-01-08T17:00:00+01:00', reason: null })
     expect(sent.headers.get('If-Match')).toBe('1')
+  })
+
+  it('leaves the other times of the day to correct, and asks for a reason where the day says so', async () => {
+    const mayAll = { correct: true, correctNeedsReason: true, complete: true, completeNeedsReason: true }
+    const friday = aDay('2027-01-08', {
+      presences: [presence('2027-01-08', '07:26', '12:01', { may: mayAll }), presence('2027-01-08', '12:59', null, { id: 'open', endMissing: true, may: mayAll })],
+    })
+    const backend = install({
+      days: { '2027-01-04..2027-01-10': personDays([friday]) },
+      extra: [{ method: 'POST', match: CORRECTIONS, handler: () => friday }],
+    })
+    open('?from=2027-01-04')
+    await userEvent.click(await action('worktime.days.correct', 'Fr 08.01.2027'))
+    const correcting = await dialogNamed('Fr 08.01.2027 korrigieren')
+    expect(within(correcting).getByRole('radio', { name: '07:26 – 12:01' })).toBeChecked()
+    await save(correcting, 'common.cancel')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(await action('worktime.days.giveEnd', 'Fr 08.01.2027'))
+    const dialog = await dialogNamed('Gehen fehlt')
+    enterTime(field(dialog, 'shell.stamp.times.go'), '17:00')
+    await save(dialog)
+    expect(await within(dialog).findByText(t('apiRefusal.reasons.worktime_reason_too_short'))).toBeInTheDocument()
+    expect(backend.callsTo(CORRECTIONS, 'POST')).toHaveLength(0)
+    await userEvent.type(field(dialog, 'worktime.reason'), 'Vergessen')
+    await save(dialog)
+    await waitFor(() => expect(backend.callsTo(CORRECTIONS, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(CORRECTIONS, 'POST')[0].body).toMatchObject({ endedAt: '2027-01-08T17:00:00+01:00', reason: 'Vergessen' })
   })
 
   it('adds a time nobody stamped today, still running', async () => {

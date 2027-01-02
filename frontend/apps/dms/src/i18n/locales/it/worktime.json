@@ -236,7 +236,7 @@
     "through": "fino a {{day}}",
     "since": "dalle {{time}}",
     "loadError": "Non è stato possibile caricare l'orario di lavoro.",
-    "hoursUnknown": "I Suoi orari di lavoro non sono ancora inseriti. Un Betriebs-Admin li inserisce nell'amministrazione.",
+    "hoursUnknown": "I suoi orari di lavoro non sono ancora inseriti. Un Betriebs-Admin li inserisce nell'amministrazione.",
     "breaksTakenOff": "Le pause non pagate sono dedotte dal tempo previsto e da quello effettivo.",
     "breaksTakenOffActual": "Le pause non pagate sono dedotte dal tempo effettivo.",
     "source": {

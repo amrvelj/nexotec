@@ -14,6 +14,7 @@ import { AbsenceLabel } from './AbsenceLabel'
 import { AddPresenceDialog } from './AddPresenceDialog'
 import { CorrectionDialog } from './CorrectionDialog'
 import { MissingEndDialog } from './MissingEndDialog'
+import { ReasonField } from './ReasonField'
 
 const useLocale = () => toSwissLocale(useTranslation().i18n.language as SupportedLanguage)
 
@@ -130,12 +131,11 @@ export function DayActions({ dealershipId, userId, day }: { dealershipId: string
   return (
     <>
       <Stack gap={4} align="flex-end">
-        {missing
-          ? action('end', 'worktime.days.giveEnd')
-          : day.presences.some((presence) => presence.may.correct) && action('correct', 'worktime.days.correct')}
+        {missing && action('end', 'worktime.days.giveEnd')}
+        {day.presences.some((presence) => presence.may.correct) && action('correct', 'worktime.days.correct')}
         {day.may.add && action('add', 'worktime.days.add')}
       </Stack>
-      {asked && <MissingEndDialog {...forDialog} missing={{ ...asked, day: dialog.day.day }} />}
+      {asked && <MissingEndDialog {...forDialog} missing={{ ...asked, day: dialog.day.day }} reasonField={asked.may.completeNeedsReason ? ReasonField : undefined} />}
       {dialog?.kind === 'correct' && <CorrectionDialog {...forDialog} day={dialog.day} />}
       {dialog?.kind === 'add' && <AddPresenceDialog {...forDialog} userId={userId} day={dialog.day} />}
     </>

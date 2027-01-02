@@ -16,7 +16,7 @@
   "worktime_change_already_asked": "Per questa assenza è già stata chiesta una modifica. Prima occorre decidere su di essa.",
   "worktime_closure_not_found": "Queste ferie aziendali non esistono più.",
   "worktime_closure_not_their_location": "Queste ferie aziendali non riguardano tutte le persone scelte. Ricarichi la pagina.",
-  "worktime_correction_not_yours": "I giorni passati li corregge il Suo superiore o un Betriebs-Admin.",
+  "worktime_correction_not_yours": "I giorni passati li corregge il suo superiore o un Betriebs-Admin.",
   "worktime_days_range_invalid": "Si possono visualizzare al massimo due mesi alla volta.",
   "worktime_full_week_empty": "Un modello che vale come tempo pieno ha bisogno di almeno un giorno di lavoro.",
   "worktime_name_taken": "Esiste già un modello di orario con questo nome.",
