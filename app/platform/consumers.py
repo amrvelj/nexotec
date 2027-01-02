@@ -88,7 +88,7 @@ staging delivers the inbox but never a push. `app/consumer_registry.py`
   nobody. No notification names the category (Z-RULE-4).
 - `worktime.day.corrected` -> `platform.assignment_notification_on_worktime_corrected`
   (`handle_worktime_day_corrected_message`, KAN-1876, Z-RULE-1): one `assignment.worktime_corrected`
-  notification to the person whose working time somebody else wrote by hand, linking to «Zeit».
+  notification to the person whose working time somebody else wrote by hand, linking to that day in «Zeit».
 
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
@@ -564,7 +564,7 @@ def handle_worktime_day_corrected_message(db: Session, message: OutboxMessage) -
         NotificationEventCode.WORKTIME_CORRECTED,
         user_id=person_id,
         subject=notifications.NotificationSubject(
-            type="presence", id=uuid.UUID(payload["presenceId"]), link="/time"
+            type="presence", id=uuid.UUID(payload["presenceId"]), link=f"/time?day={day.isoformat()}"
         ),
         dealership_id=dealership_id,
         params={

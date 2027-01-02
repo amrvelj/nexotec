@@ -193,5 +193,64 @@
     },
     "needsApproval": "Braucht eine Bewilligung. Die Absenz bleibt beantragt, bis jemand entscheidet.",
     "longer": "Dauert es länger als heute, wählen Sie «Absenz beantragen»."
+  },
+  "today": {
+    "title": "Heute",
+    "day": "Heute, {{day}}",
+    "since": "Da seit {{time}}",
+    "left": "Gegangen um {{time}}",
+    "notYet": "Noch nicht gestempelt",
+    "untilNow": "bis jetzt, {{time}}",
+    "soFar": "heute"
+  },
+  "days": {
+    "title": "Arbeitszeit",
+    "week": "Woche {{week}} · {{range}}",
+    "views": {
+      "week": "Woche",
+      "month": "Monat"
+    },
+    "previous": {
+      "week": "Vorherige Woche",
+      "month": "Vorheriger Monat"
+    },
+    "next": {
+      "week": "Nächste Woche",
+      "month": "Nächster Monat"
+    },
+    "columns": {
+      "day": "Tag",
+      "morning": "Vormittag",
+      "afternoon": "Nachmittag",
+      "notes": "Notiz",
+      "target": "Soll",
+      "actual": "Ist",
+      "difference": "Differenz"
+    },
+    "through": "bis {{day}}",
+    "since": "ab {{time}}",
+    "loadError": "Die Arbeitszeit konnte nicht geladen werden.",
+    "hoursUnknown": "Ihre Arbeitszeiten sind noch nicht erfasst. Ein Betriebs-Admin erfasst sie in der Verwaltung.",
+    "breaksTakenOff": "Unbezahlte Pausen sind bei Soll und Ist abgezogen.",
+    "breaksTakenOffActual": "Unbezahlte Pausen sind beim Ist abgezogen.",
+    "source": {
+      "desktop": "PC",
+      "phone": "Handy",
+      "entered": "von Hand"
+    },
+    "stampedFromTo": "Kommen: {{start}} · Gehen: {{end}}",
+    "stampedFrom": "Kommen: {{start}}",
+    "added": "{{times}} nachgetragen von {{name}} am {{day}}",
+    "ended": "Gehen {{time}} nachgetragen von {{name}} am {{day}}",
+    "corrected": "{{before}} korrigiert auf {{times}} von {{name}} am {{day}}",
+    "correct": "Korrigieren",
+    "correctTitle": "{{day}} korrigieren",
+    "which": "Welche Zeit?",
+    "oldTimeKept": "Die alte Zeit bleibt gespeichert.",
+    "add": "Nachtragen",
+    "addTitle": "Zeit nachtragen, {{day}}",
+    "stillHere": "Sind Sie noch da, lassen Sie «Gehen» leer.",
+    "giveEnd": "Gehen nachtragen",
+    "reasonOptional": "Begründung, freiwillig"
   }
 }

@@ -7,26 +7,25 @@ import { isPlatformStaff } from '../../auth/administrationAccess'
 import { useAuth } from '../../auth/AuthContext'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { useCommissioning } from '../../shared/commissioning/useCommissioning'
-import { wallClockIn } from '../../shared/format'
 import { BACKGROUND_REQUEST_HEADERS } from '../../shared/useNotifications'
 import { useRefusal } from '../../shared/useRefusal'
+import { wallClock, zurichToday } from '../../shared/zurichTime'
 import { worktimeKey, worktimePath } from './absenceQueries'
-
-/** The Betrieb's own clock, whatever zone the browser is in. */
-const ZONE = 'Europe/Zurich'
 
 const MY_STAMP = 'my-stamp'
 const myStampKey = (dealershipId: string) => [...worktimeKey(dealershipId), MY_STAMP]
 
 export type StampOffer = { direction: 'come' } | { direction: 'go'; presenceId: string; since: string }
 
-export const stampTime = (instant: string) => wallClockIn(instant, ZONE).time
+export type AfterStamp = Pick<WorktimeStampState, 'noticeDue' | 'missing'>
+
+export const stampTime = (instant: string) => wallClock(instant).time
 
 /** What there is to stamp now. An open presence of an earlier day is «Gehen fehlt», which no tap ends:
  * a tab left open overnight must not offer yesterday's «Gehen». */
 export function offerOf(state: WorktimeStampState | undefined, now: Date): StampOffer | null {
   if (!state) return null
-  if (state.open && wallClockIn(state.open.startedAt, ZONE).date === wallClockIn(now, ZONE).date) {
+  if (state.open && wallClock(state.open.startedAt).date === zurichToday(now)) {
     return { direction: 'go', presenceId: state.open.id, since: stampTime(state.open.startedAt) }
   }
   return state.stamps ? { direction: 'come' } : null
@@ -73,6 +72,8 @@ export function useStamping({ dealershipId, refetch }: MyStamp, source: Worktime
   const { refusal, refuse, clear } = useRefusal('shell.stamp.failed')
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState<WorktimeStamped['presence'] | null>(null)
+  // What a «Kommen» leaves to say and to ask, once it is written: the notice, and each «Gehen» that is missing.
+  const [after, setAfter] = useState<AfterStamp | null>(null)
 
   const stamp = useCallback(
     async (offer: StampOffer) => {
@@ -91,6 +92,8 @@ export function useStamping({ dealershipId, refetch }: MyStamp, source: Worktime
         await queryClient.cancelQueries({ queryKey: key })
         queryClient.setQueryData(key, answer.state)
         setDone(answer.presence)
+        const { noticeDue, missing } = answer.state
+        if (offer.direction === 'come' && (noticeDue || missing.length > 0)) setAfter({ noticeDue, missing })
         void queryClient.invalidateQueries({
           queryKey: worktimeKey(dealershipId),
           predicate: ({ queryKey }) => !queryKey.includes(MY_STAMP),
@@ -104,5 +107,5 @@ export function useStamping({ dealershipId, refetch }: MyStamp, source: Worktime
     },
     [clear, dealershipId, queryClient, refetch, refuse, source],
   )
-  return { stamp, sending, done, refusal, clear }
+  return { stamp, sending, done, refusal, clear, after, setAfter }
 }

@@ -15,15 +15,17 @@ import { ScreenRefusal } from '../../../shared/routes/ScreenRefusal'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { worktimeKey } from '../absenceQueries'
+import { readDay } from '../days'
 import { AbsenceDetail } from '../components/AbsenceDetail'
 import { AbsenceDialog, type AbsenceAsk } from '../components/AbsenceDialog'
+import { PhoneDay } from '../components/PhoneDay'
 import { PhoneAbsences } from '../components/PhoneAbsences'
 import { SickReportDialog } from '../components/SickReportDialog'
 
 /**
  * «Meine Zeit» on the phone (KAN-1873; Z.13) at `/my-time`, everybody's and behind no module: their own
  * absences, asking for one and reporting sick. `/time` leads here in a phone's window, so a notification's
- * `?absence=<id>` opens here too. Back is the workshop's «Meine Arbeiten» for who works there, else the
+ * `?absence=<id>` and `?day=` open here too. Back is the workshop's «Meine Arbeiten» for who works there, else the
  * start page.
  */
 export function PhoneTimePage() {
@@ -57,6 +59,7 @@ function MyTime({ dealershipId, userId }: { dealershipId: string; userId: string
   const canAsk = useCanWrite('own_time')
   const [open, setOpen] = useState<AbsenceAsk | { kind: 'sick' } | null>(null)
   const absenceId = searchParams.get('absence')
+  const day = readDay(searchParams.get('day'))
   const refresh = () => void queryClient.invalidateQueries({ queryKey: worktimeKey(dealershipId) })
   const dialog = {
     dealershipId,
@@ -73,6 +76,7 @@ function MyTime({ dealershipId, userId }: { dealershipId: string; userId: string
 
   return (
     <Stack gap="md">
+      {day && <PhoneDay key={day} dealershipId={dealershipId} userId={userId} day={day} />}
       <PhoneAbsences dealershipId={dealershipId} userId={userId} />
       {canAsk && (
         <Stack gap="sm">

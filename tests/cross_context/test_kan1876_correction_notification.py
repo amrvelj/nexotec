@@ -72,7 +72,7 @@ def test_the_person_is_told_who_corrected_which_day(told):
     }
     [notice] = told.news()
     assert (notice.user_id, notice.dealership_id) == (told.marco.user_id, told.id)
-    assert (notice.event_code, notice.link) == ("assignment.worktime_corrected", "/time")
+    assert (notice.event_code, notice.link) == ("assignment.worktime_corrected", "/time?day=2027-01-04")
     # Neither the times nor the reason: a notification is read on a locked phone.
     assert notice.params == {"kind": "times", "day": "04.01.2027", "actorName": "Sandra Meier"}
     assert str(notice.subject_id) == told.monday and notice.delivered_at is not None

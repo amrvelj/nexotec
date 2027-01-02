@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import type { WorktimeStampState } from '../../../api/types'
 import i18n from '../../../i18n'
+import { enterTime } from '../../../test/enterDate'
 import { ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { offerOf } from '../myStamp'
@@ -32,10 +33,16 @@ const session = (over: Record<string, unknown> = {}): FakeRoute => ({
 })
 
 /** A server that holds one person's day: a tap there is the answer here. */
-function server(state: Partial<WorktimeStampState> = {}, stamped?: () => unknown, session_ = session()) {
+function server(
+  state: Partial<WorktimeStampState> = {},
+  stamped?: () => unknown,
+  session_ = session(),
+  extra: (held: { state: WorktimeStampState }) => FakeRoute[] = () => [],
+) {
   const held = { state: { ...STATE, ...state } }
   const backend = installFakeBackend([
     session_,
+    ...extra(held),
     { method: 'GET', match: PATH, handler: () => held.state },
     {
       method: 'POST',
@@ -188,5 +195,68 @@ describe('StampControl in the top bar (KAN-1876)', () => {
     server()
     await userEvent.click(await screen.findByRole('button', { name: comes }))
     expect(await screen.findByRole('button', { name: goes })).toBeInTheDocument()
+  })
+})
+
+describe('after «Kommen» (KAN-1876)', () => {
+  const missing = (day: string, version: number) => ({ id: `missing-${day}`, day, startedAt: `${day}T11:59:00Z`, version })
+  const NOTICE = /\/worktime\/my-stamp\/notice$/
+  const CORRECTIONS = /\/worktime\/presences\/[^/]+\/corrections$/
+  const dialogNamed = (key: string) => screen.findByRole('dialog', { name: i18n.t(key) })
+  const press = async (dialog: HTMLElement, key: string) => userEvent.click(within(dialog).getByRole('button', { name: i18n.t(key) }))
+  const noDialog = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  it('stamps first, then asks for each missing «Gehen», the latest first', async () => {
+    const backend = server({ missing: [missing('2027-01-08', 1), missing('2027-01-06', 3)] }, undefined, session(), () => [
+      { method: 'POST', match: CORRECTIONS, handler: () => ({}) },
+    ])
+    await come()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(await come())
+    const first = await dialogNamed('shell.stamp.missing.title')
+    // The stamp is written already: the question stands in nobody's way.
+    expect(backend.callsTo(PATH, 'POST')).toHaveLength(1)
+    expect(first).toHaveTextContent('Am Freitag, 08.01.2027, sind Sie um 12:59 gekommen. Wann sind Sie gegangen?')
+    enterTime(within(first).getByRole('textbox'), '02:00')
+    await userEvent.click(within(first).getByRole('checkbox'))
+    await press(first, 'common.save')
+    expect(await screen.findByText(/Am Mittwoch, 06\.01\.2027/)).toBeInTheDocument()
+    const [sent] = backend.callsTo(CORRECTIONS, 'POST')
+    expect(sent.path).toContain('/presences/missing-2027-01-08/')
+    expect(sent.body).toEqual({ startedAt: '2027-01-08T11:59:00Z', endedAt: '2027-01-09T02:00:00+01:00', reason: null })
+    expect(sent.headers.get('If-Match')).toBe('1')
+    await press(await dialogNamed('shell.stamp.missing.title'), 'shell.stamp.missing.later')
+    await noDialog()
+    expect(backend.callsTo(CORRECTIONS, 'POST')).toHaveLength(1)
+  })
+
+  it('asks nothing after «Gehen»', async () => {
+    const backend = server({ open: OPEN, missing: [missing('2027-01-08', 1)] })
+    await userEvent.click(await go())
+    await come()
+    expect(backend.callsTo(PATH, 'POST')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('says once what is recorded, and keeps that it was read', async () => {
+    const backend = server({ noticeDue: true }, undefined, session(), (held) => [
+      { method: 'POST', match: NOTICE, handler: () => (held.state = { ...held.state, noticeDue: false }) },
+    ])
+    await userEvent.click(await come())
+    const notice = await dialogNamed('shell.stamp.notice.title')
+    expect(notice).toHaveTextContent('Nie, wo Ihr Handy ist.')
+    expect(notice).toHaveTextContent('Ihre Zeiten sehen Sie, Ihr Vorgesetzter und die Betriebs-Admins.')
+    await press(notice, 'shell.stamp.notice.understood')
+    await noDialog()
+    expect(backend.callsTo(NOTICE, 'POST')).toHaveLength(1)
+    expect(await go()).toBeInTheDocument()
+  })
+
+  it('stays with the reason when it could not be kept that the notice was read', async () => {
+    server({ noticeDue: true }, undefined, session(), () => [{ method: 'POST', match: NOTICE, handler: () => status(500) }])
+    await userEvent.click(await come())
+    const notice = await dialogNamed('shell.stamp.notice.title')
+    await press(notice, 'shell.stamp.notice.understood')
+    expect(await within(notice).findByRole('alert')).toHaveTextContent(/\S/)
   })
 })

@@ -199,5 +199,64 @@
     },
     "needsApproval": "Demande une approbation. L'absence reste demandée jusqu'à la décision.",
     "longer": "Si cela dure plus qu'aujourd'hui, choisissez «Demander une absence»."
+  },
+  "today": {
+    "title": "Aujourd'hui",
+    "day": "Aujourd'hui, {{day}}",
+    "since": "Présent depuis {{time}}",
+    "left": "Parti à {{time}}",
+    "notYet": "Pas encore timbré",
+    "untilNow": "jusqu'à maintenant, {{time}}",
+    "soFar": "aujourd'hui"
+  },
+  "days": {
+    "title": "Temps de travail",
+    "week": "Semaine {{week}} · {{range}}",
+    "views": {
+      "week": "Semaine",
+      "month": "Mois"
+    },
+    "previous": {
+      "week": "Semaine précédente",
+      "month": "Mois précédent"
+    },
+    "next": {
+      "week": "Semaine suivante",
+      "month": "Mois suivant"
+    },
+    "columns": {
+      "day": "Jour",
+      "morning": "Matin",
+      "afternoon": "Après-midi",
+      "notes": "Note",
+      "target": "Prévu",
+      "actual": "Effectif",
+      "difference": "Différence"
+    },
+    "through": "jusqu'au {{day}}",
+    "since": "dès {{time}}",
+    "loadError": "Le temps de travail n'a pas pu être chargé.",
+    "hoursUnknown": "Vos horaires de travail ne sont pas encore saisis. Un Betriebs-Admin les saisit dans l'administration.",
+    "breaksTakenOff": "Les pauses non payées sont déduites du temps prévu et du temps effectif.",
+    "breaksTakenOffActual": "Les pauses non payées sont déduites du temps effectif.",
+    "source": {
+      "desktop": "PC",
+      "phone": "téléphone",
+      "entered": "à la main"
+    },
+    "stampedFromTo": "Arrivée : {{start}} · Départ : {{end}}",
+    "stampedFrom": "Arrivée : {{start}}",
+    "added": "{{times}} ajouté par {{name}}, {{day}}",
+    "ended": "Départ {{time}} ajouté par {{name}}, {{day}}",
+    "corrected": "{{before}} corrigé en {{times}} par {{name}}, {{day}}",
+    "correct": "Corriger",
+    "correctTitle": "Corriger {{day}}",
+    "which": "Quel horaire ?",
+    "oldTimeKept": "L'ancien horaire reste enregistré.",
+    "add": "Ajouter",
+    "addTitle": "Ajouter un horaire, {{day}}",
+    "stillHere": "Si vous êtes encore là, laissez «Départ» vide.",
+    "giveEnd": "Ajouter le départ",
+    "reasonOptional": "Motif, facultatif"
   }
 }

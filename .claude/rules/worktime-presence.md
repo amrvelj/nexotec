@@ -18,6 +18,15 @@ paths:
   - "tests/worktime/test_kan1876*"
   - "frontend/apps/dms/src/modules/worktime/myStamp.ts"
   - "frontend/apps/dms/src/modules/worktime/components/Stamp*"
+  - "frontend/apps/dms/src/modules/worktime/components/AfterStamp*"
+  - "frontend/apps/dms/src/modules/worktime/day*.ts"
+  - "frontend/apps/dms/src/modules/worktime/presenceForm.ts"
+  - "frontend/apps/dms/src/modules/worktime/components/*Day*"
+  - "frontend/apps/dms/src/modules/worktime/components/WeekTable*"
+  - "frontend/apps/dms/src/modules/worktime/components/*EndDialog*"
+  - "frontend/apps/dms/src/modules/worktime/components/*Correction*"
+  - "frontend/apps/dms/src/modules/worktime/components/*Presence*"
+  - "frontend/apps/dms/src/modules/worktime/pages/*Time*"
 ---
 <!-- Maintainer note. «PRD - Time & Absence» https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding),
 ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
@@ -46,8 +55,8 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   day, with a reason of five characters or more. The reason is in the correction and its read, never in the audit log.
 - **`worktime.day.corrected` (`services/day_facts.py`):** stated when somebody else than the person wrote the time (`kind`
   `added` or `times`), never for their own. Platform tells the person; neither the fact nor the notification holds the
-  times or the reason: those are read in the day. Its link is `/time`; a day in it only once `TimePage` reads one
-  (`test_backend_links_open_a_screen.py`).
+  times or the reason: those are read in the day. Its link is `/time?day=YYYY-MM-DD`, which
+  opens that day on the desk's page and the phone's (`test_backend_links_open_a_screen.py`).
 - **A hand-written time** is not ahead, stays on the presence's day, ends within 24 hours, meets no other presence of
   the person, sought by instants and never by day. An end moves and never goes away; nothing is deleted: the same start and
   end counts nothing. A presence is added only to a day whose pattern stamps.
@@ -64,3 +73,9 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   Idempotency-Key: a second «Kommen» finds the first, a «Gehen» names its presence. It is the kit's
   `leadingAction` (`Topbar`), measured, no width of a word written down: its room comes off the search, never off the
   breadcrumb, which is cut no more than without the button (KAN-946; `topbarBreadcrumb.layout.ts`).
+- **After «Kommen», which is written first (`AfterStampDialogs`):** the notice on what is recorded, once per person, kept by
+  «Verstanden» alone; then each missing «Gehen», the latest first. No time is proposed. Their texts are the shell's: every screen can show them.
+- **«Meine Zeit» (`TodayBar`, `WeekTable`):** which buttons a day has, and whether they ask for a reason, is its `may`; no
+  screen adds minutes. `?day=` opens a day in its week, `?from=` and `?view=month` the period. Today is read again each
+  minute as a background request and says as of when; it shows no difference before it is over. A Saturday or Sunday with nothing to say or do is
+  left out. Every time written by hand stands in «Notiz» with the one before, who, when and the reason.

@@ -122,6 +122,13 @@ export function formatKilometres(km: number): string {
   return `${formatNumber(km)} km`
 }
 
+/** Monday 1 to Sunday 7 of a calendar day. */
+export const isoWeekday = (isoDate: string) => new Date(isoDate).getUTCDay() || 7
+
+/** «Januar 2027» of a calendar day, lower case where the language writes months so. */
+export const formatMonth = (isoDate: string, locale: string): string =>
+  new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(isoDate))
+
 /** KAN-1873 — the name of an ISO weekday (Monday 1 … Sunday 7): «Do», «jeu», «gio», «Thu». */
 export const weekdayName = (weekday: number, locale: string, width: 'short' | 'long' = 'short'): string =>
   // 4 January 2027 is a Monday.

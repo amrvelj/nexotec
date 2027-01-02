@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { WorktimeAbsencePeriodRead, WorktimeAbsencePeriodWrite } from '../../api/types'
-import { formatDateOnly, weekdayName } from '../../shared/format'
+import { formatDateOnly, isoWeekday, weekdayName } from '../../shared/format'
 
 /**
  * The period of an absence (KAN-1873, FR-Z-15) as a form and as text: from the first to the last day,
@@ -51,8 +51,6 @@ export function periodToForm(period: WorktimeAbsencePeriodRead): PeriodForm {
     excludedDays: period.excludedDays,
   }
 }
-
-export const isoWeekday = (day: string) => new Date(day).getUTCDay() || 7
 
 /** Half a day, or hours, of one day: there is no last day to enter. */
 export const isOneDay = (form: PeriodForm) => form.length !== 'whole' && !form.weekly

@@ -3,6 +3,7 @@ import { Alert, Box, Button, Popover, VisuallyHidden } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { semantic, slate, white } from '@nexotec/ui-kit'
+import { AfterStampDialogs } from './AfterStampDialogs'
 import { offerOf, stampTime, useMyStamp, useStamping, type MyStamp } from '../myStamp'
 
 /** From here the top bar has room for «Gehen · da seit 07:28»; below it says «Gehen 07:28». */
@@ -20,7 +21,7 @@ export function StampControl() {
 
 function BarStamp({ stamp }: { stamp: MyStamp }) {
   const { t } = useTranslation()
-  const { stamp: send, sending, done, refusal, clear } = useStamping(stamp, 'desktop')
+  const { stamp: send, sending, done, refusal, clear, after, setAfter } = useStamping(stamp, 'desktop')
   const roomy = useMediaQuery(ROOMY_QUERY, false, { getInitialValueInEffect: false })
   const { offer } = stamp
   const settled = useSettled(offer?.direction)
@@ -76,6 +77,14 @@ function BarStamp({ stamp }: { stamp: MyStamp }) {
       <VisuallyHidden aria-live="polite" data-stamp-told>
         {done && (done.endedAt ? t('shell.stamp.went', { time: stampTime(done.endedAt) }) : t('shell.stamp.came', { time: stampTime(done.startedAt) }))}
       </VisuallyHidden>
+      {after && (
+        <AfterStampDialogs
+          dealershipId={stamp.dealershipId}
+          after={after}
+          // An answer that comes late leaves alone what a stamp since then asks.
+          onChange={(next) => setAfter((now) => (now === after ? next : now))}
+        />
+      )}
     </>
   )
 }

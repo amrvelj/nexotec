@@ -10,6 +10,7 @@ import { enterTime } from '../../../test/enterDate'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { PhoneTimePage } from './PhoneTimePage'
+import { personDays } from '../test/dayFixtures'
 import { TimePage } from './TimePage'
 
 // KAN-1873 — «Meine Zeit» on the phone (Z.13): the list, «Absenz beantragen», «Krank melden».
@@ -64,6 +65,7 @@ function install({ mine = [], kinds = KINDS, current = PATTERN, workshop = false
     { method: 'GET', match: /\/me\/preferences\/ui$/, handler: () => ({ payload: { schemaVersion: 1, uiLanguage: 'de' } }) },
     { method: 'GET', match: at('absence-choices'), handler: () => ({ items: kinds }) },
     { method: 'GET', match: at('people/marco/absences'), handler: () => ({ items: mine }) },
+    { method: 'GET', match: /\/worktime\/people\/marco\/days/, handler: () => personDays([]) },
     { method: 'GET', match: at('people/marco/patterns'), handler: () => ({ userId: 'marco', userLabel: 'Marco Bianchi', version: 1, fullWeekMinutes: 2550, current, upcoming: [], earlier: [] }) },
     { method: 'POST', match: at('people/marco/absences'), handler: ({ body }) => absence({ ...(body as object), state: 'approved' }) },
   ])
