@@ -194,7 +194,8 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
               // KAN-1920: Escape closes this add row, not the contact overlay around it.
               if (e.key !== 'Escape' || e.defaultPrevented) return
               e.preventDefault()
-              setAdding(false)
+              // While the save is on its way the row stays, as «Abbrechen» waits.
+              if (!addSaving) setAdding(false)
             }}
           >
             <TextInput

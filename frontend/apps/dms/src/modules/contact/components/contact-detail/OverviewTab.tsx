@@ -527,7 +527,8 @@ function AddressField({
           // the address search) closes first and keeps the editor.
           if (e.key !== 'Escape' || e.defaultPrevented) return
           e.preventDefault()
-          if (e.target instanceof HTMLElement && e.target.hasAttribute('data-expanded')) return
+          // While the save is on its way the editor stays, so its refusal is seen (as «Abbrechen» waits).
+          if (saving || (e.target instanceof HTMLElement && e.target.hasAttribute('data-expanded'))) return
           cancel()
         }}
       >

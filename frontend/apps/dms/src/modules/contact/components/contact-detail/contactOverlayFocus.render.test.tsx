@@ -7,7 +7,7 @@ import { useOverlay } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend, readerSession, type FakeRoute } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import type { ContactRead } from '../../../../api/types'
 import { ContactDetailContent } from './ContactDetailContent'
@@ -16,9 +16,10 @@ import { ContactDetailContent } from './ContactDetailContent'
 // input on the screen, past every field above it. It opens on the first field, whether the contact
 // was already read (the offer's contact card reads it) or is still loading.
 
-function install(overrides: Partial<ContactRead>, writableCapabilities?: string[], session?: FakeRoute) {
+function install(overrides: Partial<ContactRead>, writableCapabilities?: string[], session?: FakeRoute, extra: FakeRoute[] = []) {
   const list = () => ({ items: [], nextCursor: null })
   installFakeBackend([
+    ...extra,
     ...(session ? [session] : []),
     ...(writableCapabilities ? [readerSession({}, { writableCapabilities })] : []),
     { match: /^\/contacts\/c1\/(phones|emails|vehicles|external-ids|audit-log)$/, handler: list },
@@ -102,8 +103,8 @@ describe('Escape in a contact editor inside the overlay (KAN-1825)', () => {
 // KAN-1920 — the address editor and the external IDs' add row did not claim Escape either: inside the
 // overlay the key closed the whole contact and the typed address was gone without a question.
 describe('Escape in the address editor and the external IDs inside the overlay (KAN-1920)', () => {
-  async function openOverlay(session?: FakeRoute) {
-    install({ contactType: 'individual' as const, address: null }, undefined, session)
+  async function openOverlay(session?: FakeRoute, extra: FakeRoute[] = []) {
+    install({ contactType: 'individual' as const, address: null }, undefined, session, extra)
     const user = userEvent.setup()
     renderWithProviders(<Host read={false} />)
     await user.click(await screen.findByRole('button', { name: 'open' }))
@@ -121,6 +122,25 @@ describe('Escape in the address editor and the external IDs inside the overlay (
       expect(within(layer).queryByRole('textbox', { name: i18n.t('contactDetail.overview.addressForm.street') })).toBeNull(),
     )
     expect(screen.getByRole('dialog')).toBe(layer)
+  })
+
+  it('keeps the address editor while its save is on its way, so a refusal is seen', async () => {
+    let refuse: (value: unknown) => void = () => {}
+    const pending = new Promise((resolve) => { refuse = resolve })
+    const { user, layer } = await openOverlay(undefined, [
+      { method: 'POST', match: /^\/contacts\/c1\/addresses$/, handler: () => pending },
+    ])
+    await user.click(await within(layer).findByRole('button', { name: field('address') }))
+    const street = await within(layer).findByRole('textbox', { name: i18n.t('contactDetail.overview.addressForm.street') })
+    await user.type(street, 'Bahnhofstrasse')
+    await user.click(within(layer).getByRole('button', { name: i18n.t('contactDetail.overview.addressForm.save') }))
+    await user.click(street)
+    await user.keyboard('{Escape}')
+
+    expect(within(layer).getByRole('textbox', { name: i18n.t('contactDetail.overview.addressForm.street') })).toHaveValue('Bahnhofstrasse')
+    expect(screen.getByRole('dialog')).toBe(layer)
+    refuse(status(422, { error: { code: 'refused', message: 'English for the log.', details: { reason: 'x' } } }))
+    expect(await within(layer).findByRole('alert')).toBeInTheDocument()
   })
 
   it('an open country list closes first and keeps the address editor', async () => {
