@@ -44,6 +44,7 @@ from tests.worktime_support import (
     add_pattern,
     add_person,
     add_template,
+    break_mark,
     category,
     presence,
     presence_correction,
@@ -128,6 +129,8 @@ def test_an_id_naming_nothing_is_reported(db_session, kept):
         ("worktime_person.user_id -> user.id", person_id),
         ("worktime_person.updated_by -> user.id", person_id),
         ("worktime_break.location_id -> location.id", break_id),
+        # Moved past the service, so its last state names the old location (KAN-1878).
+        ("worktime_break its last state does not say", break_id),
     }
 
 
@@ -156,7 +159,7 @@ def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_sessi
     pattern = add_pattern(db_session, person)
     _corrected(db_session, _stamped(db_session, person), by=person.user_id)
     add_template(db_session, nowhere)
-    add_break(db_session, nowhere)
+    db_session.add(break_mark(add_break(db_session, nowhere), person, dt.date(2027, 1, 4)))
     db_session.add(WorktimeStartingSet(tenant_id=nowhere, edition="x"))
     _absent(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id)
     db_session.commit()
@@ -164,7 +167,7 @@ def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_sessi
     assert {label for label, _ in _findings(db_session)} == {
         f"worktime_{table}.tenant_id -> dealership.id"
         for table in (
-            "person", "pattern", "pattern_day", "template", "template_day", "break", "absence_category", "starting_set",
+            "person", "pattern", "pattern_day", "template", "template_day", "break", "break_state", "break_mark", "absence_category", "starting_set",
             "absence", "absence_change", "absence_history", "presence", "presence_correction",
         )
     }

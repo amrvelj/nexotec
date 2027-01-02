@@ -9,6 +9,7 @@
   "worktime_absence_own_decision": "Über den eigenen Antrag entscheidet jemand anderes.",
   "worktime_absence_period_invalid": "Der Zeitraum ist nicht gültig. Prüfen Sie Tage und Zeiten; eine Absenz dauert höchstens zwei Jahre.",
   "worktime_break_invalid": "Die Pause ist nicht gültig: Sie endet nach ihrem Beginn und gilt an mindestens einem Wochentag.",
+  "worktime_break_not_in_day": "Diese Pause gehört nicht zu diesem Tag: Die Person war während der Pause nicht da, oder die Pause kommt erst noch.",
   "worktime_category_in_use": "Diese Absenzart wird bereits verwendet. Deaktivieren Sie sie stattdessen.",
   "worktime_category_inactive": "Diese Absenzart gibt es nicht mehr. Wählen Sie eine andere.",
   "worktime_category_name_taken": "Es gibt bereits eine Absenzart mit diesem Namen.",

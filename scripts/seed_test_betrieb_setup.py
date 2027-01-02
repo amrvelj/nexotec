@@ -721,6 +721,32 @@ def _stamped_week(api: _Api, user: User) -> None:
         print(f"Entered last week's working time of {user.first_name} {user.last_name}.")
 
 
+def _break_not_taken(api: _Api, user: User) -> None:
+    """One break of the sample week «nicht gemacht» (KAN-1878), on its second day, or its only one. Only while nobody
+    said anything about a break in the last two months: a mark that was taken back stands. None where the break is
+    younger than the week: it holds from the day it was entered."""
+    today = today_in_session_zone()[0]
+    path = f"{api.betrieb}/worktime/people/{user.id}/days"
+    days = api.call(
+        f"Reading the breaks of {user.email}", "GET", path,
+        params={"from": (today - dt.timedelta(days=STAMPS_LOOKED_FOR_DAYS)).isoformat(), "to": today.isoformat()},
+    )["items"]
+    if any(rest["mark"] for d in days for rest in d["breaks"]):
+        return
+    sample = [
+        (d["day"], rest)
+        for d in days
+        if any(c["reason"] == STAMPED_REASON for presence in d["presences"] for c in presence["corrections"])
+        for rest in d["breaks"][:1]
+        if rest["may"]["mark"]
+    ]
+    for day, rest in sample[:2][-1:]:
+        api.call(
+            f"Marking a break of {user.email}", "PUT", f"{path}/{day}/breaks/{rest['breakId']}", json={"taken": False}
+        )
+        print(f"Marked «{rest['name']}» of {user.first_name} {user.last_name} as not taken on one day.")
+
+
 def set_up(
     db: Session,
     business: Business,
@@ -732,7 +758,7 @@ def set_up(
     session_factory: sessionmaker[Session],
 ) -> str | None:
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), the activation
-    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4), a week of working time (KAN-1876) and three absences (KAN-1873), one
+    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4), a week of working time (KAN-1876, KAN-1878) and three absences (KAN-1873), one
     of them asked for by the first of `technicians`, who signs in with `technician_password`. None when the setup checklist
     is complete, the Betrieb is trading and the sample records are there; else why not. `db` reads the
     catalogue; the set-up's own requests open their sessions from `session_factory`."""
@@ -787,6 +813,7 @@ def set_up(
             samples.add_sample_records(api, location_id, str(seller.id), catalogue, vat_rate)
             step = "The sample working time"
             _stamped_week(api, technicians[0])
+            _break_not_taken(api, technicians[0])
             step = "The sample absences"
             _absences(
                 api,

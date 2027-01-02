@@ -1,4 +1,5 @@
-"""Who writes a person's presences by hand (FR-Z-06; KAN-1876).
+"""Who writes a person's presences by hand (FR-Z-06; KAN-1876), and who says that a break was not taken
+(FR-Z-10; KAN-1878).
 
 | Who | What | Reason |
 | --- | --- | --- |
@@ -6,15 +7,17 @@
 | The person | A missing «Gehen», of whatever day: only its end, which completes and corrects nothing | Optional |
 | The superior, a manager | Any day of their people: change, add, complete | At least five characters |
 | A manager | Their own earlier days too, under their own name | At least five characters |
+| Who may change the times of the day | «Pause nicht gemacht», and taking it back | None asked |
 | Everybody else | Nothing: they are answered 404 | |
 
-`corrections.py` refuses by these rules and the reads tell the screen beforehand, so no screen repeats them.
+`corrections.py` and `break_marks.py` refuse by these rules and the reads tell the screen beforehand, so no screen repeats them.
 """
 
 import datetime as dt
 import uuid
 from dataclasses import dataclass
 
+from app.core.errors import ForbiddenError
 from app.worktime.services.viewers import Viewer
 
 
@@ -25,7 +28,7 @@ class PresenceRights:
     leads: bool
 
     def may_change(self, day: dt.date, *, today: dt.date) -> bool:
-        """The times of a presence of `day`, or a further presence on it."""
+        """The times of a presence of `day`, a further presence on it, or whether a break of it was taken."""
 
         return day <= today and (self.leads or (self.is_self and day == today))
 
@@ -39,6 +42,13 @@ class PresenceRights:
     @property
     def completion_needs_reason(self) -> bool:
         return not self.is_self
+
+
+def not_yours() -> ForbiddenError:
+    return ForbiddenError(
+        "An earlier day is corrected by the superior or a manager.",
+        details={"reason": "worktime_correction_not_yours"},
+    )
 
 
 def rights_of(viewer: Viewer, user_id: uuid.UUID) -> PresenceRights:

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import type { WorktimeDayRead, WorktimePresenceCorrectionRead, WorktimePresenceRead } from '../../api/types'
+import type { WorktimeDayBreak, WorktimeDayRead, WorktimePresenceCorrectionRead, WorktimePresenceRead } from '../../api/types'
 import { formatDateOnly, formatHoursMinutes, formatMonth, isoWeekday, weekdayName } from '../../shared/format'
 import { shiftDay, wallClock } from '../../shared/zurichTime'
 import { dayText } from './dayText'
@@ -67,6 +67,32 @@ export function correctionText(t: TFunction, correction: WorktimePresenceCorrect
     return t('worktime.days.ended', { ...who, time: wallClock(newEndedAt).time })
   }
   return t('worktime.days.corrected', { ...who, before: timesText(t, oldStartedAt, oldEndedAt, locale), times: now })
+}
+
+/** The breaks there is something to say of: the person was present during one, or somebody said it was not taken. One
+ * that is ahead, or that they stamped out for, is none. */
+export const breaksInDay = (day: WorktimeDayRead) => day.breaks.filter((rest) => rest.minutes > 0 || !rest.taken)
+
+/** Whether «Notiz» has anything to say of the day. */
+export const hasNotes = (day: WorktimeDayRead) =>
+  day.nonWorking.length > 0 ||
+  day.absences.length > 0 ||
+  day.shortBreak !== null ||
+  day.breaks.some((rest) => rest.mark) ||
+  day.presences.some((presence) => presence.corrections.length > 0)
+
+/** «…, bezahlt»: a paid break takes nothing off, as the sentence below the table says of the unpaid ones. */
+export const withPaid = (t: TFunction, rest: WorktimeDayBreak, text: string) =>
+  rest.countsAsWorkingTime ? t('worktime.breaks.paid', { text }) : text
+
+/** Who said the last word on a break, and when. */
+export function breakMarkText(t: TFunction, rest: WorktimeDayBreak, mark: NonNullable<WorktimeDayBreak['mark']>, day: string, locale: string): string {
+  const at = wallClock(mark.at).date
+  return t(rest.taken ? 'worktime.breaks.saidTaken' : 'worktime.breaks.saidNotTaken', {
+    name: rest.name,
+    by: mark.byName,
+    day: dayText(at, locale, at.slice(0, 4) !== day.slice(0, 4)),
+  })
 }
 
 /** «+0:11», «−0:03», «0:00». */

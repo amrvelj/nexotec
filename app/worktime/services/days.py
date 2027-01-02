@@ -1,8 +1,8 @@
 """The days of people, loaded for `day_math.py` (FR-Z-04; KAN-1876): patterns, breaks, holidays, absences,
-presences and their corrections, with the same number of queries for any number of people and days.
+presences, their corrections and the breaks not taken, with the same number of queries for any number of people and days.
 
-The breaks are those of the person's primary location, the holidays those of it or of the Betrieb's only
-one, as `counting.py` has them. An absence counts once it is approved; a series gives way to a single
+The breaks are those that held on each day (`break_calendar.py`) at the person's primary location as it is
+now, the holidays those of it or of the Betrieb's only one, as `counting.py` has them. An absence counts once it is approved; a series gives way to a single
 absence on its day.
 """
 
@@ -17,14 +17,23 @@ from sqlalchemy.orm import Session
 
 from app.platform.public import NonWorkingDay, get_only_active_location_id, location_non_working_days
 from app.worktime.models.absence import AbsenceState, WorktimeAbsence
+from app.worktime.models.break_history import WorktimeBreakMark
 from app.worktime.models.category import WorktimeAbsenceCategory
 from app.worktime.models.person import WorktimePerson
 from app.worktime.models.presence import WorktimePresence, WorktimePresenceCorrection
 from app.worktime.services.absence_periods import period_of
-from app.worktime.services.breaks import list_breaks, unpaid_of
-from app.worktime.services.day_math import DayAbsence, DayFacts, DayResult, work_out
+from app.worktime.services.break_calendar import BreakCalendar, break_calendar
+from app.worktime.services.day_math import (
+    DayAbsence,
+    DayBreak,
+    DayFacts,
+    DayResult,
+    ShortBreak,
+    breaks_of,
+    short_break,
+    work_out,
+)
 from app.worktime.services.person_hours import PersonHours, people_hours
-from app.worktime.services.weeks import UnpaidBreak
 
 
 @dataclass(frozen=True)
@@ -39,7 +48,10 @@ class PersonRecord:
 
     user_id: uuid.UUID
     hours: PersonHours
-    breaks: Sequence[UnpaidBreak]
+    _calendar: BreakCalendar
+    _primary_location_id: uuid.UUID | None
+    # The last word on each break of a day somebody said something about.
+    _marks: Mapping[tuple[dt.date, uuid.UUID], WorktimeBreakMark]
     _non_working: Mapping[dt.date, Sequence[NonWorkingDay]]
     # By the start.
     _presences: Mapping[dt.date, Sequence[WorktimePresence]]
@@ -60,22 +72,32 @@ class PersonRecord:
         found = [entry for entry in self._absences if period_of(entry.row).covers(day)]
         return [entry for entry in found if entry.row.weekdays is None] or found
 
+    def mark_of(self, day: dt.date, break_id: uuid.UUID) -> WorktimeBreakMark | None:
+        return self._marks.get((day, break_id))
+
     def result_on(self, day: dt.date, *, now: dt.datetime) -> DayResult:
-        return work_out(
-            DayFacts(
-                day=day,
-                known=self.hours.known(day),
-                stamps=self.hours.stamps_on(day),
-                hours=self.hours.on(day),
-                breaks=self.breaks,
-                non_working=self.non_working_on(day),
-                presences=[(presence.started_at, presence.ended_at) for presence in self.presences_on(day)],
-                absences=[
-                    DayAbsence(period_of(entry.row), entry.category.counts_as_working_time)
-                    for entry in self.absences_on(day)
-                ],
-            ),
-            now=now,
+        return work_out(self._facts_on(day), now=now)
+
+    def breaks_on(self, day: dt.date, *, now: dt.datetime) -> list[DayBreak]:
+        return breaks_of(self._facts_on(day), now=now)
+
+    def short_break_on(self, day: dt.date, *, now: dt.datetime) -> ShortBreak | None:
+        return short_break(self._facts_on(day), now=now)
+
+    def _facts_on(self, day: dt.date) -> DayFacts:
+        return DayFacts(
+            day=day,
+            known=self.hours.known(day),
+            stamps=self.hours.stamps_on(day),
+            hours=self.hours.on(day),
+            breaks=self._calendar.on(day, self._primary_location_id),
+            not_taken=[break_id for (of, break_id), said in self._marks.items() if of == day and not said.taken],
+            non_working=self.non_working_on(day),
+            presences=[(presence.started_at, presence.ended_at) for presence in self.presences_on(day)],
+            absences=[
+                DayAbsence(period_of(entry.row), entry.category.counts_as_working_time)
+                for entry in self.absences_on(day)
+            ],
         )
 
 
@@ -125,6 +147,19 @@ def person_records(
     ):
         corrections[correction.presence_id].append(correction)
 
+    marks: dict[uuid.UUID, dict[tuple[dt.date, uuid.UUID], WorktimeBreakMark]] = defaultdict(dict)
+    for user_id, said in db.execute(
+        select(WorktimePerson.user_id, WorktimeBreakMark)
+        .join(WorktimeBreakMark, WorktimeBreakMark.person_id == WorktimePerson.id)
+        .where(
+            WorktimePerson.tenant_id == dealership_id,
+            WorktimePerson.user_id.in_(user_ids),
+            WorktimeBreakMark.day.between(first_day, last_day),
+        )
+        .order_by(WorktimeBreakMark.marked_at, WorktimeBreakMark.id)
+    ):
+        marks[user_id][said.day, said.break_id] = said
+
     absences: dict[uuid.UUID, list[AbsenceEntry]] = defaultdict(list)
     for row, category in db.execute(
         select(WorktimeAbsence, WorktimeAbsenceCategory)
@@ -152,15 +187,16 @@ def person_records(
             for entry in entries:
                 free[place][entry.day].append(entry)
 
-    breaks = list_breaks(db, dealership_id=dealership_id)
-    breaks_at = {primary: unpaid_of(breaks, location_id=primary) for primary in set(primary_location_of.values())}
+    calendar = break_calendar(db, dealership_id=dealership_id)
 
     def record(user_id: uuid.UUID, primary: uuid.UUID | None) -> PersonRecord:
         place = place_of[user_id]
         return PersonRecord(
             user_id=user_id,
             hours=hours[user_id],
-            breaks=breaks_at[primary],
+            _calendar=calendar,
+            _primary_location_id=primary,
+            _marks=marks[user_id],
             _non_working=free[place] if place is not None else {},
             _presences=presences[user_id],
             _corrections=corrections,

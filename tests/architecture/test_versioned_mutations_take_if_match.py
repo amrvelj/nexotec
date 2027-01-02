@@ -40,6 +40,7 @@ from app.platform.identity.models.user_preference import UserPreference
 from app.platform.organisation.models.contact_group import DealershipContactGroup
 from app.platform.organisation.models.role_read_access import RoleReadAccess
 from app.vehicle.models.vehicle_history import VehicleAccessory
+from app.worktime.models.break_history import WorktimeBreakMark
 from tests.route_walk import api_routes
 
 MUTATING = {"PATCH", "PUT", "DELETE"}
@@ -273,6 +274,13 @@ UNVERSIONED = {
     # KAN-216: the reader's own read/unread stamp on an inbox entry, idempotent.
     ("PATCH", "/v1/me/notifications/{notification_id}"): (Notification, "one's own read/unread stamp"),
     ("DELETE", "/v1/me/push-subscriptions/{subscription_id}"): (PushSubscription, "switching push off on one's device"),
+    ("PUT", "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/days/{day}/breaks/{break_id}"): (
+        WorktimeBreakMark,
+        (
+            "«Pause nicht gemacht» or that taken back (KAN-1878): every word is a row that stays, the last one "
+            "holds, and the same word again writes nothing"
+        ),
+    ),
     # KAN-806: a user's allocation to a labour category exists or it does not.
     ("DELETE", "/v1/dealerships/{dealership_id}/labour-rate-categories/{category_id}/members/{user_id}"): (
         UserLabourCategory,

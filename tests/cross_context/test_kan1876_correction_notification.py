@@ -13,6 +13,7 @@ from app.platform.identity.models.notification import Notification
 from app.platform.identity.models.user import User, UserStatus
 from app.worker import register_handlers
 from tests.worktime_presence_support import MONDAY, TUESDAY, Workshop
+from tests.worktime_support import add_break
 
 WHY = "Stau auf der A1"
 
@@ -43,7 +44,7 @@ class Told(Workshop):
             self.transport.deliver(fact)
         self.db.expire_all()
         rows = self.db.scalars(
-            select(Notification).where(Notification.subject_type == "presence").order_by(Notification.id)
+            select(Notification).where(Notification.subject_type.in_(("presence", "break_mark"))).order_by(Notification.id)
         ).all()
         new = [row for row in rows if row.id not in self.seen]
         self.seen.update(row.id for row in new)
@@ -67,7 +68,7 @@ def test_the_person_is_told_who_corrected_which_day(told):
     [fact] = told.facts()
     assert (fact.aggregate_type, str(fact.aggregate_id), fact.producer) == ("presence", told.monday, "worktime")
     assert fact.payload == {
-        "presenceId": told.monday, "userId": str(told.marco.user_id), "day": "2027-01-04", "kind": "times",
+        "presenceId": told.monday, "breakMarkId": None, "userId": str(told.marco.user_id), "day": "2027-01-04", "kind": "times",
         "correctedBy": str(told.sandra.user_id), "correctedByName": "Sandra Meier",
     }
     [notice] = told.news()
@@ -98,6 +99,32 @@ def test_a_presence_added_for_the_person_and_a_missing_end_given_are_told(told):
     told.correct(told.sandra, open_one, "08:00", "17:00", day=TUESDAY, version=1, reason=WHY)
     [notice] = told.news()
     assert (notice.params["kind"], notice.params["day"]) == ("times", "05.01.2027")
+
+
+def test_a_break_marked_by_the_superior_is_told_and_by_the_person_is_not(told):
+    """KAN-1878: neither the fact nor the notification names the break, and a word said again tells nobody."""
+
+    rest = add_break(told.db, told.id)
+    told.db.commit()
+    path = f"people/{told.marco.user_id}/days/2027-01-04/breaks/{rest.id}"
+    for _ in range(2):
+        told.ask(told.sandra, "PUT", path, {"taken": False})
+    [fact] = told.facts()
+    mark_id = str(fact.aggregate_id)
+    assert (fact.aggregate_type, fact.payload) == ("break_mark", {
+        "presenceId": None, "breakMarkId": mark_id, "userId": str(told.marco.user_id), "day": "2027-01-04",
+        "kind": "break", "correctedBy": str(told.sandra.user_id), "correctedByName": "Sandra Meier",
+    })
+    [notice] = told.news()
+    assert (notice.user_id, notice.subject_type, str(notice.subject_id)) == (told.marco.user_id, "break_mark", mark_id)
+    assert notice.params == {"kind": "break", "day": "04.01.2027", "actorName": "Sandra Meier"}
+    told.ask(told.sandra, "PUT", path, {"taken": True})
+    assert len(told.news()) == 1
+
+    told.stamp(told.marco, "come")
+    told.it_is("10:00", TUESDAY)
+    told.ask(told.marco, "PUT", path.replace("01-04", "01-05"), {"taken": False})
+    assert len(told.facts()) == 2
 
 
 def test_nobody_is_told_of_their_own_times(told):

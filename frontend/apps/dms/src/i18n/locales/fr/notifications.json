@@ -196,7 +196,8 @@
     "worktimeCorrected": {
       "title": "Votre temps de travail a été corrigé",
       "body": "{{actorName}} a corrigé votre temps de travail du {{day}}. Le motif figure à cette journée.",
-      "body_added": "{{actorName}} a ajouté pour vous du temps de travail pour le {{day}}. Le motif figure à cette journée."
+      "body_added": "{{actorName}} a ajouté pour vous du temps de travail pour le {{day}}. Le motif figure à cette journée.",
+      "body_break": "{{actorName}} a modifié une pause dans votre temps de travail du {{day}}. Cette journée montre ce qui est retenu."
     }
   },
   "recoveryActions": {

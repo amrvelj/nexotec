@@ -703,6 +703,8 @@ export type WorktimeClosurePerson = Schemas['WorktimeClosurePerson']
 export type WorktimeLedPeople = Schemas['WorktimeLedPeople']
 export type WorktimeLedPerson = Schemas['WorktimeLedPerson']
 // KAN-1876 — «Kommen» and «Gehen»
+export type WorktimeBreakMarkWrite = Schemas['WorktimeBreakMarkWrite']
+export type WorktimeDayBreak = Schemas['WorktimeDayBreak']
 export type WorktimeDayRead = Schemas['WorktimeDayRead']
 export type WorktimePersonDays = Schemas['WorktimePersonDays']
 export type WorktimePresenceCorrectionRead = Schemas['WorktimePresenceCorrectionRead']

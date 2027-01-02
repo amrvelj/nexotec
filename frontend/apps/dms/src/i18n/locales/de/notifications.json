@@ -196,7 +196,8 @@
     "worktimeCorrected": {
       "title": "Ihre Arbeitszeit wurde korrigiert",
       "body": "{{actorName}} hat Ihre Arbeitszeit vom {{day}} korrigiert. Den Grund sehen Sie bei diesem Tag.",
-      "body_added": "{{actorName}} hat für den {{day}} Arbeitszeit für Sie nachgetragen. Den Grund sehen Sie bei diesem Tag."
+      "body_added": "{{actorName}} hat für den {{day}} Arbeitszeit für Sie nachgetragen. Den Grund sehen Sie bei diesem Tag.",
+      "body_break": "{{actorName}} hat bei Ihrer Arbeitszeit vom {{day}} eine Pause geändert. Was jetzt gilt, sehen Sie bei diesem Tag."
     }
   },
   "recoveryActions": {

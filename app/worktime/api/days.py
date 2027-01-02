@@ -1,4 +1,5 @@
-"""A person's days and the times written by hand (FR-Z-04 to FR-Z-06; KAN-1876).
+"""A person's days and the times written by hand (FR-Z-04 to FR-Z-06; KAN-1876), and its breaks
+(FR-Z-09 to FR-Z-11; KAN-1878).
 
 The person, their superior and a manager open them (`absence_views.may_open`); everybody else, a Nexotec
 account and a support session among them, gets 404. The matrix rows `own_time` and `team_time` say whose role
@@ -16,13 +17,18 @@ from app.core.concurrency import require_if_match
 from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import may_write, read_settings_of, refuse_unless_may_write, require_read
+from app.core.relative_dates import day_in_session_zone
 from app.db import get_db
 from app.platform.public import get_primary_location_id, list_people
 from app.worktime.api.guard import BASE, refuse_staff_at_work
 from app.worktime.models.presence import WorktimePresence, WorktimePresenceCorrection
 from app.worktime.schemas.absences import WorktimeAbsenceLabelRead
 from app.worktime.schemas.presences import (
+    WorktimeBreakMarkRead,
+    WorktimeBreakMarkWrite,
     WorktimeDayAbsence,
+    WorktimeDayBreak,
+    WorktimeDayBreakMay,
     WorktimeDayMay,
     WorktimeDayRead,
     WorktimeDaysTotal,
@@ -33,11 +39,12 @@ from app.worktime.schemas.presences import (
     WorktimePresenceMay,
     WorktimePresenceRead,
     WorktimePresenceWrite,
+    WorktimeShortBreak,
 )
-from app.worktime.services import clock
+from app.worktime.services import break_marks, clock
 from app.worktime.services import corrections as service
 from app.worktime.services.absence_views import label_for, may_open
-from app.worktime.services.day_math import DayResult, is_end_missing, total_of
+from app.worktime.services.day_math import DayBreak, DayResult, is_end_missing, total_of
 from app.worktime.services.days import PersonRecord, days_between, person_records
 from app.worktime.services.platform_refs import name_of_member
 from app.worktime.services.presence_rights import PresenceRights, rights_of
@@ -69,6 +76,13 @@ def _open_person(
     if name is None:
         raise NotFoundError("The person was not found.")
     return viewer, name
+
+
+def _refuse_far_day(day: dt.date, field: str) -> None:
+    if not _EARLIEST <= day <= _LATEST:
+        raise UnprocessableEntityError(
+            "The day lies too far away.", details={"reason": "worktime_days_range_invalid", "field": field}
+        )
 
 
 def _refuse_unless_writes_for(db: Session, principal: Principal, user_id: uuid.UUID) -> None:
@@ -117,12 +131,30 @@ def _presence(
     )
 
 
+def _break(
+    rest: DayBreak, record: PersonRecord, rights: PresenceRights | None, *, day: dt.date, today: dt.date
+) -> WorktimeDayBreak:
+    said = record.mark_of(day, rest.id)
+    return WorktimeDayBreak(
+        break_id=rest.id,
+        name=rest.name,
+        starts_at=rest.starts_at,
+        ends_at=rest.ends_at,
+        counts_as_working_time=rest.counts_as_working_time,
+        minutes=rest.minutes,
+        taken=rest.taken,
+        mark=WorktimeBreakMarkRead(by_name=said.marked_by_name, at=said.marked_at) if said is not None else None,
+        may=WorktimeDayBreakMay(mark=break_marks.may_mark(rest, rights, day=day, today=today)),
+    )
+
+
 def _day(
-    record: PersonRecord, result: DayResult, *, viewer: Viewer, rights: PresenceRights | None, today: dt.date
+    record: PersonRecord, result: DayResult, *, viewer: Viewer, rights: PresenceRights | None, now: dt.datetime
 ) -> WorktimeDayRead:
     """`rights` None: a reader whose role writes nothing."""
 
-    day = result.day
+    day, today = result.day, day_in_session_zone(now)
+    short = record.short_break_on(day, now=now)
     stamps = record.hours.stamps_on(day)
     add = rights is not None and stamps and rights.may_change(day, today=today)
     return WorktimeDayRead(
@@ -148,6 +180,12 @@ def _day(
             for entry in record.absences_on(day)
         ],
         presences=[_presence(row, record, rights, today=today) for row in record.presences_on(day)],
+        breaks=[_break(rest, record, rights, day=day, today=today) for rest in record.breaks_on(day, now=now)],
+        short_break=(
+            WorktimeShortBreak(required_minutes=short.required_minutes, rest_minutes=short.rest_minutes)
+            if short is not None
+            else None
+        ),
         may=WorktimeDayMay(
             add=add,
             add_needs_reason=add and rights is not None and rights.change_needs_reason(day, today=today),
@@ -165,7 +203,7 @@ def _days(
     first_day: dt.date,
     last_day: dt.date,
 ) -> tuple[list[WorktimeDayRead], WorktimeDaysTotal]:
-    now, today = clock.now(), clock.today()
+    now = clock.now()
     record = person_records(
         db,
         dealership_id=dealership_id,
@@ -178,9 +216,9 @@ def _days(
     )
     rights = rights_of(viewer, user_id) if writes else None
     results = [record.result_on(day, now=now) for day in days_between(first_day, last_day)]
-    total = total_of(results, today=today)
+    total = total_of(results, today=day_in_session_zone(now))
     return (
-        [_day(record, result, viewer=viewer, rights=rights, today=today) for result in results],
+        [_day(record, result, viewer=viewer, rights=rights, now=now) for result in results],
         WorktimeDaysTotal(
             target_minutes=total.target_minutes,
             actual_minutes=total.actual_minutes,
@@ -191,11 +229,10 @@ def _days(
 
 
 def _written(
-    db: Session, principal: Principal, viewer: Viewer, *, user_id: uuid.UUID, presence: WorktimePresence
+    db: Session, principal: Principal, viewer: Viewer, *, dealership_id: uuid.UUID, user_id: uuid.UUID, day: dt.date
 ) -> WorktimeDayRead:
-    """What every write answers: the presence's whole day as it stands now. Commits."""
+    """What every write answers: the whole day as it stands now. Commits."""
 
-    dealership_id, day = presence.tenant_id, presence.day
     db.commit()
     [read], _ = _days(
         db, principal, viewer, dealership_id=dealership_id, user_id=user_id, first_day=day, last_day=day
@@ -218,11 +255,8 @@ def list_person_days(
     """Every day from `from` to `to`, with what was owed and worked; the total ends with yesterday."""
 
     viewer, name = _open_person(db, principal, dealership_id=dealership_id, user_id=user_id)
-    for field, day in (("from", first_day), ("to", last_day)):
-        if not _EARLIEST <= day <= _LATEST:
-            raise UnprocessableEntityError(
-                "The day lies too far away.", details={"reason": "worktime_days_range_invalid", "field": field}
-            )
+    _refuse_far_day(first_day, "from")
+    _refuse_far_day(last_day, "to")
     if not 0 <= (last_day - first_day).days < MAX_DAYS:
         raise UnprocessableEntityError(
             f"The days run from one to another at most {MAX_DAYS} days on, both counted.",
@@ -255,7 +289,7 @@ def add_presence(
         ended_at=body.ended_at,
         reason=body.reason,
     )
-    return _written(db, principal, viewer, user_id=user_id, presence=presence)
+    return _written(db, principal, viewer, dealership_id=dealership_id, user_id=user_id, day=presence.day)
 
 
 @router.post(f"{BASE}/presences/{{presence_id}}/corrections", response_model=WorktimeDayRead)
@@ -285,4 +319,32 @@ def correct_presence(
         ended_at=body.ended_at,
         reason=body.reason,
     )
-    return _written(db, principal, viewer, user_id=user_id, presence=presence)
+    return _written(db, principal, viewer, dealership_id=dealership_id, user_id=user_id, day=presence.day)
+
+
+@router.put(f"{_PERSON}/days/{{day}}/breaks/{{break_id}}", response_model=WorktimeDayRead)
+def mark_break(
+    dealership_id: uuid.UUID,
+    user_id: uuid.UUID,
+    day: dt.date,
+    break_id: uuid.UUID,
+    body: WorktimeBreakMarkWrite,
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
+    """«Pause nicht gemacht», or that taken back. The last word holds and every one is kept, so there is no
+    version to match. Answers the day."""
+
+    viewer, _ = _open_person(db, principal, dealership_id=dealership_id, user_id=user_id)
+    _refuse_unless_writes_for(db, principal, user_id)
+    _refuse_far_day(day, "day")
+    break_marks.mark(
+        db,
+        dealership_id=dealership_id,
+        user_id=user_id,
+        day=day,
+        break_id=break_id,
+        taken=body.taken,
+        actor=viewer,
+    )
+    return _written(db, principal, viewer, dealership_id=dealership_id, user_id=user_id, day=day)

@@ -15,6 +15,7 @@
     "add": "Add break",
     "editTitle": "Edit break",
     "intro": "Fixed breaks are taken off the working time, unless they count as working time.",
+    "fromToday": "A change applies from today, past days keep their breaks.",
     "empty": "No fixed breaks yet, for example a morning break from 09:00 to 09:20.",
     "columns": {
       "name": "Break",
@@ -32,7 +33,7 @@
     "notTakenOff": "is not taken off",
     "law": "The Swiss Labour Act provides for a 15 minute break beyond 5.5 hours, 30 minutes beyond 7 hours and 1 hour beyond 9 hours. Nexotec adds no breaks by itself.",
     "deleteTitle": "Delete break",
-    "deleteBody": "Delete “{{name}}”? The break is then no longer taken off for anyone."
+    "deleteBody": "Delete “{{name}}”? From today the break is no longer taken off for anyone. Past days stay as they are."
   },
   "templates": {
     "title": "Working patterns",

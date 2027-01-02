@@ -233,6 +233,7 @@
       "day": "Jour",
       "morning": "Matin",
       "afternoon": "Après-midi",
+      "breaks": "Pauses",
       "notes": "Note",
       "target": "Prévu",
       "actual": "Effectif",
@@ -263,5 +264,18 @@
     "stillHere": "Si vous êtes encore là, laissez «Départ» vide.",
     "giveEnd": "Ajouter le départ",
     "reasonOptional": "Motif, facultatif"
+  },
+  "breaks": {
+    "paid": "{{text}}, payée",
+    "span": "{{name}} de {{from}} à {{to}}",
+    "part": "dont {{minutes}}",
+    "notTaken": "{{name}} : non prise",
+    "markNotTaken": "Non prise",
+    "markTaken": "Pause prise",
+    "todayNotTaken": "Pause non prise",
+    "saidNotTaken": "{{name}} : non prise, saisie par {{by}}, {{day}}",
+    "saidTaken": "{{name}} : prise, saisie par {{by}}, {{day}}",
+    "short": "Pause plus courte que ne le prévoit la loi : {{rest}} au lieu de {{required}}",
+    "notTakenCounts": "Une pause non prise compte comme temps de travail dans le temps effectif."
   }
 }
