@@ -163,11 +163,11 @@ describe('the week', () => {
     open('?from=2027-01-04')
     const week = await table('Woche 1 · 04.01. bis 08.01.2027')
     const shown = rows(week)
-    expect(shown[0]).toEqual(['Mo 04.01.', '07:26 – 12:01', '12:58 – 17:04', '', '8:10', '8:21', '+0:11', ''])
+    expect(shown[0]).toEqual(['Mo 04.01.', '07:26 – 12:01', '12:58 – 17:04', '', '', '8:10', '8:21', '+0:11', ''])
     // By the hour it began, however often somebody stamped out in the morning.
     expect(shown[1].slice(1, 3)).toEqual(['07:28 – 09:0009:20 – 12:00', '13:00 – 17:00'])
-    expect(shown[2][3]).toBe('Dreikönigstag, NachmittagFerienVormittag')
-    expect(shown[3][6]).toBe('−0:03')
+    expect(shown[2][4]).toBe('Dreikönigstag, NachmittagFerienVormittag')
+    expect(shown[3][7]).toBe('−0:03')
     expect(shown[4][2]).toBe('ab 12:59Gehen fehlt')
     expect(shown[5]).toEqual(['40:50', '42:12', '+1:22', ''])
     expect(within(week).getAllByRole('row')).toHaveLength(7)
@@ -178,7 +178,7 @@ describe('the week', () => {
     install()
     open('?from=2027-01-04')
     const week = await table(/^Woche 1/)
-    expect(rows(week)[3][3]).toBe('07:31 – 12:00 korrigiert auf 07:10 – 12:00 von Urs Brunner am Fr 08.01.Begründung: Panne auf der A1')
+    expect(rows(week)[3][4]).toBe('07:31 – 12:00 korrigiert auf 07:10 – 12:00 von Urs Brunner am Fr 08.01.Begründung: Panne auf der A1')
   })
 
   it('gives the buttons the day allows, and says who corrects the others', async () => {
@@ -193,8 +193,8 @@ describe('the week', () => {
     install()
     open()
     const week = await table('Woche 2 · 11.01. bis 15.01.2027')
-    await waitFor(() => expect(rows(week)[0].slice(4, 7)).toEqual(['8:10', '3:26', '']))
-    expect(rows(week)[1].slice(4, 7)).toEqual(['8:10', '–', ''])
+    await waitFor(() => expect(rows(week)[0].slice(5, 8)).toEqual(['8:10', '3:26', '']))
+    expect(rows(week)[1].slice(5, 8)).toEqual(['8:10', '–', ''])
     expect(screen.queryByText(/Vergangene Tage korrigiert/)).not.toBeInTheDocument()
   })
 
@@ -239,7 +239,7 @@ describe('the week', () => {
     open('?from=2027-01-04')
     const week = await table(heading)
     expect(within(week).getByText(missing)).toBeInTheDocument()
-    expect(rows(week)[3][3]).toBe(corrected)
+    expect(rows(week)[3][4]).toBe(corrected)
   })
 })
 

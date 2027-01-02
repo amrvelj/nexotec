@@ -15,6 +15,7 @@
     "add": "Ajouter une pause",
     "editTitle": "Modifier la pause",
     "intro": "Les pauses fixes sont déduites du temps de travail, sauf si elles comptent comme temps de travail.",
+    "fromToday": "Une modification s'applique dès aujourd'hui, les jours passés gardent leurs pauses.",
     "empty": "Aucune pause fixe saisie pour l'instant, par exemple la pause du matin de 09:00 à 09:20.",
     "columns": {
       "name": "Pause",
@@ -32,7 +33,7 @@
     "notTakenOff": "n'est pas déduite",
     "law": "La loi sur le travail prévoit 15 minutes de pause au-delà de 5.5 heures, 30 minutes au-delà de 7 heures et 1 heure au-delà de 9 heures. Nexotec n'ajoute aucune pause de lui-même.",
     "deleteTitle": "Supprimer la pause",
-    "deleteBody": "Supprimer « {{name}} » ? La pause ne sera alors plus déduite pour personne."
+    "deleteBody": "Supprimer « {{name}} » ? La pause ne sera alors plus déduite pour personne dès aujourd'hui. Les jours passés restent tels quels."
   },
   "templates": {
     "title": "Modèles d'horaire",

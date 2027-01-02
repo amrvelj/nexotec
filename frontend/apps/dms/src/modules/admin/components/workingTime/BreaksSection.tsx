@@ -106,7 +106,7 @@ export function BreaksSection({ dealershipId, canWrite, switcher }: { dealership
     <Stack gap="md" component="section" aria-label={title}>
       <SectionHead
         switcher={switcher}
-        text={t('workingTime.breaks.intro')}
+        text={`${t('workingTime.breaks.intro')} ${t('workingTime.breaks.fromToday')}`}
         action={
           canWrite && <PrimaryActionButton onClick={() => setDialog({ entry: null })}>{t('workingTime.breaks.add')}</PrimaryActionButton>
         }

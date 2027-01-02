@@ -17,12 +17,14 @@ from app.core.person_day import DayPart
 from app.core.relative_dates import day_in_session_zone
 from app.platform.organisation.models.dealership import Location
 from app.worktime.models.absence import AbsenceState, WorktimeAbsence
+from app.worktime.models.break_history import WorktimeBreakMark, WorktimeBreakState
 from app.worktime.models.category import AbsenceColour, WorktimeAbsenceCategory
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
 from app.worktime.models.presence import PresenceSource, WorktimePresence, WorktimePresenceCorrection
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
+from app.worktime.services.break_calendar import DatedBreak
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.token_support import dealer_group_of
@@ -82,24 +84,60 @@ def add_template(
     return template
 
 
+LONG_AGO = dt.date(1900, 1, 1)
+
+
+def break_state(row: WorktimeBreak, *, valid_from: dt.date = LONG_AGO, **fields) -> WorktimeBreakState:
+    """Not added yet: how the break stands, as the migration wrote it."""
+
+    content = ("name", "starts_at", "ends_at", "weekdays", "location_id", "counts_as_working_time", "version")
+    return WorktimeBreakState(
+        **{
+            "tenant_id": row.tenant_id, "break_id": row.id, "valid_from": valid_from, "removed": False,
+            **{name: getattr(row, name) for name in content}, **fields,
+        }
+    )
+
+
 def add_break(
-    db: Session, tenant_id: uuid.UUID, *, location_id: uuid.UUID | None = None, label: str | None = None
+    db: Session, tenant_id: uuid.UUID, *, location_id: uuid.UUID | None = None, label: str | None = None, **fields
 ) -> WorktimeBreak:
-    """Znüni, 09:00-09:20, Monday to Friday."""
+    """Znüni, 09:00-09:20, Monday to Friday, on every day there is."""
 
     row = WorktimeBreak(
         tenant_id=tenant_id,
-        name="Znüni",
-        starts_at=dt.time(9, 0),
-        ends_at=dt.time(9, 20),
-        weekdays=0b0011111,
         location_id=location_id,
         location_label=label,
         location_label_refreshed_at=utcnow() if location_id is not None else None,
+        **{
+            "name": "Znüni", "starts_at": dt.time(9, 0), "ends_at": dt.time(9, 20), "weekdays": 0b0011111,
+            "counts_as_working_time": False, **fields,
+        },
     )
     db.add(row)
     db.flush()
+    db.add(break_state(row))
+    db.flush()
     return row
+
+
+def break_mark(row: WorktimeBreak, person: WorktimePerson, day: dt.date, **fields) -> WorktimeBreakMark:
+    """Not added yet: the person said themselves that they did not take the break."""
+
+    return WorktimeBreakMark(
+        **{
+            "tenant_id": row.tenant_id, "person_id": person.id, "break_id": row.id, "day": day,
+            "break_name": row.name, "taken": False, "marked_by": person.user_id, "marked_by_name": "Sandra Meier",
+            "marked_at": utcnow(), **fields,
+        },
+    )
+
+
+def fixed_break(name: str, starts: str, ends: str, *, weekdays=range(1, 8), paid: bool = False) -> DatedBreak:
+    """A break as it stood on some day, for the pure arithmetic."""
+
+    at = dt.time.fromisoformat
+    return DatedBreak(uuid.uuid4(), name, frozenset(weekdays), at(starts), at(ends), paid)
 
 
 def category(tenant_id: uuid.UUID, name: str = "Pikett", **fields) -> WorktimeAbsenceCategory:

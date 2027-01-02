@@ -339,11 +339,11 @@ describe('the inbox (KAN-216)', () => {
   })
 
   it.each([
-    ['de', 'Sandra Meier hat Ihre Arbeitszeit vom 04.01.2027 korrigiert.', 'Sandra Meier hat für den 04.01.2027 Arbeitszeit für Sie nachgetragen.'],
-    ['fr', 'Sandra Meier a corrigé votre temps de travail du 04.01.2027.', 'Sandra Meier a ajouté pour vous du temps de travail pour le 04.01.2027.'],
-    ['it', 'Sandra Meier ha corretto il suo tempo di lavoro del 04.01.2027.', 'Sandra Meier ha aggiunto per lei tempo di lavoro per il 04.01.2027.'],
-    ['en', 'Sandra Meier corrected your working time of 04.01.2027.', 'Sandra Meier added working time for you for 04.01.2027.'],
-  ])('KAN-1876: a corrected and an added working time are worded apart in %s', async (language, corrected, added) => {
+    ['de', 'Sandra Meier hat Ihre Arbeitszeit vom 04.01.2027 korrigiert.', 'Sandra Meier hat für den 04.01.2027 Arbeitszeit für Sie nachgetragen.', 'Sandra Meier hat bei Ihrer Arbeitszeit vom 04.01.2027 eine Pause geändert.'],
+    ['fr', 'Sandra Meier a corrigé votre temps de travail du 04.01.2027.', 'Sandra Meier a ajouté pour vous du temps de travail pour le 04.01.2027.', 'Sandra Meier a modifié une pause dans votre temps de travail du 04.01.2027.'],
+    ['it', 'Sandra Meier ha corretto il suo tempo di lavoro del 04.01.2027.', 'Sandra Meier ha aggiunto per lei tempo di lavoro per il 04.01.2027.', 'Sandra Meier ha modificato una pausa nel suo tempo di lavoro del 04.01.2027.'],
+    ['en', 'Sandra Meier corrected your working time of 04.01.2027.', 'Sandra Meier added working time for you for 04.01.2027.', 'Sandra Meier changed a break in your working time of 04.01.2027.'],
+  ])('KAN-1876, KAN-1878: a corrected, an added working time and a marked break are worded apart in %s', async (language, corrected, added, marked) => {
     await i18n.changeLanguage(language)
     const said = (kind: string) =>
       notificationBody(
@@ -354,11 +354,12 @@ describe('the inbox (KAN-216)', () => {
           params: { kind, day: '04.01.2027', actorName: 'Sandra Meier' },
         }),
       )
-    const texts = [said('times'), said('added'), said('a_kind_from_a_newer_server')]
+    const texts = [said('times'), said('added'), said('a_kind_from_a_newer_server'), said('break')]
     await i18n.changeLanguage('de')
     expect(texts[0].startsWith(corrected)).toBe(true)
     expect(texts[1].startsWith(added)).toBe(true)
     expect(texts[2]).toBe(texts[0])
+    expect(texts[3].startsWith(marked)).toBe(true)
   })
 
   it('KAN-1121: a technician told about an addition job reads «Ergänzung n: <name>», the accepted job its name', async () => {

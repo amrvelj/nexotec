@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { aDay, NO_MAY, personDays, presence } from '../src/modules/worktime/test/dayFixtures'
+import { aBreak, aDay, NO_MAY, personDays, presence } from '../src/modules/worktime/test/dayFixtures'
 import { serveStaffSession, test } from './fixtures'
 
 // KAN-1876 (Z.12, Z.13): on the phone «Kommen» and «Gehen» are in sight without scrolling, a thumb's size, and nothing
@@ -7,6 +7,12 @@ import { serveStaffSession, test } from './fixtures'
 
 const DAY = '2027-01-11'
 const CAME = presence(DAY, '07:28', null, { may: { ...NO_MAY, correct: true } })
+
+// KAN-1878: one the person was partly present for, and one with a long name that was not taken.
+const BREAKS = [
+  aBreak({ may: { mark: true }, minutes: 10 }),
+  aBreak({ breakId: 'b-2', name: 'Kaffeepause Werkstatt', taken: false, countsAsWorkingTime: true, may: { mark: true }, mark: { byName: 'Urs Brunner', at: '2027-01-11T09:00:00Z' } }),
+]
 
 for (const language of ['de', 'fr', 'it', 'en'] as const) {
   for (const [path, state] of [['/workshop', 'come'], ['/my-time', 'go']] as const) {
@@ -17,7 +23,7 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
       await serveStaffSession(page, { writableCapabilities: ['own_time', 'workshop_clock'], stamp: { stamps: true, open } })
       await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
       await page.route('**/worktime/people/*/days?*', (route) =>
-        route.fulfill({ json: personDays([aDay(DAY, open ? { actualMinutes: 206, presences: [CAME], may: { add: true, addNeedsReason: false } } : {})]) }),
+        route.fulfill({ json: personDays([aDay(DAY, open ? { actualMinutes: 206, presences: [CAME], may: { add: true, addNeedsReason: false }, breaks: BREAKS, shortBreak: { requiredMinutes: 60, restMinutes: 20 } } : {})]) }),
       )
       await page.goto(path)
       await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))

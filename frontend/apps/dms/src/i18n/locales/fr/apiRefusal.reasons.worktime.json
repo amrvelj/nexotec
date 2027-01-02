@@ -9,6 +9,7 @@
   "worktime_absence_own_decision": "Quelqu'un d'autre décide de votre propre demande.",
   "worktime_absence_period_invalid": "La période n'est pas valable. Vérifiez les jours et les heures ; une absence dure au plus deux ans.",
   "worktime_break_invalid": "La pause n'est pas valable : elle se termine après son début et vaut pour au moins un jour de la semaine.",
+  "worktime_break_not_in_day": "Cette pause ne fait pas partie de cette journée : la personne n’était pas présente pendant la pause, ou la pause est encore à venir.",
   "worktime_category_in_use": "Ce type d'absence est déjà utilisé. Désactivez-le plutôt.",
   "worktime_category_inactive": "Ce type d'absence n'est plus disponible. Choisissez-en un autre.",
   "worktime_category_name_taken": "Il existe déjà un type d'absence de ce nom.",

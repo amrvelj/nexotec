@@ -14,6 +14,7 @@ export const WORKTIME_REFUSAL_REASONS: readonly string[] = [
   'worktime_absence_own_decision',
   'worktime_absence_period_invalid',
   'worktime_break_invalid',
+  'worktime_break_not_in_day',
   'worktime_category_in_use',
   'worktime_category_inactive',
   'worktime_category_name_taken',

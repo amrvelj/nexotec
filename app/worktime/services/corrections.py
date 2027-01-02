@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError
+from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.relative_dates import day_in_session_zone
 from app.worktime.models.person import WorktimePerson
 from app.worktime.models.presence import PresenceSource, WorktimePresence, WorktimePresenceCorrection
@@ -33,7 +33,7 @@ from app.worktime.services.day_math import is_end_missing
 from app.worktime.services.intervals import Span, intersect
 from app.worktime.services.locks import lock_person
 from app.worktime.services.person_hours import person_hours
-from app.worktime.services.presence_rights import rights_of
+from app.worktime.services.presence_rights import not_yours, rights_of
 from app.worktime.services.viewers import Viewer
 
 ENTITY_TYPE = "worktime_presence"
@@ -50,13 +50,6 @@ def person_of_presence(db: Session, *, dealership_id: uuid.UUID, presence_id: uu
         select(WorktimePerson.user_id)
         .join(WorktimePresence, WorktimePresence.person_id == WorktimePerson.id)
         .where(WorktimePresence.id == presence_id, WorktimePresence.tenant_id == dealership_id)
-    )
-
-
-def _not_yours() -> ForbiddenError:
-    return ForbiddenError(
-        "An earlier day is corrected by the superior or a manager.",
-        details={"reason": "worktime_correction_not_yours"},
     )
 
 
@@ -228,7 +221,7 @@ def correct(
         allowed = rights.may_change(presence.day, today=today)
         needs_reason = rights.change_needs_reason(presence.day, today=today)
     if not allowed:
-        raise _not_yours()
+        raise not_yours()
     check_version(presence.version, expected_version, entity_name="Presence")
 
     start, end = _checked_times(started_at, ended_at, now=now)
@@ -271,7 +264,7 @@ def add(
     day = day_in_session_zone(start)
     rights = rights_of(actor, user_id)
     if not rights.may_change(day, today=today):
-        raise _not_yours()
+        raise not_yours()
     if person is None or not person_hours(db, dealership_id=dealership_id, user_id=user_id).stamps_on(day):
         raise ConflictError(
             "This person does not stamp on this day.", details={"reason": "worktime_person_does_not_stamp"}

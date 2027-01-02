@@ -71,7 +71,7 @@ function Time({ dealershipId, userId }: { dealershipId: string; userId: string }
         </Group>
       </Group>
       <DetailTabs tabs={[{ id: 'mine', label: t('worktime.tabs.mine') }]} activeTab="mine" onTabChange={() => patchUrl({ tab: null })} />
-      {todayRead && (todayRead.stamps || todayRead.presences.length > 0) && <TodayBar day={todayRead} readAt={new Date(today.dataUpdatedAt)} />}
+      {todayRead && (todayRead.stamps || todayRead.presences.length > 0) && <TodayBar dealershipId={dealershipId} userId={userId} day={todayRead} readAt={new Date(today.dataUpdatedAt)} />}
       <WeekTable
         dealershipId={dealershipId}
         userId={userId}

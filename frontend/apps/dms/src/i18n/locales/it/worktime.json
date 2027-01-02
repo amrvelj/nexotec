@@ -233,6 +233,7 @@
       "day": "Giorno",
       "morning": "Mattina",
       "afternoon": "Pomeriggio",
+      "breaks": "Pause",
       "notes": "Nota",
       "target": "Previsto",
       "actual": "Effettivo",
@@ -263,5 +264,18 @@
     "stillHere": "Se è ancora qui, lasci vuoto «Uscita».",
     "giveEnd": "Aggiungi l'uscita",
     "reasonOptional": "Motivo, facoltativo"
+  },
+  "breaks": {
+    "paid": "{{text}}, pagata",
+    "span": "{{name}} dalle {{from}} alle {{to}}",
+    "part": "di cui {{minutes}}",
+    "notTaken": "{{name}}: non fatta",
+    "markNotTaken": "Non fatta",
+    "markTaken": "Pausa fatta",
+    "todayNotTaken": "Pausa non fatta",
+    "saidNotTaken": "{{name}}: non fatta, inserita da {{by}}, {{day}}",
+    "saidTaken": "{{name}}: fatta, inserita da {{by}}, {{day}}",
+    "short": "Pausa più breve di quanto prevede la legge: {{rest}} invece di {{required}}",
+    "notTakenCounts": "Una pausa non fatta conta come orario di lavoro nel tempo effettivo."
   }
 }

@@ -5,8 +5,7 @@ the whole break after the write, so a consumer needs no earlier fact and a repea
 `version`: `breakId`, `version`, `removed`, `name`, `startsAt` and `endsAt` (local times `HH:MM:SS`), `weekdays`
 (ISO numbers in order), `locationId` (null: every location) and `countsAsWorkingTime`.
 
-A removed break is stated as it last stood, with `removed` and one version more than it had: whoever keeps a
-copy then knows an older fact that arrives later for what it is.
+A removed break is stated as it last stood, with `removed` and a version of its own: whoever keeps a copy then knows an older fact that arrives later for what it is.
 """
 
 from sqlalchemy.orm import Session
@@ -17,11 +16,11 @@ from app.worktime.models.fixed_break import WorktimeBreak
 BREAK_CHANGED_EVENT = "worktime.break.changed"
 
 
-def weekdays_of(row: WorktimeBreak) -> list[int]:
-    return [weekday for weekday in range(1, 8) if row.weekdays & 1 << (weekday - 1)]
+def weekdays_of(mask: int) -> list[int]:
+    return [weekday for weekday in range(1, 8) if mask & 1 << (weekday - 1)]
 
 
-def publish_break_changed(db: Session, row: WorktimeBreak, *, removed: bool = False) -> None:
+def publish_break_changed(db: Session, row: WorktimeBreak) -> None:
     """Adds and flushes; the caller's commit makes the write and its fact land together."""
 
     publish(
@@ -34,12 +33,12 @@ def publish_break_changed(db: Session, row: WorktimeBreak, *, removed: bool = Fa
             aggregate_id=row.id,
             payload={
                 "breakId": str(row.id),
-                "version": row.version + 1 if removed else row.version,
-                "removed": removed,
+                "version": row.version,
+                "removed": row.removed_at is not None,
                 "name": row.name,
                 "startsAt": row.starts_at.strftime("%H:%M:%S"),
                 "endsAt": row.ends_at.strftime("%H:%M:%S"),
-                "weekdays": weekdays_of(row),
+                "weekdays": weekdays_of(row.weekdays),
                 "locationId": str(row.location_id) if row.location_id is not None else None,
                 "countsAsWorkingTime": row.counts_as_working_time,
             },

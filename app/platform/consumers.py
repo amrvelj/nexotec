@@ -88,7 +88,8 @@ staging delivers the inbox but never a push. `app/consumer_registry.py`
   nobody. No notification names the category (Z-RULE-4).
 - `worktime.day.corrected` -> `platform.assignment_notification_on_worktime_corrected`
   (`handle_worktime_day_corrected_message`, KAN-1876, Z-RULE-1): one `assignment.worktime_corrected`
-  notification to the person whose working time somebody else wrote by hand, linking to that day in «Zeit».
+  notification to the person whose working time somebody else wrote by hand, or a break of it marked
+  (KAN-1878), linking to that day in «Zeit».
 
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
@@ -547,9 +548,9 @@ def handle_absence_message(db: Session, message: OutboxMessage) -> None:
 
 def handle_worktime_day_corrected_message(db: Session, message: OutboxMessage) -> None:
     """KAN-1876 (Z-RULE-1: the person is told): worktime's fact that somebody else wrote a person's working time of
-    a day by hand becomes an `assignment` notification to that person, unless they no longer work in the
+    a day by hand, or said whether they took a break (KAN-1878), becomes an `assignment` notification to that person, unless they no longer work in the
     Betrieb. Worktime states no such fact of what a person writes for themselves. The payload is trusted for ids,
-    the day, the kind and the name; it holds neither times nor the reason, which are read on the day."""
+    the day, the kind and the name; it holds neither times, reason nor break, which are read on the day."""
 
     dealership_id = message.tenant_id
     if dealership_id is None:
@@ -564,7 +565,9 @@ def handle_worktime_day_corrected_message(db: Session, message: OutboxMessage) -
         NotificationEventCode.WORKTIME_CORRECTED,
         user_id=person_id,
         subject=notifications.NotificationSubject(
-            type="presence", id=uuid.UUID(payload["presenceId"]), link=f"/time?day={day.isoformat()}"
+            type="break_mark" if payload["presenceId"] is None else "presence",
+            id=uuid.UUID(payload["presenceId"] or payload["breakMarkId"]),
+            link=f"/time?day={day.isoformat()}",
         ),
         dealership_id=dealership_id,
         params={

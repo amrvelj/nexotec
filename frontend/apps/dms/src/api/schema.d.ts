@@ -4647,6 +4647,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/days/{day}/breaks/{break_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark Break
+         * @description «Pause nicht gemacht», or that taken back. The last word holds and every one is kept, so there is no
+         *     version to match. Answers the day.
+         */
+        put: operations["mark_break_v1_dealerships__dealership_id__worktime_people__user_id__days__day__breaks__break_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns": {
         parameters: {
             query?: never;
@@ -27916,6 +27937,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["WorktimeBreakRead"][];
         };
+        /** WorktimeBreakMarkRead */
+        WorktimeBreakMarkRead: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Byname */
+            byName: string;
+        };
+        /**
+         * WorktimeBreakMarkWrite
+         * @description False: «Pause nicht gemacht»; true: it was taken after all.
+         */
+        WorktimeBreakMarkWrite: {
+            /** Taken */
+            taken: boolean;
+        };
         /** WorktimeBreakRead */
         WorktimeBreakRead: {
             /** Countsasworkingtime */
@@ -28082,6 +28121,42 @@ export interface components {
             /** Startsat */
             startsAt: string | null;
         };
+        /**
+         * WorktimeDayBreak
+         * @description A fixed break of the day as it stood then, whether the person was present for it or not. Local times.
+         */
+        WorktimeDayBreak: {
+            /**
+             * Breakid
+             * Format: uuid
+             */
+            breakId: string;
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            mark: components["schemas"]["WorktimeBreakMarkRead"] | null;
+            may: components["schemas"]["WorktimeDayBreakMay"];
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+            /** Taken */
+            taken: boolean;
+        };
+        /** WorktimeDayBreakMay */
+        WorktimeDayBreakMay: {
+            /** Mark */
+            mark: boolean;
+        };
         /** WorktimeDayMay */
         WorktimeDayMay: {
             /** Add */
@@ -28095,6 +28170,8 @@ export interface components {
             absences: components["schemas"]["WorktimeDayAbsence"][];
             /** Actualminutes */
             actualMinutes: number | null;
+            /** Breaks */
+            breaks: components["schemas"]["WorktimeDayBreak"][];
             /**
              * Day
              * Format: date
@@ -28109,6 +28186,7 @@ export interface components {
             nonWorking: components["schemas"]["WorktimeNonWorkingRead"][];
             /** Presences */
             presences: components["schemas"]["WorktimePresenceRead"][];
+            shortBreak: components["schemas"]["WorktimeShortBreak"] | null;
             /** Stamps */
             stamps: boolean;
             /** Targetminutes */
@@ -28418,6 +28496,16 @@ export interface components {
              * Format: date-time
              */
             startedAt: string;
+        };
+        /**
+         * WorktimeShortBreak
+         * @description «Pause kürzer als gesetzlich vorgesehen» (ArG Art. 15): a hint, for which nothing is added or refused.
+         */
+        WorktimeShortBreak: {
+            /** Requiredminutes */
+            requiredMinutes: number;
+            /** Restminutes */
+            restMinutes: number;
         };
         /**
          * WorktimeSkippedDay
@@ -40656,6 +40744,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorktimePersonDays"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_break_v1_dealerships__dealership_id__worktime_people__user_id__days__day__breaks__break_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+                day: string;
+                break_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeBreakMarkWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeDayRead"];
                 };
             };
             /** @description Validation Error */
