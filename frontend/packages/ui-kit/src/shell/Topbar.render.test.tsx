@@ -133,7 +133,7 @@ describe("Topbar — the breadcrumb may take the space right of the search (KAN-
     const alone = widths();
     expect(alone.search.minWidth).toMatch(/^min\(560px - 0px, .*210px.*170px.*\)$/);
     const both = widths("Kommen");
-    expect(both.search.minWidth).toMatch(/^min\(560px - 120px - .+, .*210px.*170px.*\)$/);
+    expect(both.search.minWidth).toMatch(/^min\(560px - \(120px \+ .+\), .*210px.*170px.*\)$/);
     expect(Number(both.search.flexShrink)).toBeGreaterThan(Number(both.trail.flexShrink) * 100_000);
   });
 });

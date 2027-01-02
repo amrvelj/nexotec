@@ -45,7 +45,7 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
 - **Stamping is refused only to somebody without a pattern in force that says `stamps`**; no hour, day off, holiday or absence
   refuses it. An open presence can always be ended.
 - **Append-only in the database:** a presence is never removed and only its times move; its person, day and first origin
-  stay, and where and when its end was recorded is written once (`write_once_columns`).
+  stay, and where and when its end was recorded is written once (a second trigger of worktime's own).
   Every time entered by hand, a missing end completed among them, writes a `worktime_presence_correction` with old and
   new times in the same transaction: the night reports times that neither a stamp nor a correction accounts for.
 - **A stamp writes no audit row** (the presence is the record, as with the order's clock). **No location of the phone** is taken or kept,

@@ -18,6 +18,7 @@ import enum
 import uuid
 
 from sqlalchemy import (
+    DDL,
     Boolean,
     CheckConstraint,
     Date,
@@ -25,11 +26,12 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    event,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.append_only import refuse_changes_on
+from app.core.append_only import REFUSED_SQLSTATE, refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
@@ -119,12 +121,33 @@ class WorktimePresenceCorrection(PrimaryKeyMixin, WorktimeTenantMixin, Base):
     corrected_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
-# Whose presence it is, its day and how it started stay for good, and so does where and when its end was
-# recorded: a presence once ended is never open again. The migrations `c47d1e92ab05` and `5e8b20d7c4f3`
-# install the same triggers (ADR-276).
+# Whose presence it is, its day and how it started stay for good (ADR-276). The migration `c47d1e92ab05`
+# installs the same triggers.
 refuse_changes_on(
     WorktimePresence.__table__,  # type: ignore[arg-type]
-    updatable_columns=("started_at", "ended_at", "version", "updated_at", "updated_by"),
-    write_once_columns=("end_source", "end_recorded_at"),
+    updatable_columns=(
+        "started_at", "ended_at", "end_source", "end_recorded_at", "version", "updated_at", "updated_by",
+    ),
 )
 refuse_changes_on(WorktimePresenceCorrection.__table__)  # type: ignore[arg-type]
+
+# Where and when its end was recorded is filled in once and then stays: a presence once ended is never open
+# again. `refuse_changes_on` knows no such column, so this is a trigger of worktime's own beside that one.
+# The migration `5e8b20d7c4f3` installs the same text.
+_END_WRITTEN_ONCE = (
+    (
+        "CREATE OR REPLACE FUNCTION worktime_presence_end_written_once() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+        "IF OLD.end_source IS NOT NULL AND NEW.end_source IS DISTINCT FROM OLD.end_source "
+        "OR OLD.end_recorded_at IS NOT NULL AND NEW.end_recorded_at IS DISTINCT FROM OLD.end_recorded_at THEN "
+        "RAISE EXCEPTION 'UPDATE on worktime_presence is refused: where and when its end was recorded is written "
+        f"once (ADR-276)' USING ERRCODE = '{REFUSED_SQLSTATE}'; END IF; RETURN NEW; END $$"
+    ),
+    (
+        "CREATE OR REPLACE TRIGGER trg_worktime_presence_end_written_once BEFORE UPDATE ON worktime_presence "
+        "FOR EACH ROW EXECUTE FUNCTION worktime_presence_end_written_once()"
+    ),
+)
+for _statement in _END_WRITTEN_ONCE:
+    event.listen(
+        WorktimePresence.__table__, "after_create", DDL(_statement).execute_if(dialect="postgresql")
+    )

@@ -83,6 +83,14 @@ def test_minutes_covered_twice_and_presences_without_length_count_once_or_not():
     assert day_of("08:00-10:00", "09:30-11:00", "15:00-15:00", breaks=[]).actual_minutes == 180
 
 
+def test_a_break_inside_two_presences_at_once_comes_off_once():
+    """07:30 to 12:00 is covered, and twice from 08:50 to 09:30: the Znüni lies in both."""
+
+    assert day_of("07:30-09:30", "08:50-12:00").actual_minutes == 270 - 20
+    # Both cover only a part of it, from 09:05 and from 09:10.
+    assert day_of("09:05-10:00", "09:10-10:00").actual_minutes == 55 - 15
+
+
 @pytest.mark.parametrize("spans", [("04:10-05:10",), ("12:00-13:00",), ("23:00-23:59", "18:00-18:01")])
 def test_outside_the_pattern_counts_like_any_other_time(spans):
     assert day_of(*spans).actual_minutes == 60

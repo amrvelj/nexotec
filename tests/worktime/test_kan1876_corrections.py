@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.exc import DatabaseError
 
+from app.core.append_only import REFUSED_SQLSTATE
 from app.core.auth import AccessRole
 from app.core.reconciliation import ReconciliationAlarm
 from app.platform.identity.models.user import User, UserStatus
@@ -332,8 +333,9 @@ def test_where_and_when_an_end_was_recorded_is_written_once(workshop):  # noqa: 
         {"end_recorded_at": at("17:06")},
         {"end_source": None, "end_recorded_at": None, "ended_at": None},
     ):
-        with pytest.raises(DatabaseError, match="is written once"):
+        with pytest.raises(DatabaseError, match="is refused: .* is written once") as refused:
             w.db.execute(update(WorktimePresence).values(**values))
+        assert refused.value.orig.sqlstate == REFUSED_SQLSTATE
         w.db.rollback()
     # The end itself moves, by a correction.
     w.correct(w.marco, ended.id, "07:28", "17:00", version=2)

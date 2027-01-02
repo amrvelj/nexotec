@@ -4,8 +4,6 @@ A rule like «an answer is never changed» held only in the services: a direct U
 DELETE in the database left no trace. This helper writes the DDL of a Postgres trigger that
 refuses UPDATE and DELETE on one table — or UPDATE of every column but the named ones — for
 use in a migration's `upgrade()`, and the DDL that takes it away again for its `downgrade()`.
-A `write_once_columns` one may be filled in while it is NULL and is never changed or emptied after
-(KAN-1876).
 
 It is applied by the ticket that owns each table (ADR-276 (2)), twice and alike: the
 migration calls `refuse_changes`, and the model declares `refuse_changes_on(Model.__table__)`
@@ -44,8 +42,7 @@ from sqlalchemy.orm import Session
 # what a refused change of a protected row is. A test or a log reads it by this code.
 REFUSED_SQLSTATE = "23001"
 
-# Every table a model declared with `refuse_changes_on`: name → the columns an UPDATE may change,
-# those written once among them.
+# Every table a model declared with `refuse_changes_on`: name → the columns an UPDATE may change.
 REFUSING_TABLES: dict[str, tuple[str, ...]] = {}
 # The declared tables whose updatable columns change only through a door: name → the door.
 DOORS: dict[str, str] = {}
@@ -76,20 +73,15 @@ def door_setting(door: str) -> str:
 
 
 def refuse_changes_sql(
-    table: str,
-    *,
-    updatable_columns: Sequence[str] = (),
-    write_once_columns: Sequence[str] = (),
-    door: str | None = None,
+    table: str, *, updatable_columns: Sequence[str] = (), door: str | None = None
 ) -> list[str]:
     """The statements that make `table` refuse every DELETE, and every UPDATE that changes a
     column other than `updatable_columns` (none: every UPDATE is refused, even one that sets a
-    column to the value it has) or one of `write_once_columns` that is no longer NULL. With `door`, an UPDATE is refused too unless the door is open
-    (`door_opened`); open, it may still change only what it could without one."""
+    column to the value it has). With `door`, an UPDATE is refused too unless the door is open
+    (`door_opened`); open, it may still change only `updatable_columns`."""
 
     table = _identifier(table)
-    once = [_identifier(column) for column in write_once_columns]
-    columns = [*(_identifier(column) for column in updatable_columns), *once]
+    columns = [_identifier(column) for column in updatable_columns]
     if door is not None and not columns:
         raise ValueError("a door opens nothing without updatable_columns")
     refusal = (
@@ -101,19 +93,13 @@ def refuse_changes_sql(
         if door is not None
         else ""
     )
-    once_check = "".join(
-        f"IF OLD.{column} IS NOT NULL AND NEW.{column} IS DISTINCT FROM OLD.{column} THEN "
-        f"RAISE EXCEPTION '% on {table} is refused: {column} is written once (ADR-276)', TG_OP "
-        f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END IF; "
-        for column in once
-    )
     if columns:
         kept = ", ".join(f"'{column}'" for column in columns)
         update_check = (
             f"{door_check}"
             f"IF (to_jsonb(OLD) - ARRAY[{kept}]) IS DISTINCT FROM (to_jsonb(NEW) - ARRAY[{kept}]) THEN "
             f"RAISE EXCEPTION '% on {table} is refused: its rows are never changed (ADR-276)', TG_OP "
-            f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END IF; {once_check}RETURN NEW;"
+            f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END IF; RETURN NEW;"
         )
     else:
         update_check = (
@@ -146,21 +132,14 @@ def allow_changes_sql(table: str) -> list[str]:
 
 
 def refuse_changes(
-    connection: Connection,
-    table: str,
-    *,
-    updatable_columns: Sequence[str] = (),
-    write_once_columns: Sequence[str] = (),
-    door: str | None = None,
+    connection: Connection, table: str, *, updatable_columns: Sequence[str] = (), door: str | None = None
 ) -> None:
     """Install the refusal on Postgres (a migration passes its own connection).
     Does nothing on another dialect: SQLite proves nothing (ADR-276 (4))."""
 
     if connection.dialect.name != "postgresql":
         return
-    for statement in refuse_changes_sql(
-        table, updatable_columns=updatable_columns, write_once_columns=write_once_columns, door=door
-    ):
+    for statement in refuse_changes_sql(table, updatable_columns=updatable_columns, door=door):
         connection.execute(text(statement))
 
 
@@ -171,23 +150,15 @@ def allow_changes(connection: Connection, table: str) -> None:
         connection.execute(text(statement))
 
 
-def refuse_changes_on(
-    table: Table,
-    *,
-    updatable_columns: Sequence[str] = (),
-    write_once_columns: Sequence[str] = (),
-    door: str | None = None,
-) -> None:
+def refuse_changes_on(table: Table, *, updatable_columns: Sequence[str] = (), door: str | None = None) -> None:
     """Declare the refusal on a model's table, so `create_all` installs the trigger on Postgres
     after creating the table — the same statements the migration runs."""
 
     columns = tuple(updatable_columns)
-    REFUSING_TABLES[table.name] = (*columns, *write_once_columns)
+    REFUSING_TABLES[table.name] = columns
     if door is not None:
         DOORS[table.name] = door
-    for statement in refuse_changes_sql(
-        table.name, updatable_columns=columns, write_once_columns=write_once_columns, door=door
-    ):
+    for statement in refuse_changes_sql(table.name, updatable_columns=columns, door=door):
         event.listen(table, "after_create", DDL(statement.replace("%", "%%")).execute_if(dialect="postgresql"))
 
 

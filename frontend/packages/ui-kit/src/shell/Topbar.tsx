@@ -73,7 +73,7 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
   const [leading, leadingWidth] = useMeasuredWidth();
   const free = `100% - 2 * ${spacing.lg} - ${actionsWidth}px`;
   const centred = `(100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2`;
-  const leadingRoom = leadingWidth > 0 ? `${leadingWidth}px - ${spacing.sm}` : "0px";
+  const leadingRoom = leadingWidth > 0 ? `(${leadingWidth}px + ${spacing.sm})` : "0px";
   return (
     <header
       style={{
