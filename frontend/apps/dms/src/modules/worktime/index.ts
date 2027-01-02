@@ -3,3 +3,5 @@
 // lazy-loads the page by path, and tests may reach in to render what they test.
 // architecture/module-boundaries.test.ts enforces it. Verwaltung › Arbeitszeit is the admin module's.
 export { AbsenceLabel } from './components/AbsenceLabel'
+export { PhoneToday } from './components/PhoneToday'
+export { StampControl } from './components/StampControl'

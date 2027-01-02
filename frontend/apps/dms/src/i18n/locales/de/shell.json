@@ -157,6 +157,38 @@
       "serviceOrder": "Werkstattauftrag"
     }
   },
+  "stamp": {
+    "come": "Kommen",
+    "go": "Gehen",
+    "since": "da seit {{time}}",
+    "goSince": "Gehen · da seit {{time}}",
+    "goShort": "Gehen {{time}}",
+    "came": "Kommen um {{time}} gestempelt.",
+    "went": "Gehen um {{time}} gestempelt.",
+    "failed": "Ihr Stempel wurde nicht gespeichert. Bitte versuchen Sie es erneut.",
+    "missing": {
+      "title": "Gehen fehlt",
+      "question": "Am {{weekday}}, {{day}}, sind Sie um {{time}} gekommen. Wann sind Sie gegangen?",
+      "later": "Später"
+    },
+    "times": {
+      "come": "Kommen",
+      "go": "Gehen",
+      "nextDay": "Erst am nächsten Tag",
+      "missingCome": "Geben Sie ein, wann Sie gekommen sind.",
+      "missingGo": "Geben Sie ein, wann Sie gegangen sind.",
+      "goBeforeCome": "Das liegt vor dem Kommen um {{time}}.",
+      "goBeforeComeOrNextDay": "Das liegt vor dem Kommen um {{time}}. War es am nächsten Tag?",
+      "failed": "Das konnte nicht gespeichert werden."
+    },
+    "notice": {
+      "title": "Was beim Stempeln gespeichert wird",
+      "recorded": "Wann Sie kommen und gehen, und ob Sie am PC oder am Handy stempeln.",
+      "noPlace": "Nie, wo Ihr Handy ist.",
+      "whoSees": "Ihre Zeiten sehen Sie, Ihr Vorgesetzter und die Betriebs-Admins. Wird eine Zeit korrigiert, bleibt die alte sichtbar.",
+      "understood": "Verstanden"
+    }
+  },
   "commissioning": {
     "banner": "Sie arbeiten im Betrieb {{name}}",
     "end": "Beenden",
@@ -169,6 +201,7 @@
   },
   "phoneMenu": {
     "open": "Menü",
+    "allAreas": "Alle Bereiche",
     "language": "Sprache",
     "languages": {
       "de": "Deutsch",

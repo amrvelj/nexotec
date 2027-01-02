@@ -16,7 +16,9 @@ const RadioEntry = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'butto
 export interface PhoneMenuEntry {
   label: string
   icon: LucideIcon
-  to: string
+  /** Where it leads, or what it does. */
+  to?: string
+  onSelect?: () => void
 }
 
 /**
@@ -38,8 +40,8 @@ export function PhoneShellMenu({ entries = [] }: { entries?: PhoneMenuEntry[] })
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        {entries.map(({ label, icon: Icon, to }) => (
-          <Menu.Item key={to} leftSection={<Icon size={16} aria-hidden />} onClick={() => navigate(to)}>
+        {entries.map(({ label, icon: Icon, to, onSelect }) => (
+          <Menu.Item key={label} leftSection={<Icon size={16} aria-hidden />} onClick={onSelect ?? (() => to && navigate(to))}>
             {label}
           </Menu.Item>
         ))}

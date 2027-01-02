@@ -1,5 +1,5 @@
 import type { WorktimePersonPatternsRead } from '../../api/types'
-import { isoWeekday } from './period'
+import { isoWeekday } from '../../shared/format'
 
 const DAY = 86_400_000
 

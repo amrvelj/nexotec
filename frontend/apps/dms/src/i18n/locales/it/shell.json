@@ -158,6 +158,38 @@
       "serviceOrder": "Ordine d'officina"
     }
   },
+  "stamp": {
+    "come": "Entrata",
+    "go": "Uscita",
+    "since": "presente dalle {{time}}",
+    "goSince": "Uscita · presente dalle {{time}}",
+    "goShort": "Uscita {{time}}",
+    "came": "Entrata timbrata alle {{time}}.",
+    "went": "Uscita timbrata alle {{time}}.",
+    "failed": "La sua timbratura non è stata salvata. Riprovi.",
+    "missing": {
+      "title": "Uscita mancante",
+      "question": "{{weekday}} {{day}} è entrato alle {{time}}. A che ora è uscito?",
+      "later": "Più tardi"
+    },
+    "times": {
+      "come": "Entrata",
+      "go": "Uscita",
+      "nextDay": "Solo il giorno dopo",
+      "missingCome": "Inserisca l'ora di entrata.",
+      "missingGo": "Inserisca l'ora di uscita.",
+      "goBeforeCome": "È prima dell'entrata delle {{time}}.",
+      "goBeforeComeOrNextDay": "È prima dell'entrata delle {{time}}. Era il giorno dopo?",
+      "failed": "Non è stato possibile salvare."
+    },
+    "notice": {
+      "title": "Che cosa viene salvato quando timbra",
+      "recorded": "L'ora di entrata e di uscita, e se timbra dal PC o dal telefono.",
+      "noPlace": "Mai dove si trova il suo telefono.",
+      "whoSees": "I suoi orari li vedono lei, il suo superiore e i Betriebs-Admin. Se un orario viene corretto, quello vecchio resta visibile.",
+      "understood": "Ho capito"
+    }
+  },
   "commissioning": {
     "banner": "Sta lavorando nell'azienda {{name}}",
     "end": "Termina",
@@ -170,6 +202,7 @@
   },
   "phoneMenu": {
     "open": "Menu",
+    "allAreas": "Tutte le aree",
     "language": "Lingua",
     "languages": {
       "de": "Tedesco",

@@ -26,6 +26,7 @@ from app.worktime.models.absence import (
 from app.worktime.models.category import WorktimeStartingSet
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.person import WorktimePerson
+from app.worktime.models.presence import PresenceSource, WorktimePresence
 from app.worktime.public import (
     WorktimeOwnershipProvider,
     oldest_break_location_label_age_seconds,
@@ -37,7 +38,16 @@ from app.worktime.services import labels
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.postgres_only import ROW_LOCKS
-from tests.worktime_support import absence, add_break, add_pattern, add_person, add_template, category
+from tests.worktime_support import (
+    absence,
+    add_break,
+    add_pattern,
+    add_person,
+    add_template,
+    category,
+    presence,
+    presence_correction,
+)
 
 _LONG_AGO = dt.timedelta(hours=30)
 
@@ -142,7 +152,9 @@ def test_every_user_an_absence_names_is_checked(db_session, kept):
 def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_session, kept):
     _, person_id, _, _ = kept
     nowhere = uuid.uuid4()
-    pattern = add_pattern(db_session, add_person(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id))
+    person = add_person(db_session, nowhere, db_session.get(WorktimePerson, person_id).user_id)
+    pattern = add_pattern(db_session, person)
+    _corrected(db_session, _stamped(db_session, person), by=person.user_id)
     add_template(db_session, nowhere)
     add_break(db_session, nowhere)
     db_session.add(WorktimeStartingSet(tenant_id=nowhere, edition="x"))
@@ -153,8 +165,79 @@ def test_every_row_of_a_betrieb_that_does_not_exist_is_reported(client, db_sessi
         f"worktime_{table}.tenant_id -> dealership.id"
         for table in (
             "person", "pattern", "pattern_day", "template", "template_day", "break", "absence_category", "starting_set",
-            "absence", "absence_change", "absence_history",
+            "absence", "absence_change", "absence_history", "presence", "presence_correction",
         )
+    }
+
+
+_COME, _GO = (dt.datetime(2027, 1, 7, *at, tzinfo=dt.UTC) for at in ((6, 28, 45), (16, 5, 10)))
+_UNACCOUNTED = "worktime_presence times without a stamp or a correction"
+
+
+def _stamped(db, person: WorktimePerson, start=_COME, end=_GO, **fields) -> WorktimePresence:
+    row = presence(person, start, end, **fields)
+    db.add(row)
+    db.flush()
+    return row
+
+
+def _corrected(db, row: WorktimePresence, *, by: uuid.UUID, **fields) -> None:
+    db.add(presence_correction(row, by=by, **fields))
+    db.flush()
+
+
+def test_presence_times_nobody_accounts_for_are_reported(db_session, kept):
+    """Those of the stamps, or of the last correction, are accounted for; an end stamped after a start was
+    corrected is too."""
+
+    _, person_id, _, _ = kept
+    person = db_session.get(WorktimePerson, person_id)
+    user, minute, hour = person.user_id, dt.timedelta(minutes=1), dt.timedelta(hours=1)
+    start, end = _COME.replace(second=0), _GO.replace(second=0)
+    entered = PresenceSource.ENTERED
+
+    _stamped(db_session, person)
+    _stamped(db_session, person, end=None)
+    corrected = _stamped(db_session, person, started_at=start - hour, ended_at=end + hour)
+    _corrected(db_session, corrected, by=user, new_started_at=start, new_ended_at=end, corrected_at=_COME)
+    _corrected(db_session, corrected, by=user, corrected_at=_GO)
+    start_only = _stamped(db_session, person, started_at=start - hour)
+    _corrected(db_session, start_only, by=user, old_ended_at=None, new_ended_at=None)
+    completed = _stamped(db_session, person, ended_at=end - hour, end_source=entered)
+    _corrected(db_session, completed, by=user, old_ended_at=None)
+    db_session.commit()
+    assert reconciliation.run(db_session).orphans_found == 0
+
+    wrong = [
+        _stamped(db_session, person, started_at=start - minute),
+        _stamped(db_session, person, started_at=start + minute),
+        _stamped(db_session, person, ended_at=end - minute),
+        _stamped(db_session, person, start_source=entered),
+        _stamped(db_session, person, end_source=entered),
+    ]
+    for changes in (
+        {"new_started_at": start - hour}, {"new_ended_at": end - hour},
+        # The end was entered after the last correction, which knew none.
+        {"new_ended_at": None, "old_ended_at": None},
+    ):
+        row = _stamped(db_session, person, end_source=entered)
+        _corrected(db_session, row, by=user, **changes)
+        wrong.append(row)
+    reopened = _stamped(db_session, person, start=_COME + dt.timedelta(days=1), end=None)
+    _corrected(db_session, reopened, by=user, new_ended_at=end + dt.timedelta(days=1))
+    wrong.append(reopened)
+    db_session.commit()
+    assert _findings(db_session) == {(_UNACCOUNTED, row.id) for row in wrong}
+
+
+def test_who_corrected_a_presence_is_checked(db_session, kept):
+    _, person_id, _, _ = kept
+    row = _stamped(db_session, db_session.get(WorktimePerson, person_id))
+    _corrected(db_session, row, by=uuid.uuid4())
+    row.updated_by = uuid.uuid4()
+    db_session.commit()
+    assert {label for label, _ in _findings(db_session)} == {
+        "worktime_presence_correction.corrected_by -> user.id", "worktime_presence.updated_by -> user.id",
     }
 
 

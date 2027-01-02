@@ -89,6 +89,19 @@ WORKSHOP = "Werkstatt"
 ABSENCE_WEEKS_AHEAD = 3
 # The job booked on somebody whose absence is entered after it (KAN-1874), and where it is done.
 BOOKED_JOB, BOOKED_WORKPLACE = "Klimaanlage prüfen", "Hebebühne 3"
+# The test technician's last week as it was stamped (KAN-1876), Monday to Friday: from, to, from, to.
+STAMPED_WEEK = (
+    ("07:28", "12:02", "13:14", "17:31"),
+    ("07:31", "12:00", "13:12", "17:42"),
+    ("07:24", "11:58", "13:15", "17:28"),
+    ("07:29", "12:05", "13:20", "17:35"),
+    ("07:30", "12:00", "13:15", "17:08"),
+)
+STAMPED_REASON = "Beispielwoche, von Hand eingetragen"
+# The first of these days ends half an hour later than it was entered: a correction to look at.
+CORRECTED_END, CORRECTED_REASON = "18:01", "Kundenfahrzeug noch fertiggestellt"
+# As many days back as worktime answers in one read: a week there is enough of a sample.
+STAMPS_LOOKED_FOR_DAYS = 61
 # The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
 SETTING_VALUES: dict[str, dict[str, str]] = {
     "labour_rates.rates_entered": {"choice": "net"},
@@ -664,6 +677,50 @@ def _activate(api: _Api) -> None:
     print("Activated the test business through the activation procedure, as its manager: it is trading.")
 
 
+
+def _stamped_week(api: _Api, user: User) -> None:
+    """The test technician's last week, entered by the Geschäftsführer with a reason, and one correction of it
+    (KAN-1876). Never an open presence. Only while worktime knows none of the last two months but what a run cut off
+    here entered, which the next completes: what the person stamped, and what anybody corrected, stands. A day he did
+    not work, free or absent, or that nobody may write, gets none."""
+    today = today_in_session_zone()[0]
+    path = f"{api.betrieb}/worktime/people/{user.id}"
+    monday = today - dt.timedelta(days=7 + today.weekday())
+    days = api.call(
+        f"Reading the days of {user.email}", "GET", f"{path}/days",
+        params={"from": (today - dt.timedelta(days=STAMPS_LOOKED_FOR_DAYS)).isoformat(), "to": today.isoformat()},
+    )["items"]
+    if any([c["reason"] for c in presence["corrections"]] != [STAMPED_REASON] for d in days for presence in d["presences"]):
+        return
+    last_week = {(monday + dt.timedelta(days=number)).isoformat(): times for number, times in enumerate(STAMPED_WEEK)}
+    worked = [
+        d for d in days
+        if d["day"] in last_week and d["may"]["add"] and d["hours"] and not d["nonWorking"] and not d["absences"]
+    ]
+
+    def at(day: str, time: str) -> str:
+        return dt.datetime.combine(dt.date.fromisoformat(day), dt.time.fromisoformat(time), tzinfo=session_zone()).isoformat()
+
+    for d in worked:
+        times = last_week[d["day"]]
+        for start, end in (times[:2], times[2:])[len(d["presences"]):]:
+            d["presences"] = api.call(
+                f"Entering the working time of {user.email}", "POST", f"{path}/presences", ok=201,
+                json={"startedAt": at(d["day"], start), "endedAt": at(d["day"], end), "reason": STAMPED_REASON},
+            )["presences"]
+    if worked:
+        last = worked[0]["presences"][-1]
+        api.call(
+            f"Correcting the working time of {user.email}", "POST",
+            f"{api.betrieb}/worktime/presences/{last['id']}/corrections",
+            json={
+                "startedAt": last["startedAt"], "endedAt": at(worked[0]["day"], CORRECTED_END), "reason": CORRECTED_REASON,
+            },
+            headers={"If-Match": str(last["version"])},
+        )
+        print(f"Entered last week's working time of {user.first_name} {user.last_name}.")
+
+
 def set_up(
     db: Session,
     business: Business,
@@ -675,7 +732,7 @@ def set_up(
     session_factory: sessionmaker[Session],
 ) -> str | None:
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), the activation
-    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4) and three absences (KAN-1873), one
+    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4), a week of working time (KAN-1876) and three absences (KAN-1873), one
     of them asked for by the first of `technicians`, who signs in with `technician_password`. None when the setup checklist
     is complete, the Betrieb is trading and the sample records are there; else why not. `db` reads the
     catalogue; the set-up's own requests open their sessions from `session_factory`."""
@@ -728,6 +785,8 @@ def set_up(
             vat_rate = Decimal(str(api.get("Reading the VAT rate", "").get("vatRate") or VAT_RATE))
             step = "The sample records"
             samples.add_sample_records(api, location_id, str(seller.id), catalogue, vat_rate)
+            step = "The sample working time"
+            _stamped_week(api, technicians[0])
             step = "The sample absences"
             _absences(
                 api,

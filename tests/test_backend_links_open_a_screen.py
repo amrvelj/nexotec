@@ -2,7 +2,8 @@
 opens the screen that shows what it speaks of. KAN-910 criterion 36: when a screen of «Verwaltung»
 moves, the old address redirects for good, because stored notifications keep it, and the code names
 the new one. This fails on a link left at an address that only redirects, or at none. «Zeit»
-(KAN-1873) is linked with the absence it opens, so the screen has to read that parameter too."""
+(KAN-1873) is linked with the absence or the day (KAN-1876) it opens, so the screens at that address, the
+desk's and the phone's, have to read that parameter too."""
 
 import ast
 import re
@@ -16,7 +17,10 @@ _APP = Path(__file__).resolve().parents[1] / "app"
 _LINK = re.compile(r"/administration(?:/[a-z0-9-]+)+")
 # The first part of an f-string that names what the screen opens: `f"/time?absence={absence_id}"`.
 _TIME_LINK = re.compile(r"(/time(?:/[a-z0-9-]+)*)\?(\w+)=")
-_TIME_PAGE = _APP.parent / "frontend/apps/dms/src/modules/worktime/pages/TimePage.tsx"
+_TIME_PAGES = [
+    _APP.parent / "frontend/apps/dms/src/modules/worktime/pages" / name
+    for name in ("TimePage.tsx", "PhoneTimePage.tsx")
+]
 
 
 def _links() -> list[tuple[str, str]]:
@@ -54,11 +58,12 @@ def _time_links() -> list[tuple[str, str, str]]:
 
 def test_every_link_to_zeit_opens_a_screen_that_reads_it():
     links = _time_links()
-    assert links, "the scan reads the link of an absence notification"
+    assert {name for _, _, name in links} >= {"absence", "day"}, "the scan reads the links of both notifications"
     served = served_addresses()
     assert [f"{where} {address}" for where, address, _ in links if served.get(address) != "TimePage"] == []
-    page = _TIME_PAGE.read_text(encoding="utf-8")
-    assert [f"{where} ?{name}=" for where, _, name in links if f"searchParams.get('{name}')" not in page] == []
+    for page in _TIME_PAGES:
+        source = page.read_text(encoding="utf-8")
+        assert [f"{where} ?{name}=" for where, _, name in links if f"searchParams.get('{name}')" not in source] == []
 
 
 def test_the_route_reader_on_a_sample():

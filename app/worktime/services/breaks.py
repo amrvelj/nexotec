@@ -80,9 +80,15 @@ def unpaid_breaks_at(db: Session, *, dealership_id: uuid.UUID, location_id: uuid
     """The breaks taken off somebody of `location_id`: those that hold everywhere and those of the
     location. None: only those that hold everywhere, as for a template."""
 
+    return unpaid_of(list_breaks(db, dealership_id=dealership_id), location_id=location_id)
+
+
+def unpaid_of(rows: Sequence[WorktimeBreak], *, location_id: uuid.UUID | None) -> list[UnpaidBreak]:
+    """Those of the Betrieb's breaks that `unpaid_breaks_at` answers."""
+
     return [
         UnpaidBreak(row.name, frozenset(weekdays_of(row)), row.starts_at, row.ends_at)
-        for row in list_breaks(db, dealership_id=dealership_id)
+        for row in rows
         if row.location_id in (None, location_id) and not row.counts_as_working_time
     ]
 

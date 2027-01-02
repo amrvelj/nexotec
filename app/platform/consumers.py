@@ -86,6 +86,9 @@ staging delivers the inbox but never a push. `app/consumer_registry.py`
   none, to who decides for the person (`list_superiors_of`); the decision, and what somebody else
   entered, changed or cancelled, to the person. The fact's `occasion` says which; any other tells
   nobody. No notification names the category (Z-RULE-4).
+- `worktime.day.corrected` -> `platform.assignment_notification_on_worktime_corrected`
+  (`handle_worktime_day_corrected_message`, KAN-1876, Z-RULE-1): one `assignment.worktime_corrected`
+  notification to the person whose working time somebody else wrote by hand, linking to that day in «Zeit».
 
 A push is a pointer, never the record (FR-A-50), and never an e-mail
 (D-A-40).
@@ -540,3 +543,33 @@ def handle_absence_message(db: Session, message: OutboxMessage) -> None:
         notifications.notify(db, NotificationEventCode.ABSENCE_REFUSED, user_id=person_id, **told)
     elif occasion in ("entered", "changed", "cancelled"):
         notifications.notify(db, NotificationEventCode.ABSENCE_CHANGED, user_id=person_id, **told)
+
+
+def handle_worktime_day_corrected_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1876 (Z-RULE-1: the person is told): worktime's fact that somebody else wrote a person's working time of
+    a day by hand becomes an `assignment` notification to that person, unless they no longer work in the
+    Betrieb. Worktime states no such fact of what a person writes for themselves. The payload is trusted for ids,
+    the day, the kind and the name; it holds neither times nor the reason, which are read on the day."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    person_id = uuid.UUID(payload["userId"])
+    if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person_id) is None:
+        return
+    day = dt.date.fromisoformat(payload["day"])
+    notifications.notify(
+        db,
+        NotificationEventCode.WORKTIME_CORRECTED,
+        user_id=person_id,
+        subject=notifications.NotificationSubject(
+            type="presence", id=uuid.UUID(payload["presenceId"]), link=f"/time?day={day.isoformat()}"
+        ),
+        dealership_id=dealership_id,
+        params={
+            "kind": str(payload["kind"]),
+            "day": f"{day:%d.%m.%Y}",
+            "actorName": _bounded(str(payload["correctedByName"])),
+        },
+    )

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { isPlatformStaff } from '../auth/administrationAccess'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 
@@ -16,56 +17,86 @@ const WORKSHOP_PATH = '/workshop'
 /** «Meine Zeit» on the phone (KAN-1873): everybody's, where `/time` is the desktop's page of it. */
 export const MY_TIME_PATH = '/my-time'
 
+/** A finger works it: a phone, however it is held, and never a desktop's window made narrow. */
+export const TOUCH_QUERY = '(pointer: coarse)'
+
 export const isPhoneWindow = () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches
 
-/** The phone screen a person starts from: P1 for who clocks in a Betrieb with Aftersales, else the start page. */
-export function usePhoneHome(): string {
-  const { entitlements } = useAuth()
-  const clocks = useCanWrite('workshop_clock')
-  return clocks && entitlements.includes('aftersales') ? WORKSHOP_PATH : '/'
-}
+export const isTouchDevice = () => typeof window.matchMedia === 'function' && window.matchMedia(TOUCH_QUERY).matches
 
-/** In this tab, the start page opened the phone screens: only then do they lead back to it. */
+const DESKTOP_START = '/'
+
+/** In this tab: the phone screen the start page opened, only from which a wide window leads back. */
 const OPENED_BY_START = 'nexotec:phone-start'
+/** In this tab: the person who chose «Alle Bereiche». */
+const ALL_AREAS = 'nexotec:phone-all-areas'
 
-function remember(opened: boolean) {
+/** What a browser that closes its storage (a private window) leaves us: it lasts until the page is loaded again. */
+const kept = new Map<string, string>()
+
+function remember(key: string, value: string | null) {
+  if (value === null) kept.delete(key)
+  else kept.set(key, value)
   try {
-    if (opened) window.sessionStorage.setItem(OPENED_BY_START, '1')
-    else window.sessionStorage.removeItem(OPENED_BY_START)
+    if (value === null) window.sessionStorage.removeItem(key)
+    else window.sessionStorage.setItem(key, value)
   } catch {
-    // Storage closed (a private window): the way back is missing, nothing else.
+    // `kept` has it.
   }
 }
 
-function openedByStart(): boolean {
+function remembered(key: string): string | null {
   try {
-    return window.sessionStorage.getItem(OPENED_BY_START) === '1'
+    return window.sessionStorage.getItem(key)
   } catch {
-    return false
+    return kept.get(key) ?? null
   }
 }
 
-function ToWorkshop() {
-  useEffect(() => remember(true), [])
-  return <Navigate to={WORKSHOP_PATH} replace />
+/** The phone screen a person starts from: P1 for who clocks in a Betrieb with Aftersales; «Meine Zeit» for everybody
+ * else with a time of their own, unless they chose «Alle Bereiche» in this tab; else the start page. */
+export function usePhoneHome(): string {
+  const { user, entitlements } = useAuth()
+  const clocks = useCanWrite('workshop_clock')
+  const ownTime = useCanWrite('own_time')
+  if (clocks && entitlements.includes('aftersales')) return WORKSHOP_PATH
+  if (user && ownTime && !isPlatformStaff(user) && remembered(ALL_AREAS) !== user.id) return MY_TIME_PATH
+  return DESKTOP_START
+}
+
+/** «Alle Bereiche»: from «Meine Zeit», the first screen of most on a phone, to everything else they may open.
+ * It holds in this tab; «Zeit» in the sidebar leads back. */
+export function useOpenAllAreas() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  return () => {
+    remember(ALL_AREAS, user?.id ?? null)
+    remember(OPENED_BY_START, null)
+    void navigate(DESKTOP_START)
+  }
+}
+
+function ToPhoneHome({ home }: { home: string }) {
+  useEffect(() => remember(OPENED_BY_START, home), [home])
+  return <Navigate to={home} replace />
 }
 
 /**
  * KAN-946 — someone who signed in in a narrow window landed on «Meine Arbeiten» and stayed there once the
  * window was as wide as the desktop, with no entry leading out. The start page opened it, so the start page
- * is what a wide window shows instead: at P1 only (a job he opened stays), and never for someone who
- * opened `/workshop` himself.
+ * is what a wide window shows instead: on the screen it opened only (a job he opened stays), and never for
+ * someone who opened that address himself.
  */
 export function useReturnToDesktopStart() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   useEffect(() => {
-    if (pathname !== WORKSHOP_PATH || typeof window.matchMedia !== 'function') return
+    if (typeof window.matchMedia !== 'function') return
     const desktop = window.matchMedia(DESKTOP_QUERY)
     const leave = () => {
-      if (!desktop.matches || !openedByStart()) return
-      remember(false)
-      void navigate('/', { replace: true })
+      if (!desktop.matches || remembered(OPENED_BY_START) !== pathname) return
+      remember(OPENED_BY_START, null)
+      void navigate(DESKTOP_START, { replace: true })
     }
     leave()
     desktop.addEventListener('change', leave)
@@ -74,13 +105,14 @@ export function useReturnToDesktopStart() {
 }
 
 /**
- * The start page (FR-UI-07's dashboard), except on a phone for a person who clocks in a Betrieb
- * with Aftersales: there it is P1, his day (KAN-814 part 4b). Decided by the session's
- * capability and the screen's width, never a role table (ADR-104); the desktop is unchanged. The one
- * other address that opens a phone screen instead is `/time` (`modules/worktime`). The way back, once the window is a desktop's: `useReturnToDesktopStart`.
+ * The start page (FR-UI-07's dashboard), except on a phone: there it is the screen the person starts from
+ * (`usePhoneHome`), the technician's day (KAN-814 part 4b) or «Meine Zeit» with «Kommen» on top (KAN-1876).
+ * Decided by the session's capabilities and the screen's width, never a role table (ADR-104); the desktop is
+ * unchanged. The one other address that opens a phone screen instead is `/time` (`modules/worktime`). The way
+ * back, once the window is a desktop's: `useReturnToDesktopStart`.
  */
 export function PhoneStart({ children }: { children: ReactNode }) {
   const home = usePhoneHome()
-  if (isPhoneWindow() && home === WORKSHOP_PATH) return <ToWorkshop />
+  if (isPhoneWindow() && home !== DESKTOP_START) return <ToPhoneHome home={home} />
   return <>{children}</>
 }

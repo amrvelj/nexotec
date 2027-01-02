@@ -192,6 +192,11 @@
       "body": "{{actorName}} changed your absence. It is now entered {{period}}.",
       "body_entered": "{{actorName}} entered an absence for you {{period}}.",
       "body_cancelled": "{{actorName}} cancelled your absence {{period}}."
+    },
+    "worktimeCorrected": {
+      "title": "Your working time was corrected",
+      "body": "{{actorName}} corrected your working time of {{day}}. The day shows the reason.",
+      "body_added": "{{actorName}} added working time for you for {{day}}. The day shows the reason."
     }
   },
   "recoveryActions": {

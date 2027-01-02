@@ -16,8 +16,8 @@ const CONTACT = {
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 }
 
-async function openIn(page: Page, language: string, path: string, segments: number) {
-  await serveStaffSession(page)
+async function openIn(page: Page, language: string, path: string, segments: number, session?: Parameters<typeof serveStaffSession>[1]) {
+  await serveStaffSession(page, session)
   // Registered after the session's: answered first.
   await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
   await page.route('**/v1/contacts/c1', (route) => route.fulfill({ json: CONTACT }))
@@ -27,10 +27,17 @@ async function openIn(page: Page, language: string, path: string, segments: numb
   await expect(page.locator('[data-breadcrumb-segment]')).toHaveCount(segments)
 }
 
-/** The titles of the segments whose text the bar cuts, first to last. */
+/** The titles of the segments whose text the bar cuts, first to last. The text itself is measured against the box that
+ * clips it (a link clips the label in it): `scrollWidth` is whole pixels, and a fraction of one draws the «…». */
 function cutSegments(page: Page) {
-  return page.locator('[data-breadcrumb] [title]').evaluateAll((labels) =>
-    labels.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.getAttribute('title')),
+  return page.locator('[data-breadcrumb-segment] span[title]').evaluateAll((labels) =>
+    labels
+      .filter((label) => {
+        const text = document.createRange()
+        text.selectNodeContents(label)
+        return text.getBoundingClientRect().width > (label.closest('a') ?? label).getBoundingClientRect().width + 0.02
+      })
+      .map((label) => label.getAttribute('title')),
   )
 }
 
@@ -75,5 +82,43 @@ test('a window too narrow for both: the search moves right first, then the leadi
   const cut = await cutSegments(page)
   expect(cut.length).toBeGreaterThan(0)
   expect(cut).not.toContain('Erika E2E-Testperson')
-  expect(await page.locator('[data-breadcrumb-segment]').last().locator('[title]').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
 })
+
+// KAN-1876: for who stamps, «Kommen» / «Gehen» stands left of «+ Neu». Its room comes off the search: the
+// breadcrumb shows what it shows to somebody who does not stamp, and the search moves no further than needed.
+const STAMPS = {
+  '«Kommen»': () => ({ stamps: true }),
+  '«Gehen»': () => ({ stamps: true, open: { id: 'presence-1', startedAt: new Date().toISOString() } }),
+}
+
+const WIDTHS = [1024, 1280, 1366, 1439, 1440, 1920]
+
+async function atWidth(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 768 })
+  await page.waitForTimeout(400) // the sidebar folds in a transition
+}
+
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  for (const [word, stamp] of Object.entries(STAMPS)) {
+    test(`${word} cuts nothing off Contact 360's breadcrumb in ${language}`, async ({ page }) => {
+      await openIn(page, language, '/contacts/c1', 4, { writableCapabilities: ['contacts'], stamp: { stamps: false } })
+      const without = new Map<number, (string | null)[]>()
+      for (const width of WIDTHS) {
+        await atWidth(page, width)
+        without.set(width, await cutSegments(page))
+      }
+      await openIn(page, language, '/contacts/c1', 4, { writableCapabilities: ['contacts', 'own_time'], stamp: stamp() })
+      await expect(page.locator('[data-stamp] button')).toBeVisible()
+      for (const width of WIDTHS) {
+        await atWidth(page, width)
+        const cut = await cutSegments(page)
+        expect(cut, `${width} px: as without the stamp`).toEqual(without.get(width))
+        if (width >= 1280) expect(cut, `${width} px: the record's name`).not.toContain('Erika E2E-Testperson')
+        if (width >= 1440) expect(cut, `${width} px: nothing cut`).toEqual([])
+        const { width: search, gap, right } = await searchSides(page)
+        const actions = await page.locator('[data-topbar-actions]').evaluate((el) => el.getBoundingClientRect().width)
+        if (search < 559) expect(Math.abs(right - actions - gap), `${width} px: a narrower search leaves no space unused`).toBeLessThanOrEqual(1)
+      }
+    })
+  }
+}

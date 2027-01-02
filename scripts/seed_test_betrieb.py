@@ -70,6 +70,8 @@ through `|| true`, and docker compose's may run it locally. What it does:
   holds. `seed_test_betrieb_samples.py`, a sibling of this script, holds them and says how each is
   written once.
 
+- enters the test technician's last week of working time, with one correction (KAN-1876), while worktime knows
+  none of the last two months: closed presences, never an open one;
 - adds three absences (KAN-1873, KAN-1874), in the workshop, in one week to come: a technician's holidays,
   entered by the Geschäftsführer; two days the test technician asks for himself, signed in with his password,
   left open for whoever tries the approval; and two days of a third, entered after a job on the fleet

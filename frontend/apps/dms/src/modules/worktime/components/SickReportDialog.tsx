@@ -16,7 +16,8 @@ import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSave } from '../../../shared/useSave'
 import { choicesQuery, patternsQuery, personAbsencesPath } from '../absenceQueries'
-import { dayText, EMPTY_PERIOD, formToPeriod, periodProblems, type PeriodForm } from '../period'
+import { dayText } from '../dayText'
+import { EMPTY_PERIOD, formToPeriod, periodProblems, type PeriodForm } from '../period'
 import { workEndOn } from '../workEnd'
 
 /**

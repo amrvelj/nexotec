@@ -863,6 +863,56 @@ def test_each_technician_has_a_full_week_which_the_planner_shows_after_a_deliver
     assert all(len(person["workingHours"]) == 5 for person in people()), "Monday to Friday"
 
 
+def _technicians_days(client, betrieb, headers) -> tuple[str, list[dict]]:
+    users = _get(client, betrieb + "/users?limit=100", headers)["items"]
+    his = next(user["id"] for user in users if user["email"] == seed_test_betrieb.USERS[2].email)
+    today = today_in_session_zone()[0]
+    first = today - dt.timedelta(days=7 + today.weekday())
+    return his, _get(client, f"{betrieb}/worktime/people/{his}/days?from={first}&to={today}", headers)["items"]
+
+
+def test_the_technicians_last_week_is_stamped_with_one_correction_and_never_twice(seed, db_session, client):
+    """KAN-1876: closed presences on the days he worked, one corrected with both times; a run finds them, what
+    somebody did with them, and never leaves one open."""
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    his, days = _technicians_days(client, betrieb, headers)
+    worked = [day for day in days if day["presences"]]
+    assert worked == [d for d in days[:5] if not d["nonWorking"]], "last week's working days and no other"
+    assert all(len(day["presences"]) == 2 and day["actualMinutes"] > 0 for day in worked)
+    presences = [presence for day in worked for presence in day["presences"]]
+    assert all(presence["endedAt"] and not presence["endMissing"] for presence in presences)
+    [corrected] = [presence for presence in presences if len(presence["corrections"]) > 1]
+    entered, later = corrected["corrections"]
+    assert (entered["oldStartedAt"], later["oldEndedAt"]) == (None, entered["newEndedAt"])
+    assert later["newEndedAt"] != later["oldEndedAt"] and later["byName"] == "Claude Geschäftsführer"
+
+    seed()
+    _, headers = _manager(client, db_session)
+    assert _technicians_days(client, betrieb, headers) == (his, days)
+
+
+def test_a_week_a_run_was_cut_off_in_is_completed(seed, db_session, client, monkeypatch):
+    """KAN-1876: nothing but the seed's own entries is there, so the next run goes on from them."""
+    call, entered = seed_setup._Api.call, []
+
+    def cut_off(self, step, method, path, **request):
+        if path.endswith("/presences"):
+            entered.append(path)
+            if len(entered) == 2:
+                raise KeyboardInterrupt
+        return call(self, step, method, path, **request)
+
+    with monkeypatch.context() as patched, pytest.raises(KeyboardInterrupt):
+        patched.setattr(seed_setup._Api, "call", cut_off)
+        seed()
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    worked = [day for day in _technicians_days(client, betrieb, headers)[1] if day["presences"]]
+    assert worked and all(len(day["presences"]) == 2 for day in worked)
+    assert sorted(len(p["corrections"]) for day in worked for p in day["presences"])[-2:] == [1, 2]
+
+
 def test_three_absences_stand_in_a_week_to_come_one_of_them_asked_for_by_the_technician(seed, db_session, client):
     """KAN-1873, KAN-1874: approved holidays, an open request and two days entered over a booked job, once,
     however often the seed runs."""
