@@ -29,7 +29,7 @@ const resetWith = (remove: () => Promise<unknown>) => resetPersistedScopes('grid
 function backendWithAStoredLayout(stored: () => void = () => undefined) {
   localStorage.setItem(mirrorKey(STORED), JSON.stringify({ schemaVersion: 1, density: 'compact' }))
   return installFakeBackend([
-    { method: 'GET', match: /\/me\/preferences\/grid:new$/, handler: () => ({ payload: {} }) },
+    { method: 'GET', match: /\/me\/preferences\/grid:(new|other)$/, handler: () => ({ payload: {} }) },
     { method: 'PUT', match: /\/me\/preferences\/grid:new$/, handler: () => {
       stored()
       return { scope: 'grid:new', payload: {}, updatedAt: null }
@@ -106,6 +106,22 @@ it('reaches a list whose drawing began before the reset and ended after it', asy
   show()
   await expect.poll(() => order).toEqual(['reset done', 'on screen'])
   await expect.poll(() => container.textContent).toBe('normal')
+})
+
+it('puts a list back once: one that shows another list afterwards keeps that one\'s layout', async () => {
+  backendWithAStoredLayout()
+  function AnyList({ name }: { name: string }) {
+    return <p>{usePersistedPreference<Prefs>(`grid:${name}`, `dms.preferences.grid.${name}`, DEFAULTS).value.density}</p>
+  }
+  const { rerender } = render(<AnyList name="new" />, { wrapper: SignedIn })
+  await screen.findByText('compact')
+  await act(() => resetWith(async () => undefined))
+  expect(screen.getByText('normal')).toBeInTheDocument()
+
+  localStorage.setItem(mirrorKey('dms.preferences.grid.other'), JSON.stringify({ schemaVersion: 1, density: 'wide' }))
+  rerender(<AnyList name="other" />)
+
+  expect(screen.getByText('wide')).toBeInTheDocument()
 })
 
 it('leaves nothing behind that a list still had to store when it closes in the moment the reset begins', async () => {

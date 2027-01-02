@@ -67,6 +67,7 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       resend: (payload) => sendPreference(scope, payload),
       reset: () => {
         resetEpoch.current += 1
+        resetsSeen.current = finishedResets.length
         setValue(() => defaultsRef.current)
       },
     }
@@ -223,12 +224,12 @@ export async function resetPersistedScopes(
     throw err
   }
   clearLocalMirrors(storageKeyPrefix, userId)
+  finishedResets.push(scopePrefix)
   // KAN-1925: asked again, for a screen opened while the server was deleting; what was changed meanwhile goes too.
   for (const entry of affected()) {
     entry.takePending()
     entry.reset()
   }
-  finishedResets.push(scopePrefix)
 }
 
 /** The latest write sent per scope — a resend is made only while its write
