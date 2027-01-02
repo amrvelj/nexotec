@@ -37,3 +37,31 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
     })
   }
 }
+
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  test(`what a stamp records is whole at 360 px in ${language}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await serveStaffSession(page, { writableCapabilities: ['own_time', 'workshop_clock'], stamp: { stamps: true, noticeDue: true } })
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await page.route('**/worktime/people/*/days?*', (route) => route.fulfill({ json: personDays([aDay(DAY, {})]) }))
+    await page.route('**/worktime/my-stamp', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const state = { stamps: true, open: { id: CAME.id, startedAt: CAME.startedAt }, missing: [], noticeDue: true, hoursToday: [] }
+      await route.fulfill({ status: 201, json: { presence: { id: CAME.id, startedAt: CAME.startedAt, endedAt: null }, state, written: true } })
+    })
+    await page.goto('/my-time')
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    await page.locator('[data-stamp] button').click()
+    const items = page.getByRole('dialog').getByRole('listitem')
+    await expect(items).toHaveCount(3)
+    const right = await page.getByRole('dialog').evaluate((dialog) => dialog.getBoundingClientRect().right)
+    for (const item of await items.all()) {
+      const text = await item.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return Math.max(...[...range.getClientRects()].map((rect) => rect.right))
+      })
+      expect(text).toBeLessThanOrEqual(right - 8)
+    }
+  })
+}

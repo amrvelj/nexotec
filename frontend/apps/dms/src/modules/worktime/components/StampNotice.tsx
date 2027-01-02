@@ -22,7 +22,7 @@ export function StampNotice({ dealershipId, onClose }: { dealershipId: string; o
   return (
     <Modal opened onClose={held.close} closeButtonProps={held.closeButtonProps} title={t('shell.stamp.notice.title')} onKeyDown={submitShortcut(understood, submitting)}>
       <Stack gap="md">
-        <List spacing="xs" fz="sm">
+        <List spacing="xs" fz="sm" pl="md" style={{ listStylePosition: 'outside' }}>
           {LINES.map((line) => (
             <List.Item key={line}>{t(`shell.stamp.notice.${line}`)}</List.Item>
           ))}
