@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { FieldLabel, VISUALLY_HIDDEN } from "./FieldHint";
 import { RowMenu } from "./RowMenu";
+import { RefusalLine } from "../detail/RefusalLine";
 
 export interface RepeatableRowValue {
   id: string;
@@ -382,7 +383,8 @@ export function RepeatableRowGroup({
           >
             {L.cancel}
           </button>
-          {doesNotWorkError && <span style={{ fontSize: 11, color: semantic.destructive.text }}>{doesNotWorkError}</span>}
+          {/* KAN-1919: the kit's one refusal line (ADR-534), not a drawing of its own. */}
+          {doesNotWorkError && <RefusalLine text={doesNotWorkError} flush />}
         </div>
       );
     }
@@ -516,7 +518,11 @@ export function RepeatableRowGroup({
             )}
           </div>
         )}
-        {rowErrors[row.id] && <div role="alert" style={{ fontSize: 11, color: semantic.destructive.text, marginLeft: stacked ? 0 : STAR_COLUMN + COLUMN_GAP }}>{rowErrors[row.id]}</div>}
+        {rowErrors[row.id] && (
+          <div data-row-part="row-error" style={{ marginLeft: stacked ? 0 : STAR_COLUMN + COLUMN_GAP }}>
+            <RefusalLine text={rowErrors[row.id]} flush />
+          </div>
+        )}
       </div>
     );
   };
@@ -734,13 +740,9 @@ function AddRow({
       {/* KAN-951: the refusal takes a line of its own under the row — in the
           template it landed in the 18px star column, where nobody read it. */}
       {addError && (
-        <span
-          role="alert"
-          data-row-part="add-error"
-          style={{ fontSize: 11, color: semantic.destructive.text, ...(template ? { gridColumn: "1 / -1" } : { flexBasis: "100%" }) }}
-        >
-          {addError}
-        </span>
+        <div data-row-part="add-error" style={template ? { gridColumn: "1 / -1" } : { flexBasis: "100%" }}>
+          <RefusalLine text={addError} flush />
+        </div>
       )}
     </div>
   );

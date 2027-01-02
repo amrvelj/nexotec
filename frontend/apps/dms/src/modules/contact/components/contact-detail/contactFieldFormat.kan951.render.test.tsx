@@ -84,6 +84,7 @@ describe('Contact 360 — a refused value says its field and format (KAN-951)', 
       'Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern.',
     )
     // The whole row's width, not the star column it used to land in.
-    expect(alert.style.gridColumn).toBe('1 / -1')
+    // KAN-1919: the kit's RefusalLine, placed by its row part.
+    expect(alert.closest<HTMLElement>('[data-row-part="add-error"]')?.style.gridColumn).toBe('1 / -1')
   })
 })
