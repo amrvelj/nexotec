@@ -376,7 +376,10 @@ preview's log-in users included, would be gone.
 `pytest -n auto` runs the same tests in parallel, one worker per core. Each
 worker gets a database of its own beside the one named above (`dms_test_root_gw0`,
 `_gw1` …), which `tests/conftest.py` creates and drops again (KAN-627);
-`scripts/dev/check` and the nightly job run the lane this way.
+`scripts/dev/check` and the nightly run do it this way, the night in eight parts on
+eight machines (KAN-1661, ADR-537), cut by the measured times in `.github/suite-times.json`.
+To measure them again: `pytest -n auto -p tests.suite_parts_plugin --part 1/1`, then
+`python scripts/suite_parts.py times suite-part.json .github/suite-times.json`.
 
 **SQLite is a fast, optional convenience** (ADR-011): it never gates a merge
 and never counts as verification. Since KAN-661 the nightly workflow's

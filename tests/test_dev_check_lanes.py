@@ -533,7 +533,7 @@ def test_main_sets_the_layout_step_from_the_lanes_and_the_diff(check):
 def test_the_nightly_frontend_job_runs_the_layout_lane():
     import yaml
     jobs = yaml.safe_load((_CHECK.parents[2] / ".github" / "workflows" / "test.yml").read_text())["jobs"]
-    runs = [step.get("run", "") for step in jobs["frontend"]["steps"]]
+    runs = [step.get("run", "") for step in jobs["frontend-layout"]["steps"]]
     assert "npx playwright install --with-deps chromium" in runs
     assert runs.index("npx playwright install --with-deps chromium") < runs.index("npm run test:layout")
 
