@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { WorktimeDayRead, WorktimePresenceCorrectionRead, WorktimePresenceRead } from '../../api/types'
 import { formatDateOnly, formatHoursMinutes, formatMonth, isoWeekday, weekdayName } from '../../shared/format'
 import { shiftDay, wallClock } from '../../shared/zurichTime'
-import { dayText } from './period'
+import { dayText } from './dayText'
 
 /**
  * The days of «Meine Zeit» as a screen shows them (KAN-1876, Z.04): which ones, and their words. No sum is made here:

@@ -182,7 +182,12 @@
   "phone": {
     "back": "Back",
     "dayCount_one": "{{count, number}} day",
-    "dayCount_other": "{{count, number}} days"
+    "dayCount_other": "{{count, number}} days",
+    "hours": "Working time {{times}}",
+    "span": "{{from}} to {{to}}",
+    "noHours": "No working time is planned for today.",
+    "untilNow": "Today until now, {{time}}",
+    "endMissing": "Clock-out missing: {{day}}"
   },
   "sick": {
     "report": "Report sick",

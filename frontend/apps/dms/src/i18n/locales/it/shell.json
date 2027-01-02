@@ -160,6 +160,8 @@
   },
   "stamp": {
     "come": "Entrata",
+    "go": "Uscita",
+    "since": "presente dalle {{time}}",
     "goSince": "Uscita · presente dalle {{time}}",
     "goShort": "Uscita {{time}}",
     "came": "Entrata timbrata alle {{time}}.",
@@ -200,6 +202,7 @@
   },
   "phoneMenu": {
     "open": "Menu",
+    "allAreas": "Tutte le aree",
     "language": "Lingua",
     "languages": {
       "de": "Tedesco",

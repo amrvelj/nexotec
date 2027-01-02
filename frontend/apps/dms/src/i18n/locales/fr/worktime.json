@@ -188,7 +188,12 @@
     "back": "Retour",
     "dayCount_one": "{{count, number}} jour",
     "dayCount_many": "{{count, number}} jours",
-    "dayCount_other": "{{count, number}} jours"
+    "dayCount_other": "{{count, number}} jours",
+    "hours": "Temps de travail {{times}}",
+    "span": "de {{from}} à {{to}}",
+    "noHours": "Aucun temps de travail n'est prévu aujourd'hui.",
+    "untilNow": "Aujourd'hui jusqu'à maintenant, {{time}}",
+    "endMissing": "Départ manquant : {{day}}"
   },
   "sick": {
     "report": "Annoncer une maladie",

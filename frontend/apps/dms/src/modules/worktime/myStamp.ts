@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { useCommissioning } from '../../shared/commissioning/useCommissioning'
 import { BACKGROUND_REQUEST_HEADERS } from '../../shared/useNotifications'
+import { isTouchDevice } from '../../shared/PhoneStart'
 import { useRefusal } from '../../shared/useRefusal'
 import { wallClock, zurichToday } from '../../shared/zurichTime'
 import { worktimeKey, worktimePath } from './absenceQueries'
@@ -67,7 +68,7 @@ export function useMyStamp(): MyStamp {
 }
 
 /** Sends one stamp. The server's answer is the button's next state; a refusal, or no answer, reads it again. */
-export function useStamping({ dealershipId, refetch }: MyStamp, source: WorktimeStampWrite['source']) {
+export function useStamping({ dealershipId, refetch }: MyStamp) {
   const queryClient = useQueryClient()
   const { refusal, refuse, clear } = useRefusal('shell.stamp.failed')
   const [sending, setSending] = useState(false)
@@ -85,7 +86,8 @@ export function useStamping({ dealershipId, refetch }: MyStamp, source: Worktime
         // kept after a lost answer would play back a state that is hours old.
         const answer = await api.post<WorktimeStamped>(`${worktimePath(dealershipId)}/my-stamp`, {
           direction: offer.direction,
-          source,
+          // The device, not the screen: a phone may have the desktop's bar open, a PC the phone's page.
+          source: isTouchDevice() ? 'phone' : 'desktop',
           presenceId: offer.direction === 'go' ? offer.presenceId : null,
         } satisfies WorktimeStampWrite)
         // A read that set out before the stamp must not write over its answer.
@@ -105,7 +107,7 @@ export function useStamping({ dealershipId, refetch }: MyStamp, source: Worktime
         setSending(false)
       }
     },
-    [clear, dealershipId, queryClient, refetch, refuse, source],
+    [clear, dealershipId, queryClient, refetch, refuse],
   )
   return { stamp, sending, done, refusal, clear, after, setAfter }
 }

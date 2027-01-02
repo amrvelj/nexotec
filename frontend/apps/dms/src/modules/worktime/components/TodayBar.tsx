@@ -6,7 +6,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatHoursMinutes } from '../../../shared/format'
 import { minutesOf, wallClock } from '../../../shared/zurichTime'
 import { stampTime } from '../myStamp'
-import { dayText } from '../period'
+import { dayText } from '../dayText'
 
 /** Free room before the first and after the last thing drawn, in minutes. */
 const ROOM = 30

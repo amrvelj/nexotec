@@ -3,7 +3,7 @@
   "back": "Back",
   "menu": {
     "notifications": "Notifications",
-    "absences": "My absences"
+    "myTime": "My time"
   },
   "search": {
     "label": "Find a vehicle in the workshop",
@@ -14,7 +14,7 @@
     "loadError": "The search did not work."
   },
   "today": {
-    "heading": "Today",
+    "heading": "My work today",
     "none": "Nothing is planned for you today. Search above for a vehicle in the workshop.",
     "loadError": "Your work could not be loaded."
   },

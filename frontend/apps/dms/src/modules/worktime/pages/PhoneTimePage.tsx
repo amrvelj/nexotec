@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Stack } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
+import { LayoutDashboard } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { PhoneShell } from '@nexotec/ui-kit'
@@ -10,7 +11,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { closeOnly } from '../../../shared/closeOnly'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { PhoneShellMenu } from '../../../shared/PhoneShellMenu'
-import { usePhoneHome } from '../../../shared/PhoneStart'
+import { MY_TIME_PATH, useOpenAllAreas, usePhoneHome } from '../../../shared/PhoneStart'
 import { ScreenRefusal } from '../../../shared/routes/ScreenRefusal'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
@@ -20,27 +21,32 @@ import { AbsenceDetail } from '../components/AbsenceDetail'
 import { AbsenceDialog, type AbsenceAsk } from '../components/AbsenceDialog'
 import { PhoneDay } from '../components/PhoneDay'
 import { PhoneAbsences } from '../components/PhoneAbsences'
+import { PhoneToday } from '../components/PhoneToday'
 import { SickReportDialog } from '../components/SickReportDialog'
+import { StampControl } from '../components/StampControl'
+import { StampMissing } from '../components/StampMissing'
 
 /**
  * «Meine Zeit» on the phone (KAN-1873; Z.13) at `/my-time`, everybody's and behind no module: their own
- * absences, asking for one and reporting sick. `/time` leads here in a phone's window, so a notification's
- * `?absence=<id>` and `?day=` open here too. Back is the workshop's «Meine Arbeiten» for who works there, else the
- * start page.
+ * stamp and today (KAN-1876), their absences, asking for one and reporting sick. `/time` leads here in a phone's window, so a notification's
+ * `?absence=<id>` and `?day=` open here too. It is the first screen of everybody on
+ * a phone but the workshop's, for whom back is «Meine Arbeiten»: there its menu has «Alle Bereiche» in place of a way back.
  */
 export function PhoneTimePage() {
   const { t } = useTranslation()
   const { user, activeDealership } = useAuth()
   const navigate = useNavigate()
   const home = usePhoneHome()
+  const openAllAreas = useOpenAllAreas()
+  const isHome = home === MY_TIME_PATH
   const notice = useSessionNotice()
   const title = t('worktime.tabs.mine')
   return (
     <PhoneShell
       title={title}
       documentTitle={formatDocumentTitle(t, title)}
-      back={{ label: t('worktime.phone.back'), onClick: () => navigate(home) }}
-      actions={<PhoneShellMenu />}
+      back={isHome ? undefined : { label: t('worktime.phone.back'), onClick: () => navigate(home) }}
+      actions={<PhoneShellMenu entries={isHome ? [{ label: t('shell.phoneMenu.allAreas'), icon: LayoutDashboard, onSelect: openAllAreas }] : []} />}
       notice={notice}
     >
       {isPlatformStaff(user) ? (
@@ -76,7 +82,10 @@ function MyTime({ dealershipId, userId }: { dealershipId: string; userId: string
 
   return (
     <Stack gap="md">
+      <StampControl shape="phone" />
+      <StampMissing opened={day} onOpen={(missing) => patchUrl({ day: missing })} />
       {day && <PhoneDay key={day} dealershipId={dealershipId} userId={userId} day={day} />}
+      <PhoneToday full />
       <PhoneAbsences dealershipId={dealershipId} userId={userId} />
       {canAsk && (
         <Stack gap="sm">

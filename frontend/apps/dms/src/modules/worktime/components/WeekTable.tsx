@@ -11,7 +11,7 @@ import { calendarWeek, formatHoursMinutes } from '../../../shared/format'
 import { shiftDay, zurichToday } from '../../../shared/zurichTime'
 import { personDaysQuery } from '../dayQueries'
 import { halvesOf, monthText, rangeOf, rangeText, shownDays, type DaysView } from '../days'
-import { dayText } from '../period'
+import { dayText } from '../dayText'
 import { DayActions, DayNotes, Difference, PresenceTimes } from './DayParts'
 
 /** «Woche» | «Monat» (Z.04, FR-Z-04): each day with come, go, what was owed and worked. `opened` is the day a

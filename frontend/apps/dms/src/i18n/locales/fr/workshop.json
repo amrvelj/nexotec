@@ -3,7 +3,7 @@
   "back": "Retour",
   "menu": {
     "notifications": "Notifications",
-    "absences": "Mes absences"
+    "myTime": "Mon temps"
   },
   "search": {
     "label": "Chercher un véhicule à l'atelier",
@@ -14,7 +14,7 @@
     "loadError": "La recherche n'a pas fonctionné."
   },
   "today": {
-    "heading": "Aujourd'hui",
+    "heading": "Mes travaux aujourd'hui",
     "none": "Rien n'est planifié pour vous aujourd'hui. Cherchez ci-dessus un véhicule à l'atelier.",
     "loadError": "Vos travaux n'ont pas pu être chargés."
   },

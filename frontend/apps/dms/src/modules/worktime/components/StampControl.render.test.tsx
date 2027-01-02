@@ -38,6 +38,7 @@ function server(
   stamped?: () => unknown,
   session_ = session(),
   extra: (held: { state: WorktimeStampState }) => FakeRoute[] = () => [],
+  shape: 'bar' | 'phone' = 'bar',
 ) {
   const held = { state: { ...STATE, ...state } }
   const backend = installFakeBackend([
@@ -55,7 +56,7 @@ function server(
       },
     },
   ])
-  renderWithProviders(<StampControl />)
+  renderWithProviders(<StampControl shape={shape} />)
   return { ...backend, held }
 }
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-11T10:14:00Z') })
 })
 afterEach(async () => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   await i18n.changeLanguage('de')
 })
@@ -258,5 +260,53 @@ describe('after «Kommen» (KAN-1876)', () => {
     const notice = await dialogNamed('shell.stamp.notice.title')
     await press(notice, 'shell.stamp.notice.understood')
     expect(await within(notice).findByRole('alert')).toHaveTextContent(/\S/)
+  })
+})
+
+describe('StampControl on the phone (KAN-1876; Z.12, Z.13)', () => {
+  const phone = (...rest: [] | [Partial<WorktimeStampState>, (() => unknown)?]) => server(rest[0], rest[1], session(), () => [], 'phone')
+  /** What works the window: a finger, or a mouse. */
+  const workedBy = (pointer: 'coarse' | 'fine') =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === `(pointer: ${pointer})`, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+    }))
+
+  it('says what time it is now, stamps, and then since when', async () => {
+    workedBy('coarse')
+    const backend = phone()
+    expect(await come()).toHaveTextContent('KommenMo 11.01. · 11:14')
+    await userEvent.click(await come())
+    expect(await go()).toHaveTextContent('Gehenda seit 07:28')
+    expect(backend.callsTo(PATH, 'POST').map((call) => call.body)).toEqual([{ direction: 'come', source: 'phone', presenceId: null }])
+    // The second tap of a double tap.
+    await userEvent.click(await go())
+    expect(backend.callsTo(PATH, 'POST')).toHaveLength(1)
+  })
+
+  it('tells the device and not the screen: a PC that opened the phone’s page is a PC', async () => {
+    workedBy('fine')
+    const backend = phone()
+    await userEvent.click(await come())
+    await go()
+    expect(backend.callsTo(PATH, 'POST')[0].body).toMatchObject({ source: 'desktop' })
+  })
+
+  it('and a phone with the desktop’s bar open is a phone', async () => {
+    workedBy('coarse')
+    const backend = server()
+    await userEvent.click(await come())
+    await go()
+    expect(backend.callsTo(PATH, 'POST')[0].body).toMatchObject({ source: 'phone' })
+  })
+
+  it('says a refusal below the button, even the one that takes it away', async () => {
+    const backend = phone({}, () => {
+      backend.held.state = { ...STATE, stamps: false }
+      return status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'worktime_person_does_not_stamp' } } })
+    })
+    await userEvent.click(await come())
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.reasons.worktime_person_does_not_stamp'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Kommen' })).not.toBeInTheDocument())
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

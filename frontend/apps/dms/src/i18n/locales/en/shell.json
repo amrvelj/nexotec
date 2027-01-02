@@ -159,6 +159,8 @@
   },
   "stamp": {
     "come": "Clock in",
+    "go": "Clock out",
+    "since": "in since {{time}}",
     "goSince": "Clock out · in since {{time}}",
     "goShort": "Clock out {{time}}",
     "came": "Clocked in at {{time}}.",
@@ -199,6 +201,7 @@
   },
   "phoneMenu": {
     "open": "Menu",
+    "allAreas": "All areas",
     "language": "Language",
     "languages": {
       "de": "German",

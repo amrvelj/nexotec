@@ -3,7 +3,7 @@
   "back": "Indietro",
   "menu": {
     "notifications": "Notifiche",
-    "absences": "Le mie assenze"
+    "myTime": "Il mio tempo"
   },
   "search": {
     "label": "Cerca un veicolo in officina",
@@ -14,7 +14,7 @@
     "loadError": "La ricerca non ha funzionato."
   },
   "today": {
-    "heading": "Oggi",
+    "heading": "I miei lavori di oggi",
     "none": "Oggi non c'è niente di pianificato per lei. Cerchi sopra un veicolo in officina.",
     "loadError": "Non è stato possibile caricare i suoi lavori."
   },

@@ -22,6 +22,7 @@ paths:
   - "frontend/apps/dms/src/modules/worktime/day*.ts"
   - "frontend/apps/dms/src/modules/worktime/presenceForm.ts"
   - "frontend/apps/dms/src/modules/worktime/components/*Day*"
+  - "frontend/apps/dms/src/modules/worktime/components/*Today*"
   - "frontend/apps/dms/src/modules/worktime/components/WeekTable*"
   - "frontend/apps/dms/src/modules/worktime/components/*EndDialog*"
   - "frontend/apps/dms/src/modules/worktime/components/*Correction*"
@@ -73,6 +74,10 @@ ADR-522. Written by KAN-1876 (2026-12-30); loads beside worktime.md. -->
   Idempotency-Key: a second «Kommen» finds the first, a «Gehen» names its presence. It is the kit's
   `leadingAction` (`Topbar`), measured, no width of a word written down: its room comes off the search, never off the
   breadcrumb, which is cut no more than without the button (KAN-946; `topbarBreadcrumb.layout.ts`).
+- **On the phone (`shape="phone"`, `StampPhoneButton`)** it is the first thing on `/workshop` (Z.12) and `/my-time` (Z.13), the first screen of
+  everybody else (`shared/PhoneStart.tsx`, `ui-shell.md`). `source` is the device a finger or a mouse works (`isTouchDevice`), never the
+  screen. Below it «Heute» (`PhoneToday`), for who stamps only: the working time of today, and in `/my-time` the times, the sum and
+  the buttons too; there `StampMissing` lists the days whose «Gehen» is missing, as the phone has no week.
 - **After «Kommen», which is written first (`AfterStampDialogs`):** the notice on what is recorded, once per person, kept by
   «Verstanden» alone; then each missing «Gehen», the latest first. No time is proposed. Their texts are the shell's: every screen can show them.
 - **«Meine Zeit» (`TodayBar`, `WeekTable`):** which buttons a day has, and whether they ask for a reason, is its `may`; no

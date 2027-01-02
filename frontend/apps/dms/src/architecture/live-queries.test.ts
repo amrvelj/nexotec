@@ -40,6 +40,7 @@ describe('query freshness (KAN-993)', () => {
     ['shared/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
     ['modules/worktime/myStamp.ts', /\/my-stamp`/, 1], // «Kommen» / «Gehen»: stamped on the phone, seen on the PC (KAN-1876)
     ['modules/worktime/pages/TimePage.tsx', /personDaysQuery\(dealershipId, userId, now, now, \{ poll: true \}\)/, 1], // today, whose sum grows by itself (KAN-1876)
+    ['modules/worktime/components/PhoneToday.tsx', /personDaysQuery\(dealershipId, userId, now, now, \{ poll: true \}\)/, 1], // the same on the phone
     ['shared/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session
     ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/autoscout24`/, 1], // publishing status (one marketplace, KAN-949)

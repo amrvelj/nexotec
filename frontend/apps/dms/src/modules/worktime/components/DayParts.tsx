@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, Group, Stack, Text } from '@mantine/core'
+import { Box, Button, Flex, Group, Stack, Text } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Badge, fontFamilyMono, semantic } from '@nexotec/ui-kit'
@@ -9,7 +9,7 @@ import { closeOnly } from '../../../shared/closeOnly'
 import { entryName } from '../../../shared/displayNames'
 import { worktimeKey } from '../absenceQueries'
 import { correctionText, signedHoursMinutes, timesText } from '../days'
-import { dayText } from '../period'
+import { dayText } from '../dayText'
 import { AbsenceLabel } from './AbsenceLabel'
 import { AddPresenceDialog } from './AddPresenceDialog'
 import { CorrectionDialog } from './CorrectionDialog'
@@ -60,6 +60,7 @@ export function PresenceTimes({ presences }: { presences: WorktimePresenceRead[]
 export function DayNotes({ day }: { day: WorktimeDayRead }) {
   const { t, i18n } = useTranslation()
   const locale = useLocale()
+  if (day.nonWorking.length === 0 && day.absences.length === 0 && day.presences.every((presence) => presence.corrections.length === 0)) return null
   return (
     <Stack gap={4} align="flex-start">
       {day.nonWorking.map((entry) => (
@@ -102,8 +103,9 @@ export function Difference({ minutes, bold = false }: { minutes: number; bold?: 
   )
 }
 
-/** What the reader may do to the day, by its `may`: give a missing end, correct, add a time nobody stamped. */
-export function DayActions({ dealershipId, userId, day }: { dealershipId: string; userId: string; day: WorktimeDayRead }) {
+/** What the reader may do to the day, by its `may`: give a missing end, correct, add a time nobody stamped.
+ * `touch`: of a thumb's size, for the phone. */
+export function DayActions({ dealershipId, userId, day, touch = false }: { dealershipId: string; userId: string; day: WorktimeDayRead; touch?: boolean }) {
   const { t } = useTranslation()
   const locale = useLocale()
   const queryClient = useQueryClient()
@@ -124,17 +126,17 @@ export function DayActions({ dealershipId, userId, day }: { dealershipId: string
     },
   }
   const action = (kind: 'end' | 'correct' | 'add', key: string) => (
-    <Button variant="subtle" size="compact-sm" aria-label={`${t(key)}: ${dayText(day.day, locale)}`} onClick={() => setDialog({ kind, day })}>
+    <Button {...(touch ? { variant: 'default', h: 44 } : { variant: 'subtle', size: 'compact-sm' })} aria-label={`${t(key)}: ${dayText(day.day, locale)}`} onClick={() => setDialog({ kind, day })}>
       {t(key)}
     </Button>
   )
   return (
     <>
-      <Stack gap={4} align="flex-end">
+      <Flex gap={touch ? 'xs' : 4} direction={touch ? 'row' : 'column'} align="flex-end" wrap={touch ? 'wrap' : undefined}>
         {missing && action('end', 'worktime.days.giveEnd')}
         {day.presences.some((presence) => presence.may.correct) && action('correct', 'worktime.days.correct')}
         {day.may.add && action('add', 'worktime.days.add')}
-      </Stack>
+      </Flex>
       {asked && <MissingEndDialog {...forDialog} missing={{ ...asked, day: dialog.day.day }} reasonField={asked.may.completeNeedsReason ? ReasonField : undefined} />}
       {dialog?.kind === 'correct' && <CorrectionDialog {...forDialog} day={dialog.day} />}
       {dialog?.kind === 'add' && <AddPresenceDialog {...forDialog} userId={userId} day={dialog.day} />}

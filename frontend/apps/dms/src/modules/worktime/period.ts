@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { WorktimeAbsencePeriodRead, WorktimeAbsencePeriodWrite } from '../../api/types'
-import { formatDateOnly, isoWeekday, weekdayName } from '../../shared/format'
+import { isoWeekday, weekdayName } from '../../shared/format'
+import { dayText } from './dayText'
 
 /**
  * The period of an absence (KAN-1873, FR-Z-15) as a form and as text: from the first to the last day,
@@ -97,12 +98,6 @@ export function periodProblems(form: PeriodForm): Partial<Record<PeriodField, st
   }
   if (form.weekly && form.weekdays.length === 0) problems.weekdays = 'weekdays'
   return problems
-}
-
-/** «Do 06.05.2027», or «Do 06.05.» without the year. */
-export function dayText(day: string, locale: string, withYear = true): string {
-  const date = formatDateOnly(day, locale)
-  return `${weekdayName(isoWeekday(day), locale)} ${withYear ? date : date.slice(0, 6)}`
 }
 
 /** «Do 06.05. bis Fr 07.05.2027», «Fr 16.07.2027, Vormittag», «jede Woche Mo, Di: …, ohne Mo 12.04.2027». */

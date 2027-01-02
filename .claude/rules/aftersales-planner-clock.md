@@ -78,8 +78,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   for all jobs of the order, whose one version they carry; Start and Stop never wait (KAN-1690, ADR-467, `phone/useOrderChange.ts`); one nobody answered frees them once the job is read again (KAN-1719).
   A change is a mutation of the app's cache naming its button and job (`phone/jobChanges.ts`), never page state: a refusal, an unanswered one and
   a question about a colleague left open show on whichever phone screen he is by then (`usePhoneNotice`), until closed or the job's next change (KAN-1702, ADR-505). The job's positions carry everybody's
-  `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
-  never on a timer, the search after a 400 ms pause. The workshop notifications
+  `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). On top of P1 stand worktime's `StampControl` and `PhoneToday` (KAN-1876).
+  Reads refetch on focus and after his own actions, never on a timer, the search after a 400 ms pause. The workshop notifications
   link to `/workshop/jobs/{jobId}`. The desk's D3 «Arbeit & Zeit» (4c, `WorkTimeTab.tsx`): per labour position the
   offered time in its unit and everybody's clocks in hours and minutes with the factor taken at the start
   (the desk-only `OrderClockRead.countedTimeFactor` — the phone's Decimals stay times, check 25) and every correction kept beneath its clock; D21 on a stopped clock (`service_orders`

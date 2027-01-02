@@ -105,8 +105,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
-  that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; `/time`
-  opens `/my-time` there (`worktime.md`); nothing else redirects, and no sidebar entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
+  that may write `workshop_clock` in a Betrieb with Aftersales, `/my-time` for any other that may write `own_time` (KAN-1876;
+  its menu's «Alle Bereiche» opens the desktop shell, for this tab) — by capability and width, never a role table; `/time`
+  opens `/my-time` there; nothing else redirects. Opened so, either gives way to the start page once the window is a desktop's with
   a mouse (`useReturnToDesktopStart`, KAN-946); a phone on its side keeps it.
 - **The screens of «Verwaltung»** — menus with link tabs, «Erweitert», their one title and breadcrumb, moved
   addresses: `platform-admin-access.md`.

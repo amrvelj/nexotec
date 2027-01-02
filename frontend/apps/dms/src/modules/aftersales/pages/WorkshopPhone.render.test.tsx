@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { PhoneStart } from '../../../shared/PhoneStart'
+import { aDay, personDays } from '../../worktime/test/dayFixtures'
 import { WorkshopJobPage } from './WorkshopJobPage'
 import { WorkshopMyDayPage } from './WorkshopMyDayPage'
 import {
@@ -103,6 +104,25 @@ describe('P1 «Meine Arbeiten» (KAN-814 part 4b)', () => {
     expect(screen.getByTestId('workshop-running-banner')).toHaveTextContent(
       t('workshop.running.banner', { time: '09:32', subject: `VD 498605 · ${title} · Filter` }),
     )
+  })
+
+  it('has his own stamp and his working time of today above his work, for who stamps (KAN-1876, Z.12)', async () => {
+    const backend = installFakeBackend([
+      { ...me, handler: () => ({ ...technicianSession, writableCapabilities: [...technicianSession.writableCapabilities, 'own_time'] }) },
+      { method: 'GET', match: /\/technician\/today$/, handler: () => myDay({ jobs: [card()] }) },
+      { method: 'GET', match: /\/worktime\/my-stamp$/, handler: () => ({ stamps: true, open: null, missing: [], noticeDue: false, hoursToday: [] }) },
+      { method: 'GET', match: /\/worktime\/people\/[^/]+\/days/, handler: ({ params }) => personDays([aDay(params.get('from')!)]) },
+    ])
+    renderAt('/workshop')
+    const come = await screen.findByRole('button', { name: 'Kommen' })
+    const today = await screen.findByRole('region', { name: 'Heute' })
+    await within(today).findByText('Arbeitszeit 07:30 bis 12:00, 13:00 bis 17:00')
+    expect(within(today).queryAllByRole('button')).toHaveLength(0)
+    const first = await screen.findByTestId('workshop-job-card')
+    expect(come.compareDocumentPosition(today)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(today.compareDocumentPosition(screen.getByTestId('workshop-me'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(today.compareDocumentPosition(first)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(backend.callsTo(/\/worktime\/people\/[^/]+\/days/, 'GET')).toHaveLength(1)
   })
 
   it('says so when nothing is planned for him today', async () => {

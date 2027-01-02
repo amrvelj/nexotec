@@ -159,6 +159,8 @@
   },
   "stamp": {
     "come": "Kommen",
+    "go": "Gehen",
+    "since": "da seit {{time}}",
     "goSince": "Gehen · da seit {{time}}",
     "goShort": "Gehen {{time}}",
     "came": "Kommen um {{time}} gestempelt.",
@@ -199,6 +201,7 @@
   },
   "phoneMenu": {
     "open": "Menü",
+    "allAreas": "Alle Bereiche",
     "language": "Sprache",
     "languages": {
       "de": "Deutsch",
