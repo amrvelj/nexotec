@@ -158,6 +158,38 @@
       "serviceOrder": "Ordre d'atelier"
     }
   },
+  "stamp": {
+    "come": "Arrivée",
+    "go": "Départ",
+    "since": "présent depuis {{time}}",
+    "goSince": "Départ · présent depuis {{time}}",
+    "goShort": "Départ {{time}}",
+    "came": "Arrivée timbrée à {{time}}.",
+    "went": "Départ timbré à {{time}}.",
+    "failed": "Votre timbrage n'a pas été enregistré. Veuillez réessayer.",
+    "missing": {
+      "title": "Départ manquant",
+      "question": "Le {{weekday}} {{day}}, vous êtes arrivé à {{time}}. À quelle heure êtes-vous parti ?",
+      "later": "Plus tard"
+    },
+    "times": {
+      "come": "Arrivée",
+      "go": "Départ",
+      "nextDay": "Le lendemain seulement",
+      "missingCome": "Indiquez l'heure de votre arrivée.",
+      "missingGo": "Indiquez l'heure de votre départ.",
+      "goBeforeCome": "C'est avant l'arrivée à {{time}}.",
+      "goBeforeComeOrNextDay": "C'est avant l'arrivée à {{time}}. Était-ce le lendemain ?",
+      "failed": "L'enregistrement n'a pas pu être effectué."
+    },
+    "notice": {
+      "title": "Ce qui est enregistré quand vous timbrez",
+      "recorded": "L'heure de votre arrivée et de votre départ, et si vous timbrez au PC ou au téléphone.",
+      "noPlace": "Jamais l'endroit où se trouve votre téléphone.",
+      "whoSees": "Vos heures sont visibles pour vous, votre supérieur et les Betriebs-Admins. Si une heure est corrigée, l'ancienne reste visible.",
+      "understood": "Compris"
+    }
+  },
   "commissioning": {
     "banner": "Vous travaillez dans l'entreprise {{name}}",
     "end": "Terminer",
@@ -170,6 +202,7 @@
   },
   "phoneMenu": {
     "open": "Menu",
+    "allAreas": "Tous les domaines",
     "language": "Langue",
     "languages": {
       "de": "Allemand",

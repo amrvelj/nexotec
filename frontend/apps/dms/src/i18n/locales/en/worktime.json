@@ -182,7 +182,12 @@
   "phone": {
     "back": "Back",
     "dayCount_one": "{{count, number}} day",
-    "dayCount_other": "{{count, number}} days"
+    "dayCount_other": "{{count, number}} days",
+    "hours": "Working time {{times}}",
+    "span": "{{from}} to {{to}}",
+    "noHours": "No working time is planned for today.",
+    "untilNow": "Today until now, {{time}}",
+    "endMissing": "Clock-out missing: {{day}}"
   },
   "sick": {
     "report": "Report sick",
@@ -193,5 +198,64 @@
     },
     "needsApproval": "Needs an approval. The absence stays requested until somebody decides.",
     "longer": "If it lasts longer than today, choose «Request absence»."
+  },
+  "today": {
+    "title": "Today",
+    "day": "Today, {{day}}",
+    "since": "Here since {{time}}",
+    "left": "Left at {{time}}",
+    "notYet": "Not clocked in yet",
+    "untilNow": "until now, {{time}}",
+    "soFar": "today"
+  },
+  "days": {
+    "title": "Working time",
+    "week": "Week {{week}} · {{range}}",
+    "views": {
+      "week": "Week",
+      "month": "Month"
+    },
+    "previous": {
+      "week": "Previous week",
+      "month": "Previous month"
+    },
+    "next": {
+      "week": "Next week",
+      "month": "Next month"
+    },
+    "columns": {
+      "day": "Day",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "notes": "Note",
+      "target": "Target",
+      "actual": "Actual",
+      "difference": "Difference"
+    },
+    "through": "up to {{day}}",
+    "since": "from {{time}}",
+    "loadError": "The working time could not be loaded.",
+    "hoursUnknown": "Your working hours are not entered yet. A Betriebs-Admin enters them in the administration.",
+    "breaksTakenOff": "Unpaid breaks are taken off target and actual.",
+    "breaksTakenOffActual": "Unpaid breaks are taken off actual.",
+    "source": {
+      "desktop": "PC",
+      "phone": "phone",
+      "entered": "by hand"
+    },
+    "stampedFromTo": "Clock in: {{start}} · Clock out: {{end}}",
+    "stampedFrom": "Clock in: {{start}}",
+    "added": "{{times}} added by {{name}}, {{day}}",
+    "ended": "Clock out {{time}} added by {{name}}, {{day}}",
+    "corrected": "{{before}} corrected to {{times}} by {{name}}, {{day}}",
+    "correct": "Correct",
+    "correctTitle": "Correct {{day}}",
+    "which": "Which time?",
+    "oldTimeKept": "The old time is kept.",
+    "add": "Add time",
+    "addTitle": "Add time, {{day}}",
+    "stillHere": "If you are still here, leave «Clock out» empty.",
+    "giveEnd": "Add clock-out",
+    "reasonOptional": "Reason, optional"
   }
 }

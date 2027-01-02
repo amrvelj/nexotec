@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { enterDate, enterTime } from '../../../test/enterDate'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
+import { personDays } from '../test/dayFixtures'
 import { TimePage } from './TimePage'
 
 // KAN-1873 — «Zeit» (Z.04), «Absenz beantragen» (Z.05) and one absence with its decisions.
@@ -101,6 +102,7 @@ function install({ extra = [], mine = [], led = [], writable = ALL_GATED_CAPABIL
     { method: 'GET', match: at('absence-choices'), handler: () => ({ items: CHOICES }) },
     { method: 'GET', match: at('people-i-lead'), handler: () => ({ items: led, all: false }) },
     { method: 'GET', match: at('people/marco/absences'), handler: () => ({ items: mine }) },
+    { method: 'GET', match: /\/worktime\/people\/marco\/days/, handler: () => personDays([]) },
     { method: 'GET', match: /\/worktime\/people\/[^/]+\/absence-preview/, handler: () => answer },
   ])
 }

@@ -38,7 +38,8 @@ else corrected the person's clock (KAN-814 part 3b, decision 81), from
 `aftersales.service_order_clock.corrected`. Its fifth: a quality check of an order
 the person clocked on failed (KAN-815, decision 58), from
 `aftersales.service_order_quality_check.failed`. And the five of an absence (KAN-1873), from
-worktime's `worktime.absence.*` facts: none of them names the category (Z-RULE-4).
+worktime's `worktime.absence.*` facts: none of them names the category (Z-RULE-4). And a working time
+somebody else wrote by hand (KAN-1876), from `worktime.day.corrected`.
 """
 
 import dataclasses
@@ -116,6 +117,9 @@ class NotificationEventCode(str, enum.Enum):
     ABSENCE_APPROVED = "assignment.absence_approved"
     ABSENCE_REFUSED = "assignment.absence_refused"
     ABSENCE_CHANGED = "assignment.absence_changed"
+    # KAN-1876 (Z-RULE-1; ADR-172): somebody else corrected or added working time of the person.
+    # Raised by `consumers.handle_worktime_day_corrected_message`.
+    WORKTIME_CORRECTED = "assignment.worktime_corrected"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -462,6 +466,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Vos absences ont été modifiées",
             "it": "Le sue assenze sono state modificate",
             "en": "Your absences were changed",
+        },
+    ),
+    _assignment(
+        NotificationEventCode.WORKTIME_CORRECTED,
+        "worktimeCorrected",
+        {
+            "de": "Ihre Arbeitszeit wurde korrigiert",
+            "fr": "Votre temps de travail a été corrigé",
+            "it": "Il suo tempo di lavoro è stato corretto",
+            "en": "Your working time was corrected",
         },
     ),
 )

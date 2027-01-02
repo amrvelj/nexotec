@@ -135,14 +135,15 @@ def _seed(client, engine, dealership_id, headers, manager):
     from app.vehicle.models.configuration import ConfigurationMatchMethod, ConfigurationMode, ConfigurationSource
     from app.vehicle.schemas.configuration import ConfigurationCreate
     from app.vehicle.services import configuration as configuration_service
-    from app.worktime.services import absences
+    from app.worktime.models.presence import PresenceSource
+    from app.worktime.services import absences, stamps
     from app.worktime.services.absence_periods import PeriodEntry
     from app.worktime.services.break_facts import publish_break_changed
     from app.worktime.services.categories import list_categories
     from app.worktime.services.starting_set import ensure_starting_set
     from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
     from tests.identapi_support import make_provider
-    from tests.worktime_support import add_break, add_pattern, add_person, add_template
+    from tests.worktime_support import add_break, add_pattern, add_person, add_template, presence_correction
 
     contact = client.post(
         "/v1/contacts",
@@ -233,12 +234,17 @@ def _seed(client, engine, dealership_id, headers, manager):
             name="Bremsen",
         )
         person = add_person(session, tenant, uuid.UUID(manager["id"]))
-        add_pattern(session, person)
+        add_pattern(session, person, valid_from=dt.date(2026, 1, 1))
         apply_person_hours(
             session, dealership_id=tenant, user_id=person.user_id, version=1, patterns=[]
         )
         add_template(session, tenant)
         publish_break_changed(session, add_break(session, tenant))
+        presence = stamps.stamp(
+            session, dealership_id=tenant, user_id=person.user_id, direction=stamps.Direction.COME,
+            source=PresenceSource.DESKTOP,
+        ).presence
+        session.add(presence_correction(presence, by=person.user_id))
         ensure_starting_set(session, dealership_id=tenant)
         kind = list_categories(session, dealership_id=tenant, include_inactive=False)[0]
         absences.enter(
@@ -319,6 +325,8 @@ def test_a_seeded_betriebs_export_holds_exactly_its_rows(client, export_store, e
         ("worktime", "worktime_absence"): 1,
         ("worktime", "worktime_absence_change"): 0,
         ("worktime", "worktime_absence_history"): 1,
+        ("worktime", "worktime_presence"): 1,
+        ("worktime", "worktime_presence_correction"): 1,
     }
     assert {key: len(rows_in(archive, *key)) for key in by_hand} == by_hand
     # No row of the other Betrieb (its own id never appears as an owner).

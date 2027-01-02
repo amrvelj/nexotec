@@ -192,6 +192,11 @@
       "body": "{{actorName}} ha modificato la sua assenza. È ora registrata {{period}}.",
       "body_entered": "{{actorName}} ha registrato per lei un'assenza {{period}}.",
       "body_cancelled": "{{actorName}} ha annullato la sua assenza {{period}}."
+    },
+    "worktimeCorrected": {
+      "title": "Il suo tempo di lavoro è stato corretto",
+      "body": "{{actorName}} ha corretto il suo tempo di lavoro del {{day}}. Il motivo è indicato in quel giorno.",
+      "body_added": "{{actorName}} ha aggiunto per lei tempo di lavoro per il {{day}}. Il motivo è indicato in quel giorno."
     }
   },
   "recoveryActions": {

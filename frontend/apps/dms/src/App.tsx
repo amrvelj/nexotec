@@ -111,7 +111,7 @@ const WithoutOrderListPage = lazyPage(() => import('./modules/parts/pages/Withou
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage', ['sales', 'workshop'])
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage', ['sales', 'workshop'])
 const ServiceOrderClosingPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderClosingPage'), 'ServiceOrderClosingPage', ['sales', 'workshop'])
-const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop'])
+const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop', 'worktime'])
 const WorkshopJobPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopJobPage'), 'WorkshopJobPage', ['workshop'])
 const WorkshopNotificationsPage = lazyPage(
   () => import('./modules/aftersales/pages/WorkshopNotificationsPage'),

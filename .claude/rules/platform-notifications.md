@@ -78,7 +78,8 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   `recordedBy` is not him) and `assignment.workshop_clock_added` (`…_on_workshop_clock_added`), and KAN-1873's five of an absence
   (`handle_absence_message` of `worktime.absence.*`: `assignment.absence_requested`/`_reported` to
   `list_superiors_of`, `_approved`/`_refused`/`_changed` to the person, never for their own act, body per
-  `occasion`; **no text and no parameter names the category**, Z-RULE-4). From
+  `occasion`; **no text and no parameter names the category**, Z-RULE-4), and KAN-1876's `assignment.worktime_corrected`
+  (`…_on_worktime_corrected` of `worktime.day.corrected`: the person, linking to `/time`). From
   another context `notify` would write
   platform's tables in that context's transaction (rule 12, ADR-047): **ADR-172 is the design** — the
   context states its own outbox fact and platform's consumer raises the notification on its own

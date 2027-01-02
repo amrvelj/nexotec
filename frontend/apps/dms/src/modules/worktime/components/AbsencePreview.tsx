@@ -6,7 +6,8 @@ import type { WorktimeAbsencePreview } from '../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { entryName } from '../../../shared/displayNames'
-import { dayText, periodText } from '../period'
+import { dayText } from '../dayText'
+import { periodText } from '../period'
 import { AbsenceLabel } from './AbsenceLabel'
 
 type Skipped = WorktimeAbsencePreview['skipped'][number]

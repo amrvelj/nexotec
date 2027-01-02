@@ -13,6 +13,7 @@ import { JobCard } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
 import { usePhoneNotice } from '../phone/PhoneNotice'
+import { PhoneToday, StampControl } from '../../worktime'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
@@ -63,6 +64,9 @@ export function WorkshopMyDayPage() {
   return (
     <PhoneShell title={t('workshop.title')} documentTitle={formatDocumentTitle(t, t('workshop.title'))} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
+        {/* KAN-1876 (Z.12): his own «Kommen» / «Gehen» and working time of today, worktime's, above his work. */}
+        <StampControl shape="phone" />
+        <PhoneToday />
         {name && (
           <Text fw={600} data-testid="workshop-me">
             {name}

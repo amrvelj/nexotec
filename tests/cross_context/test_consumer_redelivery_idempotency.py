@@ -2114,6 +2114,31 @@ def _absence_told(event_type: str) -> Fixture:
     return fixture
 
 
+def _worktime_corrected(db_session, engine, monkeypatch):
+    """KAN-1876: Sandra corrected Marco's working time, stated by the real producer: he is told once."""
+
+    from app.platform.identity.models.notification import Notification
+    from app.worktime.services.day_facts import DAY_CORRECTED_EVENT, DayCorrection, publish_day_corrected
+    from tests.workshop_job_stopped_support import technician
+    from tests.worktime_support import add_person, presence
+
+    dealership = _dealership(db_session)
+    marco = technician(db_session, dealership.id, name="Marco")
+    came = dt.datetime(2027, 1, 4, 6, 28, tzinfo=dt.UTC)
+    row = presence(add_person(db_session, dealership.id, marco.id, "Marco"), came, came + dt.timedelta(hours=4))
+    db_session.add(row)
+    db_session.flush()
+    publish_day_corrected(
+        db_session, row, DayCorrection.TIMES, user_id=marco.id, corrected_by=uuid.uuid4(), corrected_by_name="Sandra"
+    )
+    db_session.commit()
+
+    def notices(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == marco.id))
+
+    return _message(db_session, DAY_CORRECTED_EVENT, row.id), notices
+
+
 def _absence_category_names_on_dealership_updated(db_session, engine, monkeypatch):
     """KAN-1873 (KAN-841's rule) — the Betrieb's correspondence language changed: its absence
     categories that are still samples renamed once (one `starting_set_renamed` audit row)."""
@@ -2241,6 +2266,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.absence_notification_on_approved": _absence_told("worktime.absence.approved"),
     "platform.absence_notification_on_changed": _absence_told("worktime.absence.changed"),
     "platform.absence_notification_on_cancelled": _absence_told("worktime.absence.cancelled"),
+    "platform.assignment_notification_on_worktime_corrected": _worktime_corrected,
     "inventory.listings_withdrawn_on_offboarded": _listings_withdrawn_on_offboarded,
     "integration.connections_disabled_on_offboarded": _connections_disabled_on_offboarded,
     "integration.marketplace_connections_disabled_on_withdrawn": _marketplace_connections_disabled_on_withdrawn,

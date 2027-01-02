@@ -1,13 +1,16 @@
-import type { ComponentType, CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { slate, spacing, zIndex } from "../tokens";
 import type { BreadcrumbSegment } from "./BreadcrumbContext";
 import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
 
 /** The global search box's width (§ Topbar). */
 const SEARCH_WIDTH = 560;
-/** What the search leaves of a bar too narrow for its whole width: the two gaps, the widest «+ Neu»
- * (French) and a breadcrumb cut to its least. */
-const BESIDE_SEARCH = 270;
+/** What a bar too narrow for the search's whole width keeps for the breadcrumb, beside the actions and the
+ * gaps: the root's icon, two segments cut to their least and a short last one. */
+const TRAIL_LEAST = 170;
+/** What shrinks first — the search before the trail, the leading segments before the record's name. So large
+ * because the other one shrinks along by its share: a twentieth of a pixel already draws the «…». */
+const GIVES_WAY_FIRST = 1_000_000;
 
 type LinkLike = ComponentType<{
   to: string;
@@ -52,16 +55,25 @@ export interface TopbarProps {
    * DMS's «+ Neu». The kit draws only the slot; the app brings the control
    * and every string in it. */
   actions?: ReactNode;
+  /** KAN-1876: one more action, left of `actions` — the DMS's «Kommen» /
+   * «Gehen», for who stamps. Its room comes off the search, never off the
+   * breadcrumb, which is cut no more than without it (KAN-946). */
+  leadingAction?: ReactNode;
 }
 
 /**
  * § Topbar. Fixed 60px: breadcrumb left, global search centred while the
  * breadcrumb fits (KAN-946: a longer one takes the space right of it), the
- * app's `actions` at the right end (KAN-1259: «+ Neu»), nothing else — account chrome (language, sign out) lives in the sidebar's
+ * app's `actions` at the right end (KAN-1259: «+ Neu»; KAN-1876: the stamp left of it), nothing else — account chrome (language, sign out) lives in the sidebar's
  * account cluster, the only place it appears in the product (revised
  * 2026-08-16).
  */
-export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, actions }: TopbarProps) {
+export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, actions, leadingAction }: TopbarProps) {
+  const [slot, actionsWidth] = useMeasuredWidth();
+  const [leading, leadingWidth] = useMeasuredWidth();
+  const free = `100% - 2 * ${spacing.lg} - ${actionsWidth}px`;
+  const centred = `(100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2`;
+  const leadingRoom = leadingWidth > 0 ? `(${leadingWidth}px + ${spacing.sm})` : "0px";
   return (
     <header
       style={{
@@ -70,17 +82,7 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
         position: "sticky",
         top: 0,
         zIndex: zIndex.stickyBar,
-        display: "grid",
-        // KAN-946 (Anto, 2026-12-11, option 1): the search is centred on the
-        // bar while the breadcrumb fits beside it — the left column is at
-        // least half the space the search leaves — and the breadcrumb takes the
-        // free space right of the search when it needs more: the left track
-        // grows to the trail's own width, as far as the bar allows, and the
-        // right one gives way — down to the width of its actions, never below
-        // (KAN-910 criterion 37). Only a bar too narrow for all still cuts the
-        // trail (KAN-301's ellipsis). Below the supported widths the search gives
-        // way too, so the bar is never wider than the window.
-        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) min(${SEARCH_WIDTH}px, 100% - ${BESIDE_SEARCH}px) minmax(max-content, 1fr)`,
+        display: "flex",
         alignItems: "center",
         gap: spacing.lg,
         padding: `0 ${spacing.xl}`,
@@ -89,15 +91,50 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
         borderBottom: `1px solid ${slate[2]}`,
       }}
     >
-      <div style={{ minWidth: 0 }}>
+      {/* KAN-946 (Anto, 2026-12-11, option 1): the search is centred on the bar
+          while the breadcrumb fits beside it — the trail's box is at least half
+          the space the search leaves — and a longer trail takes the free space
+          right of the search, down to the width of the actions, never below
+          (KAN-910 criterion 37). Wide actions leave less than that half: the
+          search then stands left of the middle, as far as they need. */}
+      <div style={{ flex: "0 1 auto", minWidth: `min(${centred}, ${free} - ${SEARCH_WIDTH}px)` }}>
         <Breadcrumb segments={withRoot(breadcrumb, breadcrumbRoot)} linkComponent={linkComponent ?? DefaultLink} />
       </div>
-      <div>{search && <GlobalSearch {...search} />}</div>
-      <div data-topbar-actions style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
+      {/* When all three do not fit, the search gives way first, by no more than
+          the leading action takes (KAN-1876); then the trail is cut (KAN-301's
+          ellipsis), as it is without that action. Below the supported widths the
+          search gives way further, so the bar is never wider than the window. */}
+      <div style={{ flex: `0 ${GIVES_WAY_FIRST} ${SEARCH_WIDTH}px`, minWidth: `min(${SEARCH_WIDTH}px - ${leadingRoom}, ${free} - ${TRAIL_LEAST}px)` }}>
+        {search && <GlobalSearch {...search} />}
+      </div>
+      <div ref={slot} data-topbar-actions style={{ flexShrink: 0, marginLeft: "auto", display: "flex", alignItems: "center" }}>
+        {leadingAction && (
+          <div ref={leading} style={{ marginRight: leadingWidth > 0 ? spacing.sm : 0 }}>
+            {leadingAction}
+          </div>
+        )}
         {actions}
       </div>
     </header>
   );
+}
+
+/** An element's width as it is drawn: the actions' words change with the
+ * language, the window and what the user did, and a published text may
+ * be longer than any we know. */
+function useMeasuredWidth() {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!element) return setWidth(0);
+    const measure = () => setWidth(Math.ceil(element.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, width] as const;
 }
 
 /**
@@ -145,7 +182,7 @@ function Breadcrumb({ segments, linkComponent: Link }: { segments: Crumb[]; link
               alignItems: "center",
               gap: spacing.xs,
               minWidth: icon ? undefined : isLast ? "3em" : "2em",
-              flex: icon ? "0 0 auto" : isLast ? "0 1 auto" : "0 1000 auto",
+              flex: icon ? "0 0 auto" : isLast ? "0 1 auto" : `0 ${GIVES_WAY_FIRST} auto`,
             }}
           >
             {index > 0 && <span style={{ color: slate[3], flexShrink: 0 }}>/</span>}

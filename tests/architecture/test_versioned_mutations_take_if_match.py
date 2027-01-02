@@ -115,6 +115,11 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/worktime/absence-categories": _NEW_ROW,
     # KAN-1873: a person's new absence; every later act on it takes If-Match.
     "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/absences": _NEW_ROW,
+    # KAN-1876: a presence added by hand; its correction takes If-Match.
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/presences": _NEW_ROW,
+    "/v1/dealerships/{dealership_id}/worktime/my-stamp": "«Kommen» or «Gehen»: under the person's row lock a second tap "
+    "finds what the first wrote, on whichever device, and writes nothing; a version would refuse the phone what the PC did",
+    "/v1/dealerships/{dealership_id}/worktime/my-stamp/notice": "sets a time that is empty and never changes it",
     # KAN-1882: the holidays of a closure, many people's absences at once.
     "/v1/dealerships/{dealership_id}/worktime/closures/{closure_id}/holidays": "a new absence per person named; one "
     "entered from the closure before is moved to the closure's days, judged again under the Betrieb's lock and its "

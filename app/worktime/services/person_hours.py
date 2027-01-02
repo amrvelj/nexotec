@@ -28,6 +28,12 @@ class PersonHours:
 
         return bisect_right(self._starts, day) > 0
 
+    def stamps_on(self, day: dt.date) -> bool:
+        """Whether the pattern in force says the person stamps; without one, no."""
+
+        at = bisect_right(self._starts, day) - 1
+        return at >= 0 and self._patterns[at].row.stamps
+
     def on(self, day: dt.date) -> DayHours | None:
         """None on a day without work and on one whose hours are unknown."""
 

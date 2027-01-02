@@ -62,4 +62,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # worked time the desk added for him.
     # KAN-926 (FR-I-14): the administration family's event of a car that reached an ageing threshold.
     # KAN-1873 (FR-Z-15 to FR-Z-19): the assignment family's five of an absence.
-    assert len(rows) == 29
+    # KAN-1876 (Z-RULE-1): its working time somebody else wrote by hand.
+    assert len(rows) == 30
