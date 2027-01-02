@@ -198,7 +198,9 @@ def test_the_working_hours_are_shown_and_entered_elsewhere(client, db_session, b
     assert does_not_work["workingHoursNextFrom"] == in_a_week.isoformat()
 
     gone = client.put(f"{path}/working-hours", json={"days": []}, headers={**boss, "If-Match": "1"})
-    assert gone.status_code == 405  # no such route: only the SPA's GET matches the path
+    # No such route: 404, or 405 where the web app is built and its GET matches every path (KAN-1924).
+    assert gone.status_code in (404, 405)
+    assert not [p for p in client.app.openapi()["paths"] if "/planning/" in p and p.endswith("/working-hours")]
 
 
 # --- who may do what ------------------------------------------------------------------------

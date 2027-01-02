@@ -9,7 +9,6 @@ server that forgot it ran on the provider's test access, the local object
 store and the logging mailer.
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +26,7 @@ from app.core.deployment_environment import (
     parse_deployment_environment,
     require_valid_deployment_environment,
 )
+from tests.startup_support import startup_env
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -165,22 +165,9 @@ def test_every_deployed_service_in_render_yaml_names_a_valid_environment():
         parse_deployment_environment(value)
 
 
-def _startup_env(**overrides: str) -> dict[str, str]:
-    settings = get_settings()
-    env = {k: v for k, v in os.environ.items() if not k.startswith("DMS_")}
-    env.update(
-        DMS_TAX_ID_ENCRYPTION_KEY=settings.tax_id_encryption_key,
-        DMS_JWT_PRIVATE_KEY=settings.jwt_private_key,
-        DMS_DATABASE_URL=settings.database_url,
-        PYTHONPATH=str(_REPO),
-    )
-    env.update(overrides)
-    return env
-
-
 def test_the_web_app_refuses_to_start_with_an_unset_environment_and_no_dot_env(tmp_path):
     started = subprocess.run(
-        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=_startup_env(),
+        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=startup_env(),
         capture_output=True, text=True, timeout=120, check=False,
     )
     assert started.returncode != 0
@@ -189,7 +176,7 @@ def test_the_web_app_refuses_to_start_with_an_unset_environment_and_no_dot_env(t
 
 def test_the_web_app_refuses_to_start_with_an_unknown_environment(tmp_path):
     started = subprocess.run(
-        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=_startup_env(DMS_ENVIRONMENT="prod"),
+        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=startup_env(DMS_ENVIRONMENT="prod"),
         capture_output=True, text=True, timeout=120, check=False,
     )
     assert started.returncode != 0
@@ -198,7 +185,7 @@ def test_the_web_app_refuses_to_start_with_an_unknown_environment(tmp_path):
 
 def test_the_web_app_starts_with_a_named_environment(tmp_path):
     started = subprocess.run(
-        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=_startup_env(DMS_ENVIRONMENT="development"),
+        [sys.executable, "-c", "import app.main"], cwd=tmp_path, env=startup_env(DMS_ENVIRONMENT="development"),
         capture_output=True, text=True, timeout=120, check=False,
     )
     assert started.returncode == 0, started.stderr
@@ -206,7 +193,7 @@ def test_the_web_app_starts_with_a_named_environment(tmp_path):
 
 def test_the_worker_refuses_to_start_with_an_unset_environment_and_no_dot_env(tmp_path):
     started = subprocess.run(
-        [sys.executable, "-m", "app.worker"], cwd=tmp_path, env=_startup_env(DMS_OUTBOX_WORKER_MAX_ITERATIONS="1"),
+        [sys.executable, "-m", "app.worker"], cwd=tmp_path, env=startup_env(DMS_OUTBOX_WORKER_MAX_ITERATIONS="1"),
         capture_output=True, text=True, timeout=120, check=False,
     )
     assert started.returncode != 0
