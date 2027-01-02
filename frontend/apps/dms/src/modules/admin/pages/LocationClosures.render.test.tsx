@@ -264,6 +264,50 @@ describe('a location\'s holidays and own closed days (KAN-1882)', () => {
     expect(backend.callsTo(WITHDRAWAL)).toHaveLength(0)
   })
 
+  it('says that the holidays are gone when the removal fails after they were withdrawn (KAN-1918)', async () => {
+    const backend = open([
+      { method: 'GET', match: PEOPLE, handler: () => holidaysOf(ENTERED) },
+      { method: 'POST', match: WITHDRAWAL, handler: () => ({ withdrawn: 2, left: [] }) },
+      { method: 'DELETE', match: CLOSURE, handler: () => status(409, { error: { code: 'conflict', message: 'Stale.', details: { currentVersion: 4 } } }) },
+    ])
+    const dialog = await choose('Sommerpause', 'Eintrag entfernen')
+    expect(await dialog.findByRole('checkbox', { name: 'Auch die Ferien von 2 Personen entfernen' })).toBeChecked()
+    await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
+    expect(await dialog.findByText('Die Ferien der Personen wurden bereits entfernt. Sie können sie in der Zeile wieder eintragen.')).toBeInTheDocument()
+    expect(dialog.getByRole('alert')).toBeInTheDocument()
+    // Withdrawn once: a second try removes only the closure.
+    expect(dialog.queryByRole('checkbox')).toBeNull()
+    await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
+    await waitFor(() => expect(backend.callsTo(CLOSURE, 'DELETE')).toHaveLength(2))
+    expect(backend.callsTo(WITHDRAWAL, 'POST')).toHaveLength(1)
+  })
+
+  it('asks at the removal of a free day about the holidays still entered from it (KAN-1918)', async () => {
+    const FORMER = closure({ id: 'cl-1', kind: 'extra_free_day', reason: 'Sommerpause' })
+    const order: string[] = []
+    open([
+      { method: 'GET', match: PEOPLE, handler: () => holidaysOf([{ ...MARCO, days: '0', state: 'entered', absenceId: 'abs-1' }]) },
+      { method: 'POST', match: WITHDRAWAL, handler: () => { order.push('holidays'); return { withdrawn: 1, left: [] } } },
+      { method: 'DELETE', match: CLOSURE, handler: () => { order.push('closure'); return status(204, undefined) } },
+    ], [FORMER])
+    const dialog = await choose('Sommerpause', 'Eintrag entfernen')
+    expect(await dialog.findByRole('checkbox', { name: 'Auch die Ferien von 1 Person entfernen' })).toBeChecked()
+    await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(order).toEqual(['holidays', 'closure'])
+  })
+
+  it('removes a free day from which nobody has holidays without asking (KAN-1918)', async () => {
+    const backend = open([
+      { method: 'GET', match: /\/worktime\/closures\/cl-2\/holidays$/, handler: () => refusal(404, 'worktime_closure_not_found') },
+      { method: 'DELETE', match: /\/locations\/loc-1\/closures\/cl-2$/, handler: () => status(204, undefined) },
+    ])
+    const dialog = await choose('Berchtoldstag', 'Eintrag entfernen')
+    await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(backend.callsTo(/\/locations\/loc-1\/closures\/cl-2$/, 'DELETE')).toHaveLength(1)
+  })
+
   it('removes nothing while it is not known whose holidays are entered', async () => {
     const backend = open([{ method: 'GET', match: PEOPLE, handler: () => refusal(422, 'x') }])
     const dialog = await choose('Sommerpause', 'Eintrag entfernen')

@@ -197,6 +197,8 @@
       "action": "Rimuovi",
       "stay": "Le vacanze di {{names}} restano, perché una modifica richiesta è ancora aperta.",
       "staff": "Le vacanze già registrate per le persone restano.",
+      "withdrawnAnyway": "Le vacanze delle persone sono già state rimosse. Può inserirle di nuovo dalla riga.",
+      "withdrawnFreeDay": "Le vacanze delle persone sono già state rimosse. Si possono inserire di nuovo come assenze.",
       "withHolidays_one": "Rimuovi anche le vacanze di {{count, number}} persona",
       "withHolidays_many": "Rimuovi anche le vacanze di {{count, number}} persone",
       "withHolidays_other": "Rimuovi anche le vacanze di {{count, number}} persone"

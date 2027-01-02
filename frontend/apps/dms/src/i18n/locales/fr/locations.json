@@ -197,6 +197,8 @@
       "action": "Supprimer",
       "stay": "Les vacances de {{names}} restent, car une modification demandée est encore ouverte.",
       "staff": "Les vacances déjà saisies pour les personnes restent.",
+      "withdrawnAnyway": "Les vacances des personnes ont déjà été supprimées. Vous pouvez les saisir à nouveau depuis la ligne.",
+      "withdrawnFreeDay": "Les vacances des personnes ont déjà été supprimées. Elles peuvent être saisies à nouveau comme absences.",
       "withHolidays_one": "Supprimer aussi les vacances de {{count, number}} personne",
       "withHolidays_many": "Supprimer aussi les vacances de {{count, number}} personnes",
       "withHolidays_other": "Supprimer aussi les vacances de {{count, number}} personnes"

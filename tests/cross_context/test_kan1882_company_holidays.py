@@ -278,11 +278,26 @@ def test_the_closure_is_gone_and_the_holidays_can_still_go(garage, became):
     else:
         closure.kind = ClosureKind.EXTRA_FREE_DAY
     g.db.commit()
-    g.refused("GET", g.path(), None, 404, "worktime_closure_not_found")
+    if became == "deleted":
+        g.refused("GET", g.path(), None, 404, "worktime_closure_not_found")
+    else:
+        # KAN-1918: the free day still names whose holidays stand, so that its removal can ask about them.
+        # A free day takes no holiday day any more; the absence entered from it still stands.
+        assert states(g.read()) == {"Marco": ("0", "entered")}
     g.refused("POST", g.path(), g.body(g.marco), 404, "worktime_closure_not_found")
     assert g.withdraw()["withdrawn"] == 1
+    g.refused("GET", g.path(), None, 404, "worktime_closure_not_found")
     # Nothing is left of either: there is no such closure.
     g.refused("POST", g.path(tail="/withdrawal"), None, 404, "worktime_closure_not_found")
+
+
+def test_a_free_day_from_which_nobody_was_entered_is_no_closure_of_holidays(garage):
+    """KAN-1918: only Betriebsferien that became a free day with holidays still entered are read."""
+
+    g = garage
+    free = g.close(MON + 4 * WEEK, MON + 4 * WEEK, kind=ClosureKind.EXTRA_FREE_DAY)
+    g.refused("GET", g.path(free), None, 404, "worktime_closure_not_found")
+    g.refused("POST", g.path(free), g.body(g.marco), 404, "worktime_closure_not_found")
 
 
 def test_somebody_who_left_or_moved_is_still_shown_with_what_was_entered(garage):

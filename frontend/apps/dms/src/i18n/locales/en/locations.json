@@ -197,6 +197,8 @@
       "action": "Remove",
       "stay": "The holidays of {{names}} stay, because a requested change is still open.",
       "staff": "Holidays already entered for people stay.",
+      "withdrawnAnyway": "The people's holidays were already removed. You can enter them again from the row.",
+      "withdrawnFreeDay": "The people's holidays were already removed. They can be entered again as absences.",
       "withHolidays_one": "Also remove the holidays of {{count, number}} person",
       "withHolidays_other": "Also remove the holidays of {{count, number}} people"
     },
