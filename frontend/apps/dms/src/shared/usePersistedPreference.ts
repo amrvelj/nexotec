@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { signedInUserId } from '../auth/signedInUser'
@@ -50,11 +50,11 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   defaultsRef.current = defaults
   // KAN-946: bumped by a reset, so a first read still on its way cannot put the old value back.
   const resetEpoch = useRef(0)
+  const resetsSeen = useRef(finishedResets.length)
 
   // KAN-946 — this scope can be reset from outside (the user menu's
-  // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`). KAN-1925: before the paint, so a screen
-  // the user can see is always one the reset can reach.
-  useLayoutEffect(() => {
+  // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`).
+  useEffect(() => {
     const entry: MountedScope = {
       scope,
       takePending: () => {
@@ -71,6 +71,10 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       },
     }
     mountedScopes.add(entry)
+    // KAN-1925: a reset that finished since this screen read its mirror did not find it here. Not solved by entering
+    // the register before the paint: the screen would leave it earlier too, with its last write not yet sent.
+    if (finishedResets.slice(resetsSeen.current).some((prefix) => scope.startsWith(prefix))) entry.reset()
+    resetsSeen.current = finishedResets.length
     return () => {
       mountedScopes.delete(entry)
     }
@@ -186,6 +190,9 @@ interface MountedScope {
 /** Every scope a mounted screen holds right now (KAN-946). */
 const mountedScopes = new Set<MountedScope>()
 
+/** The scope prefix of every reset that finished since the page loaded (KAN-1925). */
+const finishedResets: string[] = []
+
 /** Preference writes on their way to the server (KAN-946: a reset waits for them). */
 const writesInFlight = new Set<Promise<unknown>>()
 
@@ -221,6 +228,7 @@ export async function resetPersistedScopes(
     entry.takePending()
     entry.reset()
   }
+  finishedResets.push(scopePrefix)
 }
 
 /** The latest write sent per scope — a resend is made only while its write
