@@ -4,6 +4,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { QueryClient } from '@tanstack/react-query'
+import { retryUnlessRefused } from '../../../shared/refusal'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { location } from '../../../test/fixtures'
 import type { ClosureRead, WorktimeClosureHolidays, WorktimeClosurePerson } from '../../../api/types'
@@ -53,7 +55,7 @@ const session = (accessRoles: string[], capabilities: readonly string[]): FakeRo
 const STAFF = session(['platform_admin'], ALL_GATED_CAPABILITIES)
 const READER = session(['sales'], ALL_GATED_CAPABILITIES.filter((c) => c !== 'locations'))
 
-function open(extra: FakeRoute[] = [], items: ClosureRead[] = [SUMMER, BERCHTOLD, SECHSELAEUTEN]) {
+function open(extra: FakeRoute[] = [], items: ClosureRead[] = [SUMMER, BERCHTOLD, SECHSELAEUTEN], queryClient?: QueryClient) {
   const backend = installFakeBackend([
     ...extra,
     { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [NORD] }) },
@@ -74,7 +76,7 @@ function open(extra: FakeRoute[] = [], items: ClosureRead[] = [SUMMER, BERCHTOLD
     <Routes>
       <Route path="/administration/business/locations/:locationId" element={<LocationDetailPage />} />
     </Routes>,
-    { route: '/administration/business/locations/loc-1' },
+    { route: '/administration/business/locations/loc-1', queryClient },
   )
   return backend
 }
@@ -275,8 +277,9 @@ describe('a location\'s holidays and own closed days (KAN-1882)', () => {
     await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
     expect(await dialog.findByText('Die Ferien der Personen wurden bereits entfernt. Sie können sie in der Zeile wieder eintragen.')).toBeInTheDocument()
     expect(dialog.getByRole('alert')).toBeInTheDocument()
-    // Withdrawn once: a second try removes only the closure.
+    // Withdrawn once: a second try removes only the closure; whose holidays stayed is still said.
     expect(dialog.queryByRole('checkbox')).toBeNull()
+    expect(dialog.getByText(/^Die Ferien von Kurt Weg bleiben bestehen/)).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
     await waitFor(() => expect(backend.callsTo(CLOSURE, 'DELETE')).toHaveLength(2))
     expect(backend.callsTo(WITHDRAWAL, 'POST')).toHaveLength(1)
@@ -297,14 +300,19 @@ describe('a location\'s holidays and own closed days (KAN-1882)', () => {
     expect(order).toEqual(['holidays', 'closure'])
   })
 
-  it('removes a free day from which nobody has holidays without asking (KAN-1918)', async () => {
+  it('removes a free day from which nobody has holidays without asking, and asks the server once (KAN-1918)', async () => {
+    // The app's own retry rule, not the harness's «never»: a 404 here is an answer, not a failure to retry.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryUnlessRefused, gcTime: 0 }, mutations: { retry: false } } })
+    const FREE_PEOPLE = /\/worktime\/closures\/cl-2\/holidays$/
     const backend = open([
-      { method: 'GET', match: /\/worktime\/closures\/cl-2\/holidays$/, handler: () => refusal(404, 'worktime_closure_not_found') },
+      { method: 'GET', match: FREE_PEOPLE, handler: () => refusal(404, 'worktime_closure_not_found') },
       { method: 'DELETE', match: /\/locations\/loc-1\/closures\/cl-2$/, handler: () => status(204, undefined) },
-    ])
+    ], undefined, queryClient)
     const dialog = await choose('Berchtoldstag', 'Eintrag entfernen')
+    await waitFor(() => expect(backend.callsTo(FREE_PEOPLE, 'GET')).toHaveLength(1))
     await user.click(dialog.getByRole('button', { name: 'Entfernen' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 900 })
+    expect(backend.callsTo(FREE_PEOPLE, 'GET')).toHaveLength(1)
     expect(backend.callsTo(/\/locations\/loc-1\/closures\/cl-2$/, 'DELETE')).toHaveLength(1)
   })
 

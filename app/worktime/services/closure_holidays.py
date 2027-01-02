@@ -209,11 +209,11 @@ def holidays_of(db: Session, *, dealership_id: uuid.UUID, closure_id: uuid.UUID)
     closure = get_company_holidays(db, dealership_id=dealership_id, closure_id=closure_id, or_free_day=True)
     if closure is None:
         raise _not_found()
+    if not closure.is_company_holidays and not _entered_from(db, dealership_id=dealership_id, closure_id=closure_id):
+        raise _not_found()
     people = _people_of(db, dealership_id=dealership_id, closure=closure)
     if not closure.is_company_holidays:
         people = [person for person in people if person.absence is not None]
-        if not people:
-            raise _not_found()
     categories = [
         category
         for category in list_categories(db, dealership_id=dealership_id, include_inactive=False)

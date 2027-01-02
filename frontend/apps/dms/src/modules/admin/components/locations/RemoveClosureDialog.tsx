@@ -9,7 +9,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { RefusalAlert } from '../../../../shared/RefusalAlert'
 import { useSave } from '../../../../shared/useSave'
-import { closureDays, closureHolidaysPath, closureHolidaysQuery, closuresPath, enteredHolidays } from './closures'
+import { closureDays, closureHolidaysPath, closureHolidaysQuery, closuresPath, enteredHolidays, retryUnlessNotFound } from './closures'
 
 /** Removes a closure, and asks whether the people's holidays entered from it go too. They go first: a
  * removal that fails then leaves the closure, from which they can be entered again, and the dialog says
@@ -33,7 +33,7 @@ export function RemoveClosureDialog({
   const { t, i18n } = useTranslation()
   const company = closure.kind === 'company_holidays'
   const asks = entersHolidays
-  const holidays = useQuery({ ...closureHolidaysQuery(dealershipId, closure.id), enabled: asks })
+  const holidays = useQuery({ ...closureHolidaysQuery(dealershipId, closure.id), enabled: asks, ...(company ? {} : { retry: retryUnlessNotFound }) })
   // A free day with no holidays entered from it is no closure of holidays: the server's 404 says «nobody».
   const nobody = !company && holidays.error instanceof ApiError && holidays.error.status === 404
   const [withHolidays, setWithHolidays] = useState(true)
@@ -42,7 +42,10 @@ export function RemoveClosureDialog({
   const { refusal, reloadLabel, submitting, submit } = useSave('locations.saveError')
   // Never an answer from before: whose holidays are entered decides what is asked.
   const known = !asks || ((holidays.isSuccess || nobody) && !holidays.isFetching)
-  const { removable, staying } = enteredHolidays(withdrawn || nobody ? [] : (holidays.data?.people ?? []))
+  const entered = enteredHolidays(nobody ? [] : (holidays.data?.people ?? []))
+  // After the withdrawal nothing is left to withdraw; whose holidays stay is still said.
+  const removable = withdrawn ? [] : entered.removable
+  const staying = entered.staying
 
   return (
     <FormDialog
