@@ -513,9 +513,24 @@ function AddressField({
     }
   }
 
+  const cancel = () => {
+    setError(null)
+    setEditing(false)
+  }
+
   if (editing) {
     return (
-      <div style={{ padding: `8px 0` }}>
+      <div
+        style={{ padding: `8px 0` }}
+        onKeyDown={(e) => {
+          // KAN-1920: Escape is this editor's, not the contact overlay's. An open list (the country,
+          // the address search) closes first and keeps the editor.
+          if (e.key !== 'Escape' || e.defaultPrevented) return
+          e.preventDefault()
+          if (e.target instanceof HTMLElement && e.target.hasAttribute('data-expanded')) return
+          cancel()
+        }}
+      >
         <Stack gap="xs">
           {/* KAN-37: a Google Places pick fills the fields below; each stays editable, line 2 is never touched. */}
           <AddressSearchField
@@ -588,7 +603,7 @@ function AddressField({
             </button>
             <button
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={cancel}
               disabled={saving}
               style={{ fontSize: 12, fontWeight: 600, color: slate[6], background: 'none', border: 'none', cursor: 'pointer' }}
             >

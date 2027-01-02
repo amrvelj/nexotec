@@ -74,4 +74,21 @@ describe("RepeatableRowGroup's refusals (KAN-1919)", () => {
     const alert = await refusalLine("Nummer unvollständig.");
     expect(alert.closest('[data-row-part="add-error"]')).not.toBeNull();
   });
+
+  it("KAN-1920: Escape closes the add row and is claimed, so an overlay around the group stays", async () => {
+    const user = userEvent.setup();
+    const seen: boolean[] = [];
+    const listener = (e: KeyboardEvent) => seen.push(e.defaultPrevented);
+    window.addEventListener("keydown", listener);
+    try {
+      renderGroup("x");
+      await user.click(screen.getByRole("button", { name: /Add phone/ }));
+      await user.type(screen.getAllByRole("textbox").at(-1)!, "079");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("button", { name: LABELS.save })).toBeNull();
+      expect(seen.at(-1)).toBe(true);
+    } finally {
+      window.removeEventListener("keydown", listener);
+    }
+  });
 });

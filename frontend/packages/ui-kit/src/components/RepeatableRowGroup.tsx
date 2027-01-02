@@ -712,6 +712,14 @@ function AddRow({
       data-row-layout={template ? "template" : "stacked"}
       data-column-template={template ?? undefined}
       style={template ? templateRowStyle(template) : stackedRowStyle}
+      onKeyDown={(e) => {
+        // KAN-1920: Escape closes this add row, not an overlay around the group (the contact opened
+        // from an offer). An open list inside it (a value editor's country) closes first.
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        if (addSaving || (e.target instanceof HTMLElement && e.target.hasAttribute("data-expanded"))) return;
+        onClose();
+      }}
     >
       {template && <div />}
       <div data-row-part="type" style={template ? undefined : stackedCellStyle("type", valueEditorMinWidth)}>
