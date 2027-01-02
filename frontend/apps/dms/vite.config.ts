@@ -9,8 +9,8 @@ import { CHUNK_GROUPS } from './chunkGroups.ts'
 // stockGroupColumns, the colour scan) keeps running with no DOM overhead.
 // A render test opts into jsdom per file with a `// @vitest-environment
 // jsdom` docblock; `setupFiles` then wires jest-dom's matchers and RTL
-// auto-cleanup. This keeps CI's single `npx vitest run` step intact — no
-// new lane, no second runner.
+// auto-cleanup. So one `npx vitest run` is the whole suite — no new lane, no
+// second runner; the nightly run deals the same suite out in shards (KAN-1661).
 // A module's door (src/modules/<module>/index.ts, ADR-161) holds re-exports
 // and nothing else, so it has no side effects of its own — which the bundler
 // cannot prove, because the files it re-exports from are ordinary modules.

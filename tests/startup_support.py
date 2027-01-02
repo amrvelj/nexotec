@@ -1,7 +1,8 @@
 """The environment of a process of its own that imports the app as a deployed one does (KAN-499, KAN-1924).
 
-Run it with `cwd=tmp_path`: then a checkout's `.env` is not read, and the process starts, or refuses to, the
-same way in a session's checkout and on GitHub's machine, which has none."""
+With `cwd=tmp_path` a checkout's `.env` is not read, and the process starts, or refuses to, the same way in a
+session's checkout and on GitHub's machine, which has none. A process started in the checkout names every
+`DMS_` value its test depends on, because that `.env` fills in the others."""
 
 import os
 from pathlib import Path
